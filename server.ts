@@ -1,0 +1,405 @@
+import express from 'express';
+import cors from 'cors';
+import path from 'path';
+import fs from 'fs';
+import { fileURLToPath } from 'url';
+import { createServer as createViteServer } from 'vite';
+import { simulateMatch, runBacktest } from './src/utils/predictionEngine.ts';
+import { LEAGUE_DICT, getTeamMappings, addTeamMapping } from './src/services/soccerdata/config.ts';
+import { soccerDataCache } from './src/services/soccerdata/cache.ts';
+import { syncSoccerData } from './src/services/soccerdata/pipeline.ts';
+import {
+  createEmptyLedger,
+  getTodayIsoDate,
+  reconcileTrackerLedger,
+  addSlipToLedger,
+} from './src/utils/trackerEngine.ts';
+import type {
+  Match,
+  Team,
+  SimulationParams,
+  BacktestParams,
+  SlipLeg,
+  TrackerLedger,
+} from './src/types/predictor.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const app = express();
+const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
+const isProd = process.env.NODE_ENV === 'production';
+
+app.use(cors());
+app.use(express.json());
+
+// Load initial archive datasets into memory
+const matchesFilePath = path.join(__dirname, 'src/data/matches.json');
+const teamsFilePath = path.join(__dirname, 'src/data/teams.json');
+const trackerFilePath = path.join(__dirname, 'src/data/tracker_ledger.json');
+
+let archiveMatches: Match[] = [];
+let archiveTeams: Team[] = [];
+let activeMatches: Match[] = [];
+let activeTeams: Team[] = [];
+const teamsMap = new Map<string, Team>();
+let trackerLedger: TrackerLedger = createEmptyLedger();
+
+function saveTrackerLedger(ledger: TrackerLedger) {
+  try {
+    fs.writeFileSync(trackerFilePath, JSON.stringify(ledger, null, 2), 'utf-8');
+  } catch (err) {
+    console.error('Failed to persist tracker ledger:', err);
+  }
+}
+
+function refreshTeamsMap(list: Team[]) {
+  teamsMap.clear();
+  for (const t of list) {
+    teamsMap.set(t.name, t);
+  }
+}
+
+try {
+  if (fs.existsSync(matchesFilePath)) {
+    archiveMatches = JSON.parse(fs.readFileSync(matchesFilePath, 'utf-8'));
+    activeMatches = [...archiveMatches];
+  }
+  if (fs.existsSync(teamsFilePath)) {
+    archiveTeams = JSON.parse(fs.readFileSync(teamsFilePath, 'utf-8'));
+    activeTeams = [...archiveTeams];
+    refreshTeamsMap(activeTeams);
+  }
+  if (fs.existsSync(trackerFilePath)) {
+    const rawLedger = JSON.parse(fs.readFileSync(trackerFilePath, 'utf-8')) as TrackerLedger;
+    trackerLedger = reconcileTrackerLedger(rawLedger, activeMatches);
+  } else {
+    trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
+    saveTrackerLedger(trackerLedger);
+  }
+} catch (err) {
+  console.error('Failed to load initial match data:', err);
+}
+
+// Health check
+app.get('/api/health', (_req, res) => {
+  res.json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    matchesCount: activeMatches.length,
+    teamsCount: activeTeams.length,
+    cache: soccerDataCache.getInfo(),
+  });
+});
+
+// Get active matches
+app.get('/api/matches', (req, res) => {
+  const { league, status, search, limit = '1500', offset = '0' } = req.query;
+  let filtered = [...activeMatches];
+
+  if (league && typeof league === 'string' && league !== 'ALL') {
+    filtered = filtered.filter(m => m.league === league);
+  }
+  if (status && typeof status === 'string' && status !== 'ALL') {
+    filtered = filtered.filter(m => m.status === status);
+  }
+  if (search && typeof search === 'string' && search.trim()) {
+    const q = search.toLowerCase().trim();
+    filtered = filtered.filter(
+      m =>
+        m.homeTeam.toLowerCase().includes(q) ||
+        m.awayTeam.toLowerCase().includes(q) ||
+        m.league.toLowerCase().includes(q)
+    );
+  }
+
+  const start = parseInt(offset as string, 10) || 0;
+  const count = parseInt(limit as string, 10) || 1500;
+
+  res.json({
+    total: filtered.length,
+    limit: count,
+    offset: start,
+    matches: filtered.slice(start, start + count),
+  });
+});
+
+// Get active teams
+app.get('/api/teams', (req, res) => {
+  const { league } = req.query;
+  let result = [...activeTeams];
+  if (league && typeof league === 'string' && league !== 'ALL') {
+    result = result.filter(t => t.league === league);
+  }
+  result.sort((a, b) => b.elo - a.elo);
+  res.json(result);
+});
+
+// Match simulation endpoint
+app.post('/api/predict', (req, res) => {
+  try {
+    const params: SimulationParams = req.body;
+    if (!params.homeTeam || !params.awayTeam) {
+      return res.status(400).json({ error: 'Both homeTeam and awayTeam are required.' });
+    }
+    const result = simulateMatch(params, teamsMap);
+    return res.json(result);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Simulation failed';
+    return res.status(500).json({ error: msg });
+  }
+});
+
+// Strategy backtest endpoint
+app.post('/api/backtest', (req, res) => {
+  try {
+    const params: BacktestParams = req.body;
+    const result = runBacktest(activeMatches, params);
+    return res.json(result);
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Backtest failed';
+    return res.status(500).json({ error: msg });
+  }
+});
+
+// SoccerData: Configuration, LEAGUE_DICT, teamname_replacements, and Cache Info
+app.get('/api/soccerdata/config', (_req, res) => {
+  const mappings = getTeamMappings();
+  const totalAliases = Object.values(mappings).reduce((acc, arr) => acc + arr.length, 0);
+  res.json({
+    leagues: LEAGUE_DICT,
+    canonicalTeamsCount: Object.keys(mappings).length,
+    totalAliasesCount: totalAliases,
+    teamMappings: mappings,
+    cache: soccerDataCache.getInfo(),
+  });
+});
+
+// SoccerData: Add custom team alias mapping (like $SOCCERDATA_DIR/config/teamname_replacements.json)
+app.post('/api/soccerdata/team-mappings', (req, res) => {
+  const { canonical, alias } = req.body as { canonical?: string; alias?: string };
+  if (!canonical || !alias || !canonical.trim() || !alias.trim()) {
+    return res.status(400).json({ error: 'Both canonical and alias team names are required.' });
+  }
+  const updated = addTeamMapping(canonical, alias);
+  return res.json({
+    canonicalTeamsCount: Object.keys(updated).length,
+    totalAliasesCount: Object.values(updated).reduce((acc, arr) => acc + arr.length, 0),
+    teamMappings: updated,
+  });
+});
+
+// SoccerData: Clear TTL cache
+app.post('/api/soccerdata/cache/clear', (_req, res) => {
+  soccerDataCache.clear();
+  res.json({ cleared: true, cache: soccerDataCache.getInfo() });
+});
+
+// SoccerData: Reset back to bundled archive dataset
+app.post('/api/soccerdata/reset', (_req, res) => {
+  activeMatches = [...archiveMatches];
+  activeTeams = [...archiveTeams];
+  refreshTeamsMap(activeTeams);
+  res.json({
+    matchesCount: activeMatches.length,
+    teamsCount: activeTeams.length,
+    matches: activeMatches,
+    teams: activeTeams,
+  });
+});
+
+// SoccerData: Live sync from MatchHistory (Football-Data.co.uk) + ESPN upcoming fixtures
+app.post('/api/soccerdata/sync', async (req, res) => {
+  try {
+    const body = (req.body || {}) as {
+      leagues?: string[];
+      season?: string;
+      noCache?: boolean;
+      mergeWithArchive?: boolean;
+    };
+
+    const leagues = Array.isArray(body.leagues) ? body.leagues : ['ENG-Premier League', 'ESP-La Liga', 'ITA-Serie A', 'GER-Bundesliga', 'FRA-Ligue 1'];
+    const season = typeof body.season === 'string' && /^\d{4}$/.test(body.season) ? body.season : '2627';
+    const noCache = Boolean(body.noCache);
+    const mergeWithArchive = body.mergeWithArchive !== false;
+
+    const syncResult = await syncSoccerData({
+      leagues,
+      season,
+      noCache,
+      seedTeams: archiveTeams,
+    });
+
+    if (mergeWithArchive) {
+      // Combine live synced matches (upcoming + live finished) with non-overlapping archive matches
+      const syncedLeagueNames = new Set(syncResult.matches.map(m => m.league));
+      const archiveRemainder = archiveMatches.filter(m => !syncedLeagueNames.has(m.league));
+      activeMatches = [...syncResult.matches, ...archiveRemainder];
+
+      const liveTeamNames = new Set(syncResult.teams.map(t => t.name));
+      const archiveTeamsRemainder = archiveTeams.filter(t => !liveTeamNames.has(t.name));
+      activeTeams = [...syncResult.teams, ...archiveTeamsRemainder].sort((a, b) => b.elo - a.elo);
+    } else {
+      activeMatches = syncResult.matches;
+      activeTeams = syncResult.teams;
+    }
+
+    refreshTeamsMap(activeTeams);
+    trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
+    saveTrackerLedger(trackerLedger);
+
+    return res.json({
+      ...syncResult,
+      matches: activeMatches,
+      teams: activeTeams,
+      tracker: trackerLedger,
+      cache: soccerDataCache.getInfo(),
+    });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'SoccerData sync failed';
+    return res.status(500).json({ error: msg });
+  }
+});
+
+// Platform Won & Lost Tracker (Starting today & future games only)
+app.get('/api/tracker', (req, res) => {
+  const clientDate =
+    typeof req.query.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.clientDate)
+      ? req.query.clientDate
+      : null;
+  if (clientDate && trackerLedger.picks.length === 0 && trackerLedger.slips.length === 0) {
+    trackerLedger.startDate = clientDate;
+  } else if (clientDate && clientDate < trackerLedger.startDate && trackerLedger.slips.length === 0) {
+    trackerLedger.startDate = clientDate;
+  }
+  trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
+  saveTrackerLedger(trackerLedger);
+  res.json(trackerLedger);
+});
+
+app.post('/api/tracker/slip', (req, res) => {
+  const body = (req.body || {}) as {
+    mode?: 'PARLAY' | 'SINGLES' | 'DOUBLES';
+    stake?: number;
+    totalOdds?: number;
+    potentialPayout?: number;
+    legs?: SlipLeg[];
+  };
+
+  if (!Array.isArray(body.legs) || body.legs.length === 0) {
+    return res.status(400).json({ error: 'At least one slip leg is required.' });
+  }
+
+  const mode = body.mode || 'PARLAY';
+  const stake = typeof body.stake === 'number' && body.stake > 0 ? body.stake : 25;
+  const totalOdds = typeof body.totalOdds === 'number' && body.totalOdds > 0 ? body.totalOdds : 1;
+  const potentialPayout =
+    typeof body.potentialPayout === 'number' && body.potentialPayout > 0
+      ? body.potentialPayout
+      : stake * totalOdds;
+
+  const { ledger, added, skippedPastCount } = addSlipToLedger(trackerLedger, {
+    mode,
+    stake,
+    totalOdds,
+    potentialPayout,
+    legs: body.legs,
+  });
+
+  if (!added) {
+    return res.status(400).json({
+      error: `Only today's (${trackerLedger.startDate}) and future games can be added to Won & Lost tracking.`,
+    });
+  }
+
+  trackerLedger = reconcileTrackerLedger(ledger, activeMatches);
+  saveTrackerLedger(trackerLedger);
+
+  return res.json({
+    added: true,
+    skippedPastCount,
+    ledger: trackerLedger,
+  });
+});
+
+app.delete('/api/tracker/slip/:id', (req, res) => {
+  const { id } = req.params;
+  trackerLedger = {
+    ...trackerLedger,
+    lastUpdated: new Date().toISOString(),
+    slips: trackerLedger.slips.filter(s => s.id !== id),
+  };
+  saveTrackerLedger(trackerLedger);
+  res.json(trackerLedger);
+});
+
+app.post('/api/tracker/reset', (req, res) => {
+  const body = (req.body || {}) as { clientDate?: string };
+  const today =
+    typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
+      ? body.clientDate
+      : getTodayIsoDate();
+  trackerLedger = reconcileTrackerLedger(createEmptyLedger(today), activeMatches);
+  saveTrackerLedger(trackerLedger);
+  res.json(trackerLedger);
+});
+
+async function warmupTodayFixtures() {
+  try {
+    const syncResult = await syncSoccerData({
+      leagues: [
+        'ENG-Premier League',
+        'ESP-La Liga',
+        'ITA-Serie A',
+        'GER-Bundesliga',
+        'FRA-Ligue 1',
+      ],
+      season: '2627',
+      noCache: false,
+      seedTeams: archiveTeams,
+    });
+
+    const syncedLeagueNames = new Set(syncResult.matches.map(m => m.league));
+    const archiveRemainder = archiveMatches.filter(m => !syncedLeagueNames.has(m.league));
+    activeMatches = [...syncResult.matches, ...archiveRemainder];
+
+    const liveTeamNames = new Set(syncResult.teams.map(t => t.name));
+    const archiveTeamsRemainder = archiveTeams.filter(t => !liveTeamNames.has(t.name));
+    activeTeams = [...syncResult.teams, ...archiveTeamsRemainder].sort((a, b) => b.elo - a.elo);
+
+    refreshTeamsMap(activeTeams);
+    trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
+    saveTrackerLedger(trackerLedger);
+    console.log(
+      `Warm-up sync complete: ${syncResult.matches.filter(m => m.date >= trackerLedger.startDate).length} matches from ${trackerLedger.startDate} onward.`
+    );
+  } catch (err) {
+    console.warn('Background SoccerData warm-up skipped:', err);
+  }
+}
+
+async function startServer() {
+  if (!isProd) {
+    const vite = await createViteServer({
+      server: {
+        middlewareMode: true,
+        hmr: false,
+      },
+      appType: 'spa',
+    });
+    app.use(vite.middlewares);
+  } else {
+    const distPath = path.join(__dirname, 'dist');
+    app.use(express.static(distPath));
+    app.get('*', (_req, res) => {
+      res.sendFile(path.join(distPath, 'index.html'));
+    });
+  }
+
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Soccer Predictor server running at http://0.0.0.0:${PORT}`);
+    void warmupTodayFixtures();
+  });
+}
+
+startServer();

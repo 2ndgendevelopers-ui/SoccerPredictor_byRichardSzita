@@ -1,0 +1,9 @@
+{
+  "name": "Soccer Predictor",
+  "description": "Advanced football analytics and machine learning prediction platform featuring stacked ensemble modeling, Poisson xG, ELO ratings, and betting value analysis.",
+  "prompt": "Soccer Predictor by Richard Szita - Machine learning football match predictions and analytics",
+  "permissions": [],
+  "capabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

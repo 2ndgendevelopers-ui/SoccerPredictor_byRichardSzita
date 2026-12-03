@@ -1,0 +1,349 @@
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { Header, type AppTab } from './components/Header';
+import { MatchExplorer } from './components/MatchExplorer';
+import { SlipBuilder } from './components/SlipBuilder';
+import { PlatformTracker } from './components/PlatformTracker';
+import { EloLeaderboard } from './components/EloLeaderboard';
+import { StrategyBacktester } from './components/StrategyBacktester';
+import { SoccerDataHub } from './components/SoccerDataHub';
+import { ModelArchitecture } from './components/ModelArchitecture';
+import type {
+  Match,
+  Team,
+  SoccerDataSyncResult,
+  SlipLeg,
+  TrackerLedger,
+} from './types/predictor';
+import {
+  createEmptyLedger,
+  getTodayIsoDate,
+  reconcileTrackerLedger,
+  addSlipToLedger,
+} from './utils/trackerEngine';
+import matchesStatic from './data/matches.json';
+import teamsStatic from './data/teams.json';
+
+const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState<AppTab>('matches');
+  const [matches, setMatches] = useState<Match[]>(matchesStatic as Match[]);
+  const [teams, setTeams] = useState<Team[]>(teamsStatic as Team[]);
+  const [lastSync, setLastSync] = useState<SoccerDataSyncResult | null>(null);
+  const [slipLegs, setSlipLegs] = useState<SlipLeg[]>([]);
+  const [isSyncingLive, setIsSyncingLive] = useState<boolean>(false);
+
+  const [trackerLedger, setTrackerLedger] = useState<TrackerLedger>(() => {
+    try {
+      const raw = localStorage.getItem(TRACKER_LOCAL_KEY);
+      if (raw) {
+        return reconcileTrackerLedger(JSON.parse(raw) as TrackerLedger, []);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return createEmptyLedger(getTodayIsoDate());
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(TRACKER_LOCAL_KEY, JSON.stringify(trackerLedger));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [trackerLedger]);
+
+  const leagues = useMemo(() => {
+    const counts: Record<string, number> = {};
+    matches.forEach(m => {
+      counts[m.league] = (counts[m.league] || 0) + 1;
+    });
+    return Object.entries(counts)
+      .map(([name, matchesCount]) => ({ name, matchesCount }))
+      .sort((a, b) => b.matchesCount - a.matchesCount);
+  }, [matches]);
+
+  const refreshFromServer = useCallback(async () => {
+    try {
+      const todayStr = getTodayIsoDate();
+      const [mRes, tRes, trkRes] = await Promise.all([
+        fetch('/api/matches?limit=2500'),
+        fetch('/api/teams'),
+        fetch(`/api/tracker?clientDate=${encodeURIComponent(todayStr)}`),
+      ]);
+
+      let loadedMatches: Match[] = [];
+      if (mRes.ok) {
+        const mData = await mRes.json();
+        if (mData && Array.isArray(mData.matches) && mData.matches.length > 0) {
+          loadedMatches = mData.matches;
+          setMatches(loadedMatches);
+        }
+      }
+      if (tRes.ok) {
+        const tData = await tRes.json();
+        if (Array.isArray(tData) && tData.length > 0) {
+          setTeams(tData);
+        }
+      }
+      if (trkRes.ok) {
+        const trkData = (await trkRes.json()) as TrackerLedger;
+        if (trkData && Array.isArray(trkData.picks)) {
+          setTrackerLedger(trkData);
+        }
+      }
+      return loadedMatches;
+    } catch {
+      return [];
+    }
+  }, []);
+
+  useEffect(() => {
+    let retryTimer: ReturnType<typeof setTimeout> | undefined;
+    const todayStr = getTodayIsoDate();
+
+    void refreshFromServer().then(loaded => {
+      const hasTodayOrFuture = loaded.some(m => m.date >= todayStr);
+      if (!hasTodayOrFuture) {
+        retryTimer = setTimeout(() => {
+          void refreshFromServer();
+        }, 2500);
+      }
+    });
+
+    return () => {
+      if (retryTimer) clearTimeout(retryTimer);
+    };
+  }, [refreshFromServer]);
+
+  const handleSyncComplete = (result: SoccerDataSyncResult & { tracker?: TrackerLedger }) => {
+    setLastSync(result);
+    if (Array.isArray(result.matches) && result.matches.length > 0) {
+      setMatches(result.matches);
+    }
+    if (Array.isArray(result.teams) && result.teams.length > 0) {
+      setTeams(result.teams);
+    }
+    if (result.tracker) {
+      setTrackerLedger(result.tracker);
+    } else if (Array.isArray(result.matches)) {
+      setTrackerLedger(prev => reconcileTrackerLedger(prev, result.matches));
+    }
+  };
+
+  const handleSyncLive = async () => {
+    setIsSyncingLive(true);
+    try {
+      const res = await fetch('/api/soccerdata/sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          leagues: [
+            'ENG-Premier League',
+            'ESP-La Liga',
+            'ITA-Serie A',
+            'GER-Bundesliga',
+            'FRA-Ligue 1',
+          ],
+          season: '2627',
+          noCache: true,
+          mergeWithArchive: true,
+        }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as SoccerDataSyncResult & { tracker?: TrackerLedger };
+        handleSyncComplete(data);
+      }
+    } finally {
+      setIsSyncingLive(false);
+    }
+  };
+
+  const handleResetArchive = (resetMatches: Match[], resetTeams: Team[]) => {
+    setLastSync(null);
+    setMatches(resetMatches);
+    setTeams(resetTeams);
+  };
+
+  const handleToggleLeg = (leg: SlipLeg) => {
+    setSlipLegs(prev => {
+      const existing = prev.find(l => l.matchId === leg.matchId);
+      if (existing) {
+        if (existing.market === leg.market) {
+          return prev.filter(l => l.matchId !== leg.matchId);
+        }
+        return prev.map(l => (l.matchId === leg.matchId ? leg : l));
+      }
+      return [...prev, leg];
+    });
+  };
+
+  const handleRemoveLeg = (matchId: string) => {
+    setSlipLegs(prev => prev.filter(l => l.matchId !== matchId));
+  };
+
+  const handleClearSlip = () => setSlipLegs([]);
+  const handleReplaceSlip = (legs: SlipLeg[]) => setSlipLegs(legs);
+
+  const handleTrackSlip = async (slip: {
+    mode: 'PARLAY' | 'SINGLES' | 'DOUBLES';
+    stake: number;
+    totalOdds: number;
+    potentialPayout: number;
+    legs: SlipLeg[];
+  }) => {
+    try {
+      const res = await fetch('/api/tracker/slip', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(slip),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        return { added: false, error: data.error || 'Failed to track slip.' };
+      }
+      if (data.ledger) {
+        setTrackerLedger(data.ledger);
+      }
+      return { added: true, skippedPastCount: data.skippedPastCount || 0 };
+    } catch {
+      const localRes = addSlipToLedger(trackerLedger, slip);
+      if (!localRes.added) {
+        return {
+          added: false,
+          error: `Only today's (${trackerLedger.startDate}) and future games can be tracked.`,
+        };
+      }
+      setTrackerLedger(reconcileTrackerLedger(localRes.ledger, matches));
+      return { added: true, skippedPastCount: localRes.skippedPastCount };
+    }
+  };
+
+  const handleDeleteTrackedSlip = async (id: string) => {
+    try {
+      const res = await fetch(`/api/tracker/slip/${encodeURIComponent(id)}`, {
+        method: 'DELETE',
+      });
+      if (res.ok) {
+        const updated = (await res.json()) as TrackerLedger;
+        setTrackerLedger(updated);
+        return;
+      }
+    } catch {
+      // Fallback locally
+    }
+    setTrackerLedger(prev => ({
+      ...prev,
+      slips: prev.slips.filter(s => s.id !== id),
+    }));
+  };
+
+  const handleResetTracker = async () => {
+    try {
+      const res = await fetch('/api/tracker/reset', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clientDate: getTodayIsoDate() }),
+      });
+      if (res.ok) {
+        const updated = (await res.json()) as TrackerLedger;
+        setTrackerLedger(updated);
+        return;
+      }
+    } catch {
+      // Fallback locally
+    }
+    setTrackerLedger(reconcileTrackerLedger(createEmptyLedger(getTodayIsoDate()), matches));
+  };
+
+  const trackerSummary = useMemo(() => {
+    const start = trackerLedger.startDate || getTodayIsoDate();
+    const lockPicks = trackerLedger.picks.filter(
+      p => p.date >= start && p.category === 'LOCK_PICK'
+    );
+    return {
+      won: lockPicks.filter(p => p.result === 'WON').length,
+      lost: lockPicks.filter(p => p.result === 'LOST').length,
+      pending: lockPicks.filter(p => p.result === 'PENDING').length,
+    };
+  }, [trackerLedger]);
+
+  return (
+    <div className="min-h-screen bg-[#05080B] text-white flex flex-col font-sans">
+      <Header
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        matchesCount={matches.length}
+        teamsCount={teams.length}
+        isLiveSynced={
+          Boolean(lastSync) ||
+          trackerSummary.won + trackerSummary.lost + trackerSummary.pending > 0
+        }
+        slipLegsCount={slipLegs.length}
+        trackerSummary={trackerSummary}
+      />
+
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        {activeTab === 'matches' && (
+          <MatchExplorer
+            matches={matches}
+            leagues={leagues}
+            slipLegs={slipLegs}
+            onToggleLeg={handleToggleLeg}
+          />
+        )}
+
+        {activeTab === 'slip' && (
+          <SlipBuilder
+            matches={matches}
+            leagues={leagues}
+            slipLegs={slipLegs}
+            onToggleLeg={handleToggleLeg}
+            onRemoveLeg={handleRemoveLeg}
+            onClearSlip={handleClearSlip}
+            onReplaceSlip={handleReplaceSlip}
+            onTrackSlip={handleTrackSlip}
+          />
+        )}
+
+        {activeTab === 'tracker' && (
+          <PlatformTracker
+            ledger={trackerLedger}
+            isSyncing={isSyncingLive}
+            onSyncLive={handleSyncLive}
+            onDeleteSlip={handleDeleteTrackedSlip}
+            onResetTracker={handleResetTracker}
+            onGoToSlipBuilder={() => setActiveTab('slip')}
+          />
+        )}
+
+        {activeTab === 'standings' && (
+          <EloLeaderboard teams={teams} leagues={leagues} />
+        )}
+
+        {activeTab === 'backtest' && (
+          <StrategyBacktester matches={matches} />
+        )}
+
+        {activeTab === 'soccerdata' && (
+          <SoccerDataHub
+            matches={matches}
+            lastSync={lastSync}
+            onSyncComplete={handleSyncComplete}
+            onResetArchive={handleResetArchive}
+          />
+        )}
+
+        {activeTab === 'diagnostics' && (
+          <ModelArchitecture />
+        )}
+      </main>
+
+      <footer className="border-t border-[#1A2B3A] bg-[#05080B] py-6 text-center text-xs text-[#64748B]">
+        <div className="max-w-7xl mx-auto px-4">
+          <p>Soccer Predictor · Match Analytics &amp; Forecasting</p>
+        </div>
+      </footer>
+    </div>
+  );
+}

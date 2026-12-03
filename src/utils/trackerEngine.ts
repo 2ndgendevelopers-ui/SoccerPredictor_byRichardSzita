@@ -1,0 +1,315 @@
+import type {
+  Match,
+  SlipLeg,
+  SlipMarket,
+  TrackedPick,
+  TrackedSlip,
+  TrackerLedger,
+} from '../types/predictor.ts';
+import {
+  buildLegFromMatch,
+  evaluateLegResult,
+  generateBestLockSlip,
+} from './predictionEngine.ts';
+
+export function getTodayIsoDate(): string {
+  return new Intl.DateTimeFormat('en-CA').format(new Date());
+}
+
+export function createEmptyLedger(startDate?: string): TrackerLedger {
+  return {
+    startDate: startDate || getTodayIsoDate(),
+    lastUpdated: new Date().toISOString(),
+    picks: [],
+    slips: [],
+  };
+}
+
+function outcomeMarketForMatch(m: Match): SlipMarket {
+  return m.outcomePred === 1 ? 'HOME_WIN' : m.outcomePred === 2 ? 'DRAW' : 'AWAY_WIN';
+}
+
+function settleLegAgainstMatches(leg: SlipLeg, matchMap: Map<string, Match>): SlipLeg {
+  const m =
+    matchMap.get(leg.matchId) ||
+    matchMap.get(`${leg.date}|${leg.homeTeam}|${leg.awayTeam}`);
+  if (!m) return leg;
+
+  if (m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null) {
+    return {
+      ...leg,
+      status: 'FINISHED',
+      realHomeGoals: m.realHomeGoals,
+      realAwayGoals: m.realAwayGoals,
+      realScore: m.realScore ?? `${m.realHomeGoals}-${m.realAwayGoals}`,
+    };
+  }
+  return leg;
+}
+
+export function evaluateSlipSettlement(slip: {
+  mode: 'PARLAY' | 'SINGLES' | 'DOUBLES';
+  stake: number;
+  legs: SlipLeg[];
+}): { status: 'WON' | 'LOST' | 'PENDING'; settledReturn: number } {
+  const { mode, stake, legs } = slip;
+  if (legs.length === 0) return { status: 'PENDING', settledReturn: 0 };
+
+  const results = legs.map(evaluateLegResult);
+
+  if (mode === 'PARLAY') {
+    if (results.includes('LOST')) return { status: 'LOST', settledReturn: 0 };
+    if (results.every(r => r === 'WON')) {
+      const totalOdds = legs.reduce((acc, l) => acc * l.odds, 1);
+      return { status: 'WON', settledReturn: Math.round(stake * totalOdds * 100) / 100 };
+    }
+    return { status: 'PENDING', settledReturn: 0 };
+  }
+
+  if (mode === 'SINGLES') {
+    let ret = 0;
+    let anyPending = false;
+    legs.forEach((leg, i) => {
+      if (results[i] === 'WON') ret += stake * leg.odds;
+      if (results[i] === 'PENDING') anyPending = true;
+    });
+    return {
+      status: anyPending ? 'PENDING' : ret > 0 ? 'WON' : 'LOST',
+      settledReturn: Math.round(ret * 100) / 100,
+    };
+  }
+
+  // DOUBLES
+  let ret = 0;
+  let anyPending = false;
+  for (let i = 0; i < legs.length; i++) {
+    for (let j = i + 1; j < legs.length; j++) {
+      if (results[i] === 'WON' && results[j] === 'WON') {
+        ret += stake * legs[i].odds * legs[j].odds;
+      }
+      if (results[i] === 'PENDING' || results[j] === 'PENDING') {
+        anyPending = true;
+      }
+    }
+  }
+  return {
+    status: anyPending ? 'PENDING' : ret > 0 ? 'WON' : 'LOST',
+    settledReturn: Math.round(ret * 100) / 100,
+  };
+}
+
+export function reconcileTrackerLedger(
+  inputLedger: TrackerLedger,
+  matches: Match[]
+): TrackerLedger {
+  const startDate = inputLedger.startDate || getTodayIsoDate();
+  const nowIso = new Date().toISOString();
+
+  // Index matches by id and natural key for reliable score matching across syncs
+  const matchMap = new Map<string, Match>();
+  for (const m of matches) {
+    matchMap.set(m.id, m);
+    matchMap.set(`${m.date}|${m.homeTeam}|${m.awayTeam}`, m);
+  }
+
+  // Keep only picks from startDate onward (strictly exclude passed games before startDate)
+  const picksMap = new Map<string, TrackedPick>();
+  for (const existing of inputLedger.picks) {
+    if (existing.date < startDate) continue;
+    picksMap.set(existing.id, { ...existing });
+  }
+
+  // Add/update picks for all matches on or after startDate
+  for (const m of matches) {
+    if (m.date < startDate) continue;
+
+    // 1. Best Lock Pick for this match
+    const lockId = `${m.id}__LOCK_PICK`;
+    if (!picksMap.has(lockId)) {
+      const generated = generateBestLockSlip([m], {
+        tier: 'BANKER',
+        legCount: 1,
+        allowedMarkets: ['OVER_05', 'OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'],
+        scope: 'ALL',
+      });
+      const leg =
+        generated.slipLegs[0] ?? buildLegFromMatch(m, 'OVER_05');
+      picksMap.set(lockId, {
+        id: lockId,
+        matchId: m.id,
+        date: m.date,
+        kickoffIso: m.kickoffIso,
+        league: m.league,
+        homeTeam: m.homeTeam,
+        awayTeam: m.awayTeam,
+        category: 'LOCK_PICK',
+        market: leg.market,
+        label: leg.label,
+        odds: leg.odds,
+        modelProb: leg.modelProb,
+        reason: leg.reason,
+        safetyTier: leg.safetyTier,
+        result: 'PENDING',
+        realHomeGoals: m.realHomeGoals,
+        realAwayGoals: m.realAwayGoals,
+        realScore: m.realScore,
+        createdAt: nowIso,
+      });
+    }
+
+    // 2. Primary 1X2 Outcome Forecast for this match
+    const outcomeId = `${m.id}__OUTCOME_1X2`;
+    if (!picksMap.has(outcomeId)) {
+      const oMarket = outcomeMarketForMatch(m);
+      const leg = buildLegFromMatch(m, oMarket);
+      picksMap.set(outcomeId, {
+        id: outcomeId,
+        matchId: m.id,
+        date: m.date,
+        kickoffIso: m.kickoffIso,
+        league: m.league,
+        homeTeam: m.homeTeam,
+        awayTeam: m.awayTeam,
+        category: 'OUTCOME_1X2',
+        market: leg.market,
+        label: leg.label,
+        odds: leg.odds,
+        modelProb: leg.modelProb,
+        reason: `Model outcome forecast (${leg.modelProb}% certainty).`,
+        safetyTier: leg.safetyTier,
+        result: 'PENDING',
+        realHomeGoals: m.realHomeGoals,
+        realAwayGoals: m.realAwayGoals,
+        realScore: m.realScore,
+        createdAt: nowIso,
+      });
+    }
+  }
+
+  // Reconcile results for all tracked picks against latest match scores
+  const reconciledPicks: TrackedPick[] = [];
+  for (const pick of picksMap.values()) {
+    const matched =
+      matchMap.get(pick.matchId) ||
+      matchMap.get(`${pick.date}|${pick.homeTeam}|${pick.awayTeam}`);
+
+    if (
+      matched &&
+      matched.status === 'FINISHED' &&
+      matched.realHomeGoals !== null &&
+      matched.realAwayGoals !== null
+    ) {
+      const syntheticLeg: SlipLeg = {
+        matchId: pick.matchId,
+        date: pick.date,
+        league: pick.league,
+        homeTeam: pick.homeTeam,
+        awayTeam: pick.awayTeam,
+        market: pick.market,
+        label: pick.label,
+        odds: pick.odds,
+        modelProb: pick.modelProb,
+        status: 'FINISHED',
+        realHomeGoals: matched.realHomeGoals,
+        realAwayGoals: matched.realAwayGoals,
+        realScore: matched.realScore ?? `${matched.realHomeGoals}-${matched.realAwayGoals}`,
+      };
+      const result = evaluateLegResult(syntheticLeg);
+      reconciledPicks.push({
+        ...pick,
+        kickoffIso: pick.kickoffIso || matched.kickoffIso,
+        result,
+        realHomeGoals: matched.realHomeGoals,
+        realAwayGoals: matched.realAwayGoals,
+        realScore: syntheticLeg.realScore,
+        settledAt: pick.settledAt || nowIso,
+      });
+    } else {
+      reconciledPicks.push({
+        ...pick,
+        kickoffIso: pick.kickoffIso || matched?.kickoffIso,
+      });
+    }
+  }
+
+  // Sort chronological by date/kickoff ascending (today first, then future)
+  reconciledPicks.sort((a, b) =>
+    (a.kickoffIso || a.date).localeCompare(b.kickoffIso || b.date)
+  );
+
+  // Reconcile tracked slips (keep only slips where all legs are >= startDate)
+  const reconciledSlips: TrackedSlip[] = [];
+  for (const slip of inputLedger.slips) {
+    const validLegs = slip.legs
+      .filter(l => l.date >= startDate)
+      .map(l => settleLegAgainstMatches(l, matchMap));
+    if (validLegs.length === 0) continue;
+
+    const settled = evaluateSlipSettlement({
+      mode: slip.mode,
+      stake: slip.stake,
+      legs: validLegs,
+    });
+
+    reconciledSlips.push({
+      ...slip,
+      legs: validLegs,
+      status: settled.status,
+      settledReturn: settled.settledReturn,
+    });
+  }
+
+  return {
+    startDate,
+    lastUpdated: nowIso,
+    picks: reconciledPicks,
+    slips: reconciledSlips,
+  };
+}
+
+export function addSlipToLedger(
+  ledger: TrackerLedger,
+  input: {
+    mode: 'PARLAY' | 'SINGLES' | 'DOUBLES';
+    stake: number;
+    totalOdds: number;
+    potentialPayout: number;
+    legs: SlipLeg[];
+  }
+): { ledger: TrackerLedger; added: boolean; skippedPastCount: number } {
+  const startDate = ledger.startDate || getTodayIsoDate();
+  const validLegs = input.legs.filter(l => l.date >= startDate);
+  const skippedPastCount = input.legs.length - validLegs.length;
+
+  if (validLegs.length === 0) {
+    return { ledger, added: false, skippedPastCount };
+  }
+
+  const settled = evaluateSlipSettlement({
+    mode: input.mode,
+    stake: input.stake,
+    legs: validLegs,
+  });
+
+  const newSlip: TrackedSlip = {
+    id: `trk_slip_${Date.now()}`,
+    createdAt: new Date().toISOString(),
+    mode: input.mode,
+    stake: input.stake,
+    totalOdds: input.totalOdds,
+    potentialPayout: input.potentialPayout,
+    legs: validLegs,
+    status: settled.status,
+    settledReturn: settled.settledReturn,
+  };
+
+  return {
+    ledger: {
+      ...ledger,
+      lastUpdated: new Date().toISOString(),
+      slips: [newSlip, ...ledger.slips],
+    },
+    added: true,
+    skippedPastCount,
+  };
+}

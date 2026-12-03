@@ -1,0 +1,4297 @@
+[
+  {
+    "name": "Leeds United",
+    "league": "Championship",
+    "elo": 1522,
+    "matches": 16,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Watford",
+    "league": "Championship",
+    "elo": 1502,
+    "matches": 16,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 8,
+    "goalsAgainst": 8,
+    "form": [
+      "L",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Preston",
+    "league": "Championship",
+    "elo": 1498,
+    "matches": 16,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 8,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Norwich City",
+    "league": "Championship",
+    "elo": 1502,
+    "matches": 16,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 6,
+    "goalsAgainst": 6,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Sheffield Weds",
+    "league": "Championship",
+    "elo": 1506,
+    "matches": 16,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 7,
+    "form": [
+      "D",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Swansea City",
+    "league": "Championship",
+    "elo": 1494,
+    "matches": 16,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Cardiff City",
+    "league": "Championship",
+    "elo": 1510,
+    "matches": 16,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Portsmouth",
+    "league": "Championship",
+    "elo": 1482,
+    "matches": 15,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Oxford United",
+    "league": "Championship",
+    "elo": 1486,
+    "matches": 16,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Derby County",
+    "league": "Championship",
+    "elo": 1502,
+    "matches": 16,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Stoke City",
+    "league": "Championship",
+    "elo": 1486,
+    "matches": 16,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Bristol City",
+    "league": "Championship",
+    "elo": 1502,
+    "matches": 16,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "QPR",
+    "league": "Championship",
+    "elo": 1498,
+    "matches": 15,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Coventry City",
+    "league": "Championship",
+    "elo": 1514,
+    "matches": 16,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 7,
+    "goalsAgainst": 6,
+    "form": [
+      "D",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Pau FC",
+    "league": "Ligue 2",
+    "elo": 1468,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 3,
+    "goalsFor": 1,
+    "goalsAgainst": 8,
+    "form": [
+      "D",
+      "L",
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Bastia",
+    "league": "Ligue 2",
+    "elo": 1490,
+    "matches": 11,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Oviedo",
+    "league": "Segunda-Division",
+    "elo": 1510,
+    "matches": 11,
+    "wins": 2,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 7,
+    "goalsAgainst": 4,
+    "form": [
+      "W",
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "CD Mirand\u00e9s",
+    "league": "Segunda-Division",
+    "elo": 1490,
+    "matches": 11,
+    "wins": 1,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 4,
+    "goalsAgainst": 6,
+    "form": [
+      "L",
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Castell\u00f3n",
+    "league": "Segunda-Division",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Granada",
+    "league": "Segunda-Division",
+    "elo": 1502,
+    "matches": 12,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 5,
+    "goalsAgainst": 5,
+    "form": [
+      "W",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Fluminense",
+    "league": "Serie A",
+    "elo": 1496,
+    "matches": 12,
+    "wins": 1,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 6,
+    "goalsAgainst": 6,
+    "form": [
+      "W",
+      "L",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Ath Paranaense",
+    "league": "Serie A",
+    "elo": 1498,
+    "matches": 11,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 5,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Millwall",
+    "league": "Championship",
+    "elo": 1530,
+    "matches": 16,
+    "wins": 3,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Plymouth Argyle",
+    "league": "Championship",
+    "elo": 1478,
+    "matches": 16,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 3,
+    "goalsAgainst": 7,
+    "form": [
+      "L",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Hull City",
+    "league": "Championship",
+    "elo": 1498,
+    "matches": 16,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Burnley",
+    "league": "Championship",
+    "elo": 1490,
+    "matches": 16,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Luton Town",
+    "league": "Championship",
+    "elo": 1478,
+    "matches": 15,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 4,
+    "goalsAgainst": 6,
+    "form": [
+      "L",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Sunderland",
+    "league": "Championship",
+    "elo": 1522,
+    "matches": 15,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Blackburn",
+    "league": "Championship",
+    "elo": 1486,
+    "matches": 16,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "West Brom",
+    "league": "Championship",
+    "elo": 1502,
+    "matches": 16,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Middlesbrough",
+    "league": "Championship",
+    "elo": 1510,
+    "matches": 16,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 7,
+    "goalsAgainst": 6,
+    "form": [
+      "W",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Sheffield Utd",
+    "league": "Championship",
+    "elo": 1502,
+    "matches": 16,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Eldense",
+    "league": "Segunda-Division",
+    "elo": 1480,
+    "matches": 10,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Zaragoza",
+    "league": "Segunda-Division",
+    "elo": 1498,
+    "matches": 12,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 5,
+    "goalsAgainst": 5,
+    "form": [
+      "W",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Eibar",
+    "league": "Segunda-Division",
+    "elo": 1498,
+    "matches": 12,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "C\u00e1diz",
+    "league": "Segunda-Division",
+    "elo": 1490,
+    "matches": 12,
+    "wins": 1,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Cartagena",
+    "league": "Segunda-Division",
+    "elo": 1486,
+    "matches": 12,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 6,
+    "goalsAgainst": 8,
+    "form": [
+      "D",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Elche",
+    "league": "Segunda-Division",
+    "elo": 1514,
+    "matches": 11,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Racing Sant",
+    "league": "Segunda-Division",
+    "elo": 1518,
+    "matches": 12,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "C\u00f3rdoba",
+    "league": "Segunda-Division",
+    "elo": 1500,
+    "matches": 11,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Levante",
+    "league": "Segunda-Division",
+    "elo": 1520,
+    "matches": 12,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "La Coru\u00f1a",
+    "league": "Segunda-Division",
+    "elo": 1482,
+    "matches": 11,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 7,
+    "goalsAgainst": 9,
+    "form": [
+      "L",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Almer\u00eda",
+    "league": "Segunda-Division",
+    "elo": 1512,
+    "matches": 11,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Albacete",
+    "league": "Segunda-Division",
+    "elo": 1490,
+    "matches": 11,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 5,
+    "goalsAgainst": 7,
+    "form": [
+      "L",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Tenerife",
+    "league": "Segunda-Division",
+    "elo": 1510,
+    "matches": 11,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "M\u00e1laga",
+    "league": "Segunda-Division",
+    "elo": 1512,
+    "matches": 12,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 0,
+    "form": [
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Sporting Gij\u00f3n",
+    "league": "Segunda-Division",
+    "elo": 1522,
+    "matches": 11,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 7,
+    "goalsAgainst": 4,
+    "form": [
+      "W",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Huesca",
+    "league": "Segunda-Division",
+    "elo": 1488,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Burgos",
+    "league": "Segunda-Division",
+    "elo": 1478,
+    "matches": 12,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Racing Ferrol",
+    "league": "Segunda-Division",
+    "elo": 1500,
+    "matches": 11,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Vasco da Gama",
+    "league": "Serie A",
+    "elo": 1520,
+    "matches": 11,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Cuiab\u00e1",
+    "league": "Serie A",
+    "elo": 1482,
+    "matches": 11,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 0,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "N\u00fcrnberg",
+    "league": "2-Bundesliga",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 9,
+    "goalsAgainst": 4,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Jahn R'burg",
+    "league": "2-Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 8,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "K\u00f6ln",
+    "league": "2-Bundesliga",
+    "elo": 1492,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Paderborn 07",
+    "league": "2-Bundesliga",
+    "elo": 1508,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Mainz 05",
+    "league": "Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Gladbach",
+    "league": "Bundesliga",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Almere City",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "NEC Nijmegen",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 6,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Espanyol",
+    "league": "La Liga",
+    "elo": 1480,
+    "matches": 10,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Sevilla",
+    "league": "La Liga",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Barracas Central",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1508,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Estudiantes",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Defensa y Just",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1518,
+    "matches": 11,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "River Plate",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Rennes",
+    "league": "Ligue 1",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 4,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Le Havre",
+    "league": "Ligue 1",
+    "elo": 1500,
+    "matches": 7,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Dunkerque",
+    "league": "Ligue 2",
+    "elo": 1498,
+    "matches": 11,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 5,
+    "goalsAgainst": 5,
+    "form": [
+      "W",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Red Star",
+    "league": "Ligue 2",
+    "elo": 1502,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Annecy",
+    "league": "Ligue 2",
+    "elo": 1522,
+    "matches": 9,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Stade Laval",
+    "league": "Ligue 2",
+    "elo": 1482,
+    "matches": 9,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Metz",
+    "league": "Ligue 2",
+    "elo": 1510,
+    "matches": 10,
+    "wins": 2,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Guingamp",
+    "league": "Ligue 2",
+    "elo": 1510,
+    "matches": 9,
+    "wins": 2,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Amiens",
+    "league": "Ligue 2",
+    "elo": 1510,
+    "matches": 10,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Rodez Aveyron",
+    "league": "Ligue 2",
+    "elo": 1502,
+    "matches": 9,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 8,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Lorient",
+    "league": "Ligue 2",
+    "elo": 1514,
+    "matches": 9,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 6,
+    "form": [
+      "D",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Clermont Foot",
+    "league": "Ligue 2",
+    "elo": 1498,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Martigues",
+    "league": "Ligue 2",
+    "elo": 1498,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 4,
+    "form": [
+      "W",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Leicester City",
+    "league": "Premier League",
+    "elo": 1492,
+    "matches": 13,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Nott'ham Forest",
+    "league": "Premier League",
+    "elo": 1520,
+    "matches": 12,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 6,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Casa Pia",
+    "league": "Primeira-Liga",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Nacional",
+    "league": "Primeira-Liga",
+    "elo": 1490,
+    "matches": 9,
+    "wins": 0,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 1,
+    "form": [
+      "L"
+    ]
+  },
+  {
+    "name": "Santa Clara",
+    "league": "Primeira-Liga",
+    "elo": 1510,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W"
+    ]
+  },
+  {
+    "name": "Gil Vicente FC",
+    "league": "Primeira-Liga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Udinese",
+    "league": "Serie A",
+    "elo": 1498,
+    "matches": 13,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 6,
+    "goalsAgainst": 5,
+    "form": [
+      "W",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Cagliari",
+    "league": "Serie A",
+    "elo": 1480,
+    "matches": 13,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 0,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Torino",
+    "league": "Serie A",
+    "elo": 1490,
+    "matches": 13,
+    "wins": 1,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Como",
+    "league": "Serie A",
+    "elo": 1480,
+    "matches": 13,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 6,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Spezia",
+    "league": "Serie B",
+    "elo": 1510,
+    "matches": 13,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Bari",
+    "league": "Serie B",
+    "elo": 1498,
+    "matches": 12,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Elversberg",
+    "league": "2-Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Hamburger SV",
+    "league": "2-Bundesliga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Karlsruher",
+    "league": "2-Bundesliga",
+    "elo": 1492,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Hertha BSC",
+    "league": "2-Bundesliga",
+    "elo": 1508,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Schalke 04",
+    "league": "2-Bundesliga",
+    "elo": 1492,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Greuther F\u00fcrth",
+    "league": "2-Bundesliga",
+    "elo": 1508,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 9,
+    "goalsAgainst": 8,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "D\u00fcsseldorf",
+    "league": "2-Bundesliga",
+    "elo": 1480,
+    "matches": 8,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 3,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Kaiserslautern",
+    "league": "2-Bundesliga",
+    "elo": 1508,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 6,
+    "goalsAgainst": 5,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Stuttgart",
+    "league": "Bundesliga",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Holstein Kiel",
+    "league": "Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Augsburg",
+    "league": "Bundesliga",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Dortmund",
+    "league": "Bundesliga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "St. Pauli",
+    "league": "Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Wolfsburg",
+    "league": "Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "RB Leipzig",
+    "league": "Bundesliga",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Freiburg",
+    "league": "Bundesliga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Werder Bremen",
+    "league": "Bundesliga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 6,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Leverkusen",
+    "league": "Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Fortuna Sittard",
+    "league": "Eredivisie",
+    "elo": 1520,
+    "matches": 8,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Groningen",
+    "league": "Eredivisie",
+    "elo": 1480,
+    "matches": 8,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 0,
+    "goalsAgainst": 7,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "PSV Eindhoven",
+    "league": "Eredivisie",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Zwolle",
+    "league": "Eredivisie",
+    "elo": 1492,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 8,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "NAC Breda",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "RKC Waalwijk",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Heerenveen",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Sparta R'dam",
+    "league": "Eredivisie",
+    "elo": 1480,
+    "matches": 8,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 6,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Valladolid",
+    "league": "La Liga",
+    "elo": 1480,
+    "matches": 9,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Villarreal",
+    "league": "La Liga",
+    "elo": 1510,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W"
+    ]
+  },
+  {
+    "name": "Rayo Vallecano",
+    "league": "La Liga",
+    "elo": 1510,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 0,
+    "form": [
+      "W"
+    ]
+  },
+  {
+    "name": "Alav\u00e9s",
+    "league": "La Liga",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Las Palmas",
+    "league": "La Liga",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Girona",
+    "league": "La Liga",
+    "elo": 1488,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Real Madrid",
+    "league": "La Liga",
+    "elo": 1490,
+    "matches": 9,
+    "wins": 0,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 4,
+    "form": [
+      "L"
+    ]
+  },
+  {
+    "name": "Barcelona",
+    "league": "La Liga",
+    "elo": 1520,
+    "matches": 10,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 7,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Independiente Rivadavia",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1512,
+    "matches": 10,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "San Lorenzo",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1492,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Newell's OB",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1488,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Sarmiento",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Instituto",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1488,
+    "matches": 9,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Rosario Central",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1492,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Independiente",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Godoy Cruz",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "V\u00e9lez Sarsfield",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Belgrano",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1482,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 3,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Angers",
+    "league": "Ligue 1",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Saint-\u00c9tienne",
+    "league": "Ligue 1",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Reims",
+    "league": "Ligue 1",
+    "elo": 1480,
+    "matches": 9,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Brest",
+    "league": "Ligue 1",
+    "elo": 1508,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Lens",
+    "league": "Ligue 1",
+    "elo": 1480,
+    "matches": 10,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 0,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Lille",
+    "league": "Ligue 1",
+    "elo": 1508,
+    "matches": 7,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Paris FC",
+    "league": "Ligue 2",
+    "elo": 1510,
+    "matches": 10,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 4,
+    "form": [
+      "W",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Grenoble",
+    "league": "Ligue 2",
+    "elo": 1478,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Caen",
+    "league": "Ligue 2",
+    "elo": 1510,
+    "matches": 10,
+    "wins": 2,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 5,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Troyes",
+    "league": "Ligue 2",
+    "elo": 1518,
+    "matches": 9,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Ajaccio",
+    "league": "Ligue 2",
+    "elo": 1480,
+    "matches": 11,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 0,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Brentford",
+    "league": "Premier League",
+    "elo": 1510,
+    "matches": 16,
+    "wins": 1,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 3,
+    "form": [
+      "W"
+    ]
+  },
+  {
+    "name": "Ipswich Town",
+    "league": "Premier League",
+    "elo": 1488,
+    "matches": 15,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Brighton",
+    "league": "Premier League",
+    "elo": 1500,
+    "matches": 18,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Wolves",
+    "league": "Premier League",
+    "elo": 1500,
+    "matches": 15,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 4,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Manchester City",
+    "league": "Premier League",
+    "elo": 1512,
+    "matches": 12,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Southampton",
+    "league": "Premier League",
+    "elo": 1500,
+    "matches": 14,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Aston Villa",
+    "league": "Premier League",
+    "elo": 1488,
+    "matches": 13,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Bournemouth",
+    "league": "Premier League",
+    "elo": 1500,
+    "matches": 16,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Everton",
+    "league": "Premier League",
+    "elo": 1488,
+    "matches": 14,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Fulham",
+    "league": "Premier League",
+    "elo": 1502,
+    "matches": 15,
+    "wins": 0,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D"
+    ]
+  },
+  {
+    "name": "Estoril",
+    "league": "Primeira-Liga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 5,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Arouca",
+    "league": "Primeira-Liga",
+    "elo": 1480,
+    "matches": 8,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 6,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Boavista",
+    "league": "Primeira-Liga",
+    "elo": 1492,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Moreirense",
+    "league": "Primeira-Liga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Famalic\u00e3o",
+    "league": "Primeira-Liga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Sporting CP",
+    "league": "Primeira-Liga",
+    "elo": 1508,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Napoli",
+    "league": "Serie A",
+    "elo": 1510,
+    "matches": 12,
+    "wins": 2,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Lecce",
+    "league": "Serie A",
+    "elo": 1490,
+    "matches": 13,
+    "wins": 1,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Atalanta",
+    "league": "Serie A",
+    "elo": 1530,
+    "matches": 14,
+    "wins": 3,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 11,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Hellas Verona",
+    "league": "Serie A",
+    "elo": 1490,
+    "matches": 13,
+    "wins": 1,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 4,
+    "goalsAgainst": 9,
+    "form": [
+      "L",
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Vit\u00f3ria",
+    "league": "Serie A",
+    "elo": 1524,
+    "matches": 18,
+    "wins": 2,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 7,
+    "goalsAgainst": 5,
+    "form": [
+      "W",
+      "D",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Gr\u00eamio",
+    "league": "Serie A",
+    "elo": 1514,
+    "matches": 11,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 7,
+    "goalsAgainst": 5,
+    "form": [
+      "W",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Atl Goianiense",
+    "league": "Serie A",
+    "elo": 1490,
+    "matches": 9,
+    "wins": 0,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 3,
+    "form": [
+      "L"
+    ]
+  },
+  {
+    "name": "Palmeiras",
+    "league": "Serie A",
+    "elo": 1498,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D"
+    ]
+  },
+  {
+    "name": "Fortaleza",
+    "league": "Serie A",
+    "elo": 1512,
+    "matches": 10,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Cruzeiro",
+    "league": "Serie A",
+    "elo": 1490,
+    "matches": 9,
+    "wins": 0,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 3,
+    "form": [
+      "L"
+    ]
+  },
+  {
+    "name": "Atl\u00e9tico Mineiro",
+    "league": "Serie A",
+    "elo": 1490,
+    "matches": 8,
+    "wins": 0,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 3,
+    "form": [
+      "L"
+    ]
+  },
+  {
+    "name": "Internacional",
+    "league": "Serie A",
+    "elo": 1508,
+    "matches": 11,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Red Bull Bragantino",
+    "league": "Serie A",
+    "elo": 1488,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Botafogo (RJ)",
+    "league": "Serie A",
+    "elo": 1510,
+    "matches": 10,
+    "wins": 1,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 0,
+    "form": [
+      "W"
+    ]
+  },
+  {
+    "name": "Flamengo",
+    "league": "Serie A",
+    "elo": 1512,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Juventude",
+    "league": "Serie A",
+    "elo": 1480,
+    "matches": 10,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 7,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Crici\u00fama",
+    "league": "Serie A",
+    "elo": 1498,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D"
+    ]
+  },
+  {
+    "name": "S\u00e3o Paulo",
+    "league": "Serie A",
+    "elo": 1502,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D"
+    ]
+  },
+  {
+    "name": "Palermo",
+    "league": "Serie B",
+    "elo": 1502,
+    "matches": 13,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Reggiana",
+    "league": "Serie B",
+    "elo": 1482,
+    "matches": 13,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Cesena",
+    "league": "Serie B",
+    "elo": 1522,
+    "matches": 13,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Brescia",
+    "league": "Serie B",
+    "elo": 1498,
+    "matches": 14,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Cosenza",
+    "league": "Serie B",
+    "elo": 1506,
+    "matches": 12,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Juve Stabia",
+    "league": "Serie B",
+    "elo": 1502,
+    "matches": 14,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Cremonese",
+    "league": "Serie B",
+    "elo": 1502,
+    "matches": 14,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 5,
+    "goalsAgainst": 6,
+    "form": [
+      "W",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Salernitana",
+    "league": "Serie B",
+    "elo": 1490,
+    "matches": 14,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Sassuolo",
+    "league": "Serie B",
+    "elo": 1522,
+    "matches": 13,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Modena",
+    "league": "Serie B",
+    "elo": 1478,
+    "matches": 11,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Carrarese",
+    "league": "Serie B",
+    "elo": 1510,
+    "matches": 13,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Cittadella",
+    "league": "Serie B",
+    "elo": 1498,
+    "matches": 13,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Braunschweig",
+    "league": "2-Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Preu\u00dfen M\u00fcnster",
+    "league": "2-Bundesliga",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Darmstadt 98",
+    "league": "2-Bundesliga",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 6,
+    "goalsAgainst": 6,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Ulm",
+    "league": "2-Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Magdeburg",
+    "league": "2-Bundesliga",
+    "elo": 1492,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Hannover 96",
+    "league": "2-Bundesliga",
+    "elo": 1508,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Bochum",
+    "league": "Bundesliga",
+    "elo": 1492,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 7,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Bayern Munich",
+    "league": "Bundesliga",
+    "elo": 1520,
+    "matches": 8,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Union Berlin",
+    "league": "Bundesliga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 4,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Eint Frankfurt",
+    "league": "Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Heidenheim",
+    "league": "Bundesliga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Hoffenheim",
+    "league": "Bundesliga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Utrecht",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Feyenoord",
+    "league": "Eredivisie",
+    "elo": 1498,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 4,
+    "form": [
+      "W",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Twente",
+    "league": "Eredivisie",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 6,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Heracles Almelo",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Ajax",
+    "league": "Eredivisie",
+    "elo": 1518,
+    "matches": 10,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Willem II",
+    "league": "Eredivisie",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "AZ Alkmaar",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 4,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Go Ahead Eag",
+    "league": "Eredivisie",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 4,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Legan\u00e9s",
+    "league": "La Liga",
+    "elo": 1512,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 6,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Celta Vigo",
+    "league": "La Liga",
+    "elo": 1490,
+    "matches": 9,
+    "wins": 0,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 3,
+    "form": [
+      "L"
+    ]
+  },
+  {
+    "name": "Getafe",
+    "league": "La Liga",
+    "elo": 1498,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D"
+    ]
+  },
+  {
+    "name": "Valencia",
+    "league": "La Liga",
+    "elo": 1502,
+    "matches": 9,
+    "wins": 0,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D"
+    ]
+  },
+  {
+    "name": "Betis",
+    "league": "La Liga",
+    "elo": 1512,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Atl\u00e9tico Madrid",
+    "league": "La Liga",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Real Sociedad",
+    "league": "La Liga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Osasuna",
+    "league": "La Liga",
+    "elo": 1520,
+    "matches": 9,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Platense",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1512,
+    "matches": 10,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Arg Juniors",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1488,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Banfield",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1512,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Racing Club",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Boca Juniors",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1488,
+    "matches": 9,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Deportivo Riestra",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Talleres",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Tigre",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Atl\u00e9 Tucum\u00e1n",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1512,
+    "matches": 10,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 2,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Lan\u00fas",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Lyon",
+    "league": "Ligue 1",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Auxerre",
+    "league": "Ligue 1",
+    "elo": 1512,
+    "matches": 8,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 6,
+    "goalsAgainst": 2,
+    "form": [
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Montpellier",
+    "league": "Ligue 1",
+    "elo": 1480,
+    "matches": 8,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 0,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Toulouse",
+    "league": "Ligue 1",
+    "elo": 1520,
+    "matches": 8,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Nice",
+    "league": "Ligue 1",
+    "elo": 1512,
+    "matches": 7,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Monaco",
+    "league": "Ligue 1",
+    "elo": 1488,
+    "matches": 9,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Strasbourg",
+    "league": "Ligue 1",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Nantes",
+    "league": "Ligue 1",
+    "elo": 1480,
+    "matches": 9,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Marseille",
+    "league": "Ligue 1",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Paris S-G",
+    "league": "Ligue 1",
+    "elo": 1520,
+    "matches": 10,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Chelsea",
+    "league": "Premier League",
+    "elo": 1512,
+    "matches": 16,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Newcastle Utd",
+    "league": "Premier League",
+    "elo": 1500,
+    "matches": 13,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "West Ham",
+    "league": "Premier League",
+    "elo": 1500,
+    "matches": 14,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 4,
+    "form": [
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Manchester Utd",
+    "league": "Premier League",
+    "elo": 1488,
+    "matches": 15,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Crystal Palace",
+    "league": "Premier League",
+    "elo": 1512,
+    "matches": 14,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Tottenham",
+    "league": "Premier League",
+    "elo": 1500,
+    "matches": 16,
+    "wins": 1,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 4,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "W"
+    ]
+  },
+  {
+    "name": "Arsenal",
+    "league": "Premier League",
+    "elo": 1488,
+    "matches": 16,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Liverpool",
+    "league": "Premier League",
+    "elo": 1500,
+    "matches": 13,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Braga",
+    "league": "Primeira-Liga",
+    "elo": 1520,
+    "matches": 8,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 4,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Farense",
+    "league": "Primeira-Liga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Benfica",
+    "league": "Primeira-Liga",
+    "elo": 1512,
+    "matches": 9,
+    "wins": 1,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 7,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "D"
+    ]
+  },
+  {
+    "name": "Rio Ave",
+    "league": "Primeira-Liga",
+    "elo": 1488,
+    "matches": 8,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 7,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Estrela",
+    "league": "Primeira-Liga",
+    "elo": 1500,
+    "matches": 8,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Parma",
+    "league": "Serie A",
+    "elo": 1500,
+    "matches": 13,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 3,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Empoli",
+    "league": "Serie A",
+    "elo": 1492,
+    "matches": 13,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 4,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Lazio",
+    "league": "Serie A",
+    "elo": 1520,
+    "matches": 13,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Genoa",
+    "league": "Serie A",
+    "elo": 1480,
+    "matches": 13,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 0,
+    "goalsAgainst": 4,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Monza",
+    "league": "Serie A",
+    "elo": 1486,
+    "matches": 13,
+    "wins": 0,
+    "draws": 2,
+    "losses": 1,
+    "goalsFor": 3,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Venezia",
+    "league": "Serie A",
+    "elo": 1502,
+    "matches": 13,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 5,
+    "goalsAgainst": 5,
+    "form": [
+      "D",
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Inter",
+    "league": "Serie A",
+    "elo": 1518,
+    "matches": 14,
+    "wins": 2,
+    "draws": 1,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 4,
+    "form": [
+      "D",
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Juventus",
+    "league": "Serie A",
+    "elo": 1502,
+    "matches": 12,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 8,
+    "goalsAgainst": 8,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Fiorentina",
+    "league": "Serie A",
+    "elo": 1530,
+    "matches": 11,
+    "wins": 3,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 7,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Roma",
+    "league": "Serie A",
+    "elo": 1490,
+    "matches": 12,
+    "wins": 1,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 4,
+    "goalsAgainst": 8,
+    "form": [
+      "L",
+      "W",
+      "L"
+    ]
+  },
+  {
+    "name": "Catanzaro",
+    "league": "Serie B",
+    "elo": 1510,
+    "matches": 13,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "S\u00fcdtirol",
+    "league": "Serie B",
+    "elo": 1478,
+    "matches": 12,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 1,
+    "goalsAgainst": 5,
+    "form": [
+      "L",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Sampdoria",
+    "league": "Serie B",
+    "elo": 1502,
+    "matches": 13,
+    "wins": 1,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "W",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Mantova",
+    "league": "Serie B",
+    "elo": 1478,
+    "matches": 11,
+    "wins": 0,
+    "draws": 1,
+    "losses": 2,
+    "goalsFor": 0,
+    "goalsAgainst": 2,
+    "form": [
+      "L",
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Frosinone",
+    "league": "Serie B",
+    "elo": 1502,
+    "matches": 12,
+    "wins": 0,
+    "draws": 3,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Pisa",
+    "league": "Serie B",
+    "elo": 1510,
+    "matches": 13,
+    "wins": 1,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D",
+      "W"
+    ]
+  },
+  {
+    "name": "Mallorca",
+    "league": "La Liga",
+    "elo": 1488,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 0,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "L"
+    ]
+  },
+  {
+    "name": "Athletic Club",
+    "league": "La Liga",
+    "elo": 1500,
+    "matches": 9,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Gimnasia\u2013LP",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1492,
+    "matches": 10,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D"
+    ]
+  },
+  {
+    "name": "Uni\u00f3n",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1520,
+    "matches": 10,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 5,
+    "goalsAgainst": 2,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Hurac\u00e1n",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1496,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 0,
+    "goalsAgainst": 0,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "Cen. C\u00f3rdoba\u2013SdE",
+    "league": "Liga-Profesional-Argentina",
+    "elo": 1500,
+    "matches": 10,
+    "wins": 0,
+    "draws": 2,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 1,
+    "form": [
+      "D",
+      "D"
+    ]
+  },
+  {
+    "name": "AVS Futebol",
+    "league": "Primeira-Liga",
+    "elo": 1480,
+    "matches": 8,
+    "wins": 0,
+    "draws": 0,
+    "losses": 2,
+    "goalsFor": 2,
+    "goalsAgainst": 8,
+    "form": [
+      "L",
+      "L"
+    ]
+  },
+  {
+    "name": "Porto",
+    "league": "Primeira-Liga",
+    "elo": 1520,
+    "matches": 8,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 9,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Corinthians",
+    "league": "Serie A",
+    "elo": 1510,
+    "matches": 10,
+    "wins": 1,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 1,
+    "goalsAgainst": 0,
+    "form": [
+      "W"
+    ]
+  },
+  {
+    "name": "Bahia",
+    "league": "Serie A",
+    "elo": 1490,
+    "matches": 10,
+    "wins": 0,
+    "draws": 0,
+    "losses": 1,
+    "goalsFor": 2,
+    "goalsAgainst": 3,
+    "form": [
+      "L"
+    ]
+  },
+  {
+    "name": "Bologna",
+    "league": "Serie A",
+    "elo": 1520,
+    "matches": 13,
+    "wins": 2,
+    "draws": 0,
+    "losses": 0,
+    "goalsFor": 3,
+    "goalsAgainst": 0,
+    "form": [
+      "W",
+      "W"
+    ]
+  },
+  {
+    "name": "Milan",
+    "league": "Serie A",
+    "elo": 1492,
+    "matches": 12,
+    "wins": 0,
+    "draws": 1,
+    "losses": 1,
+    "goalsFor": 1,
+    "goalsAgainst": 3,
+    "form": [
+      "L",
+      "D"
+    ]
+  }
+]
