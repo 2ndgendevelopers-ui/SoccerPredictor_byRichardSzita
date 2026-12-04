@@ -13,7 +13,7 @@ service cloud.firestore {
 
     // Users collection
     match /users/{uid} {
-      allow read: if isAuthenticated();
+      allow read: if isOwner(uid);
       allow create, update: if isOwner(uid) 
         && request.resource.data.uid == uid
         && request.resource.data.email is string 
@@ -38,7 +38,7 @@ service cloud.firestore {
 
     // LedgerNotes collection
     match /ledgerNotes/{noteId} {
-      allow read: if isAuthenticated();
+      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
       allow create: if isAuthenticated() 
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.matchId is string 

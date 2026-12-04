@@ -8,9 +8,11 @@ import { getTeamCrestUrl, getTeamShortCode, getLeagueLogoUrl } from '../utils/te
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const CACHE_FILE = path.join(__dirname, '../data/football_data_posters_cache.json');
+const CACHE_FILE =
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION
+    ? path.join('/tmp', 'football_data_posters_cache.json')
+    : path.join(__dirname, '../data/football_data_posters_cache.json');
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours caching to protect free-tier rate limits
-const FOOTBALL_DATA_TOKEN = '4ab2897df3dc4ced872e501f97499a85';
 
 // Known stadium / venue database for marquee European clubs
 const VENUE_LOOKUP: Record<string, string> = {
@@ -109,23 +111,25 @@ export async function fetchUpcomingPosterFixtures(options: {
     }
   }
 
-  // 2. Fetch fresh fixtures from Football-Data.org API
-  try {
-    const today = new Date();
-    const dateFrom = today.toISOString().split('T')[0];
-    const maxWindowAhead = new Date(today.getTime() + 9 * 24 * 60 * 60 * 1000);
-    const dateTo = maxWindowAhead.toISOString().split('T')[0];
+  // 2. Fetch fresh fixtures from Football-Data.org API if server-side key is configured
+  const footballDataToken = (process.env.FOOTBALL_DATA_API_KEY || '').trim();
+  if (footballDataToken) {
+    try {
+      const today = new Date();
+      const dateFrom = today.toISOString().split('T')[0];
+      const maxWindowAhead = new Date(today.getTime() + 9 * 24 * 60 * 60 * 1000);
+      const dateTo = maxWindowAhead.toISOString().split('T')[0];
 
-    const apiUrl = `https://api.football-data.org/v4/matches?dateFrom=${dateFrom}&dateTo=${dateTo}&competitions=PL,PD,BL1,SA,FL1,CL`;
-    const res = await fetch(apiUrl, {
-      headers: {
-        'X-Auth-Token': FOOTBALL_DATA_TOKEN,
-      },
-    });
+      const apiUrl = `https://api.football-data.org/v4/matches?dateFrom=${dateFrom}&dateTo=${dateTo}&competitions=PL,PD,BL1,SA,FL1,CL`;
+      const res = await fetch(apiUrl, {
+        headers: {
+          'X-Auth-Token': footballDataToken,
+        },
+      });
 
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data.matches) && data.matches.length > 0) {
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data.matches) && data.matches.length > 0) {
         const parsedFixtures: PosterFixture[] = data.matches.map((m: any) => {
           const homeRaw = m.homeTeam?.name || 'Home';
           const awayRaw = m.awayTeam?.name || 'Away';
@@ -221,16 +225,17 @@ export async function fetchUpcomingPosterFixtures(options: {
         }
 
         return {
-          fixtures: parsedFixtures,
-          fromCache: false,
-          cacheAgeHours: 0,
-        };
+            fixtures: parsedFixtures,
+            fromCache: false,
+            cacheAgeHours: 0,
+          };
+        }
+      } else {
+        console.warn(`Football-Data.org API responded with status ${res.status}`);
       }
-    } else {
-      console.warn(`Football-Data.org API responded with status ${res.status}`);
+    } catch (err) {
+      console.warn('Football-Data.org API request failed, switching to local cache/fixtures:', err);
     }
-  } catch (err) {
-    console.warn('Football-Data.org API request failed, switching to local cache/fixtures:', err);
   }
 
   // 3. Fallback: Build poster fixtures from existing upcoming activeMatches

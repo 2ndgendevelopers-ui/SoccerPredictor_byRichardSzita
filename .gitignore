@@ -1,0 +1,23 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+build/
+.vercel/
+.netlify/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Editor, OS & platform artifacts
+.DS_Store
+Thumbs.db
+.aistudio/
+*.log
+
+# Runtime cache & mutable data files
+src/data/football_data_posters_cache.json
+src/data/tracker_ledger.json

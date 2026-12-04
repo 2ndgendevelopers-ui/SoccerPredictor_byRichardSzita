@@ -30,11 +30,26 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 const isProd = process.env.NODE_ENV === 'production';
 
-app.use(cors());
-app.use(express.json());
+const allowedOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(',').map(o => o.trim()).filter(Boolean)
+  : null;
+app.use(
+  cors(
+    allowedOrigins && allowedOrigins.length > 0
+      ? { origin: allowedOrigins }
+      : undefined
+  )
+);
+app.use((_req, res, next) => {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+app.use(express.json({ limit: '512kb' }));
 
 // Load initial archive datasets into memory
 const matchesFilePath = path.join(__dirname, 'src/data/matches.json');
@@ -163,8 +178,8 @@ app.get('/api/posters/upcoming', async (req, res) => {
       fixtures: data.fixtures,
     });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Failed to fetch poster fixtures';
-    return res.status(500).json({ error: msg });
+    console.error('Poster fixtures fetch failed:', error);
+    return res.status(500).json({ error: 'Failed to fetch poster fixtures' });
   }
 });
 
@@ -178,35 +193,48 @@ app.get('/api/media/duel-photos', async (req, res) => {
       ...result,
     });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Failed to fetch duel photos';
-    return res.status(500).json({ error: msg });
+    console.error('Duel photos fetch failed:', error);
+    return res.status(500).json({ error: 'Failed to fetch duel photos' });
   }
 });
 
 // Match simulation endpoint
 app.post('/api/predict', (req, res) => {
   try {
-    const params: SimulationParams = req.body;
-    if (!params.homeTeam || !params.awayTeam) {
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'Invalid simulation payload.' });
+    }
+    const params = body as SimulationParams;
+    if (
+      typeof params.homeTeam !== 'string' ||
+      typeof params.awayTeam !== 'string' ||
+      !params.homeTeam.trim() ||
+      !params.awayTeam.trim()
+    ) {
       return res.status(400).json({ error: 'Both homeTeam and awayTeam are required.' });
     }
     const result = simulateMatch(params, teamsMap);
     return res.json(result);
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Simulation failed';
-    return res.status(500).json({ error: msg });
+    console.error('Simulation failed:', error);
+    return res.status(500).json({ error: 'Simulation failed' });
   }
 });
 
 // Strategy backtest endpoint
 app.post('/api/backtest', (req, res) => {
   try {
-    const params: BacktestParams = req.body;
+    const body = req.body;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'Invalid backtest payload.' });
+    }
+    const params = body as BacktestParams;
     const result = runBacktest(activeMatches, params);
     return res.json(result);
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'Backtest failed';
-    return res.status(500).json({ error: msg });
+    console.error('Backtest failed:', error);
+    return res.status(500).json({ error: 'Backtest failed' });
   }
 });
 
@@ -225,9 +253,19 @@ app.get('/api/soccerdata/config', (_req, res) => {
 
 // SoccerData: Add custom team alias mapping (like $SOCCERDATA_DIR/config/teamname_replacements.json)
 app.post('/api/soccerdata/team-mappings', (req, res) => {
-  const { canonical, alias } = req.body as { canonical?: string; alias?: string };
-  if (!canonical || !alias || !canonical.trim() || !alias.trim()) {
-    return res.status(400).json({ error: 'Both canonical and alias team names are required.' });
+  const body = req.body as { canonical?: unknown; alias?: unknown } | undefined;
+  const canonical = typeof body?.canonical === 'string' ? body.canonical.trim() : '';
+  const alias = typeof body?.alias === 'string' ? body.alias.trim() : '';
+  const forbiddenKeys = new Set(['__proto__', 'constructor', 'prototype']);
+  if (
+    !canonical ||
+    !alias ||
+    canonical.length > 100 ||
+    alias.length > 100 ||
+    forbiddenKeys.has(canonical) ||
+    forbiddenKeys.has(alias)
+  ) {
+    return res.status(400).json({ error: 'Valid canonical and alias team names are required.' });
   }
   const updated = addTeamMapping(canonical, alias);
   return res.json({
@@ -304,8 +342,8 @@ app.post('/api/soccerdata/sync', async (req, res) => {
       cache: soccerDataCache.getInfo(),
     });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : 'SoccerData sync failed';
-    return res.status(500).json({ error: msg });
+    console.error('SoccerData sync failed:', error);
+    return res.status(500).json({ error: 'SoccerData sync failed' });
   }
 });
 
@@ -329,15 +367,28 @@ app.post('/api/tracker/slip', (req, res) => {
     legs?: SlipLeg[];
   };
 
-  if (!Array.isArray(body.legs) || body.legs.length === 0) {
-    return res.status(400).json({ error: 'At least one slip leg is required.' });
+  if (!Array.isArray(body.legs) || body.legs.length === 0 || body.legs.length > 30) {
+    return res.status(400).json({ error: 'Between 1 and 30 slip legs are required.' });
   }
 
-  const mode = body.mode || 'PARLAY';
-  const stake = typeof body.stake === 'number' && body.stake > 0 ? body.stake : 25;
-  const totalOdds = typeof body.totalOdds === 'number' && body.totalOdds > 0 ? body.totalOdds : 1;
+  const hasValidLegs = body.legs.every(
+    leg =>
+      leg &&
+      typeof leg === 'object' &&
+      typeof leg.matchId === 'string' &&
+      typeof leg.odds === 'number' &&
+      Number.isFinite(leg.odds) &&
+      leg.odds > 0
+  );
+  if (!hasValidLegs) {
+    return res.status(400).json({ error: 'Invalid slip leg structure.' });
+  }
+
+  const mode = body.mode === 'SINGLES' || body.mode === 'DOUBLES' ? body.mode : 'PARLAY';
+  const stake = typeof body.stake === 'number' && Number.isFinite(body.stake) && body.stake > 0 ? body.stake : 25;
+  const totalOdds = typeof body.totalOdds === 'number' && Number.isFinite(body.totalOdds) && body.totalOdds > 0 ? body.totalOdds : 1;
   const potentialPayout =
-    typeof body.potentialPayout === 'number' && body.potentialPayout > 0
+    typeof body.potentialPayout === 'number' && Number.isFinite(body.potentialPayout) && body.potentialPayout > 0
       ? body.potentialPayout
       : stake * totalOdds;
 
