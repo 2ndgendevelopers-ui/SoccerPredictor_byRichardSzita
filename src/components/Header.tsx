@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt, LogIn, LogOut, User as UserIcon } from 'lucide-react';
+import { Receipt, LogIn, LogOut, User as UserIcon, Menu, X } from 'lucide-react';
 import { auth, loginWithGoogle, logoutUser } from '../services/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { MascotIcon } from './SportsVisuals';
@@ -21,6 +21,7 @@ interface HeaderProps {
   isLiveSynced: boolean;
   slipLegsCount: number;
   trackerSummary: { won: number; lost: number; pending: number };
+  isMobile: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -28,9 +29,11 @@ export const Header: React.FC<HeaderProps> = ({
   setActiveTab,
   slipLegsCount,
   trackerSummary,
+  isMobile,
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
@@ -38,6 +41,10 @@ export const Header: React.FC<HeaderProps> = ({
     });
     return () => unsubscribe();
   }, []);
+
+  useEffect(() => {
+    if (!isMobile) setMobileMenuOpen(false);
+  }, [isMobile]);
 
   const handleLogin = async () => {
     setIsLoggingIn(true);
@@ -73,6 +80,154 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'diagnostics', label: 'Model' },
   ];
 
+  // Dedicated Compact Mobile Header: Only Slip Builder button + 3-dash menu on top-right
+  if (isMobile) {
+    return (
+      <header className="border-b border-[#23281D] bg-[#0B0E08]/95 backdrop-blur-md sticky top-0 z-40">
+        <div className="px-4 h-14 flex items-center justify-between gap-3">
+          {/* Brand Logo */}
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('matches');
+              setMobileMenuOpen(false);
+            }}
+            className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[#AEFF00]"
+          >
+            <MascotIcon size="sm" />
+            <span className="font-sport text-lg font-bold tracking-tight text-white">
+              Soccer Predictor
+            </span>
+          </button>
+
+          {/* Right Controls: Slip Builder Button + Three-Dash Hamburger Button */}
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('slip');
+                setMobileMenuOpen(false);
+              }}
+              className={`flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] ${
+                activeTab === 'slip'
+                  ? 'bg-white text-[#0A0C08]'
+                  : 'bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08]'
+              }`}
+            >
+              <Receipt className="w-3.5 h-3.5" />
+              <span>Slip Builder</span>
+              {slipLegsCount > 0 && (
+                <span className="font-mono font-extrabold tabular-nums">({slipLegsCount})</span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(prev => !prev)}
+              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+              aria-expanded={mobileMenuOpen}
+              className="w-11 h-11 rounded-full bg-[#151812] border border-[#262B20] text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer transition-colors"
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5 text-[#AEFF00]" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Slide-Down Mobile Menu Drawer (hidden inside 3-dash button) */}
+        {mobileMenuOpen && (
+          <div className="absolute top-full inset-x-0 bg-[#0E110B]/98 backdrop-blur-xl border-b border-[#262B20] shadow-2xl px-4 py-4 space-y-3 z-50 animate-flat-reveal">
+            <nav aria-label="Mobile Navigation" className="grid grid-cols-1 gap-1.5">
+              {navItems.map(item => {
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveTab(item.id);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full min-h-[44px] px-4 py-2.5 rounded-2xl flex items-center justify-between text-sm font-semibold cursor-pointer transition-colors ${
+                      isActive
+                        ? 'bg-[#AEFF00] text-[#0A0C08] font-bold'
+                        : 'bg-[#151812] text-[#C8CEC0] border border-[#262B20] hover:text-white'
+                    }`}
+                  >
+                    <span>{item.label}</span>
+                    {item.suffix && (
+                      <span
+                        className={`font-mono text-xs tabular-nums ${
+                          isActive ? 'text-[#0A0C08] font-bold' : 'text-[#AEFF00]'
+                        }`}
+                      >
+                        {item.suffix}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {/* User Account / Google Auth Inside 3-Dash Drawer */}
+            <div className="pt-2 border-t border-[#23281D]">
+              {currentUser ? (
+                <div className="flex items-center justify-between gap-3 bg-[#151812] border border-[#262B20] rounded-2xl p-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    {currentUser.photoURL ? (
+                      <img
+                        src={currentUser.photoURL}
+                        alt={currentUser.displayName || 'User'}
+                        className="w-9 h-9 rounded-full object-cover shrink-0"
+                        referrerPolicy="no-referrer"
+                      />
+                    ) : (
+                      <span className="w-9 h-9 rounded-full bg-[#22271D] flex items-center justify-center shrink-0">
+                        <UserIcon className="w-4 h-4 text-[#AEFF00]" />
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-white truncate">
+                        {currentUser.displayName || 'Account'}
+                      </div>
+                      <div className="text-[11px] text-[#8E9587] truncate">
+                        {currentUser.email || 'Signed in'}
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void handleLogout();
+                      setMobileMenuOpen(false);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-rose-500/15 text-rose-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    void handleLogin();
+                    setMobileMenuOpen(false);
+                  }}
+                  disabled={isLoggingIn}
+                  className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold bg-[#151812] hover:bg-[#1E2319] text-white border border-[#262B20] rounded-2xl cursor-pointer"
+                >
+                  <LogIn className="w-4 h-4 text-[#AEFF00]" />
+                  <span>{isLoggingIn ? 'Signing in...' : 'Sign In with Google'}</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </header>
+    );
+  }
+
+  // Standard PC / Desktop 3-Zone Header
   return (
     <header className="border-b border-[#23281D] bg-[#0B0E08]/95 backdrop-blur-md sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">

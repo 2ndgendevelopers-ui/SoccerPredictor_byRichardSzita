@@ -2,12 +2,14 @@ import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { Header, type AppTab } from './components/Header';
 import { IntroSplash } from './components/IntroSplash';
 import { MatchExplorer } from './components/MatchExplorer';
+import { MobileMatchDashboard } from './components/MobileMatchDashboard';
 import { SlipBuilder } from './components/SlipBuilder';
 import { PlatformTracker } from './components/PlatformTracker';
 import { EloLeaderboard } from './components/EloLeaderboard';
 import { StrategyBacktester } from './components/StrategyBacktester';
 import { SoccerDataHub } from './components/SoccerDataHub';
 import { ModelArchitecture } from './components/ModelArchitecture';
+import { useDeviceDetection } from './hooks/useDeviceDetection';
 import type {
   Match,
   Team,
@@ -27,6 +29,7 @@ import teamsStatic from './data/teams.json';
 const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
 
 export default function App() {
+  const { isMobile } = useDeviceDetection();
   const [showIntro, setShowIntro] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
   const [matches, setMatches] = useState<Match[]>(matchesStatic as Match[]);
@@ -297,17 +300,26 @@ export default function App() {
         }
         slipLegsCount={slipLegs.length}
         trackerSummary={trackerSummary}
+        isMobile={isMobile}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-        {activeTab === 'matches' && (
-          <MatchExplorer
-            matches={matches}
-            leagues={leagues}
-            slipLegs={slipLegs}
-            onToggleLeg={handleToggleLeg}
-          />
-        )}
+      <main className={`flex-1 max-w-7xl w-full mx-auto ${isMobile ? 'px-4 py-4' : 'px-4 sm:px-6 lg:px-8 py-6'}`}>
+        {activeTab === 'matches' &&
+          (isMobile ? (
+            <MobileMatchDashboard
+              matches={matches}
+              leagues={leagues}
+              slipLegs={slipLegs}
+              onToggleLeg={handleToggleLeg}
+            />
+          ) : (
+            <MatchExplorer
+              matches={matches}
+              leagues={leagues}
+              slipLegs={slipLegs}
+              onToggleLeg={handleToggleLeg}
+            />
+          ))}
 
         {activeTab === 'slip' && (
           <SlipBuilder

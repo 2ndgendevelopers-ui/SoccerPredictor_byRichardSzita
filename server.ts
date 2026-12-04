@@ -16,6 +16,7 @@ import {
   addSlipToLedger,
 } from './src/utils/trackerEngine.ts';
 import { fetchUpcomingPosterFixtures } from './src/services/footballDataService.ts';
+import { getCombinedDuelPhotos } from './src/services/mediaPhotoService.ts';
 import type {
   Match,
   Team,
@@ -163,6 +164,21 @@ app.get('/api/posters/upcoming', async (req, res) => {
     });
   } catch (error: unknown) {
     const msg = error instanceof Error ? error.message : 'Failed to fetch poster fixtures';
+    return res.status(500).json({ error: msg });
+  }
+});
+
+// Live + Google-curated Football Duel Action Photos endpoint
+app.get('/api/media/duel-photos', async (req, res) => {
+  try {
+    const forceRefresh = req.query.refresh === 'true';
+    const result = await getCombinedDuelPhotos(forceRefresh);
+    return res.json({
+      status: 'success',
+      ...result,
+    });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Failed to fetch duel photos';
     return res.status(500).json({ error: msg });
   }
 });

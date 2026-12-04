@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import type { Match } from '../types/predictor';
 import {
   getTeamCrestUrl,
   getTeamShortCode,
   getLeagueLogoUrl,
   PLAYER_DUEL_PHOTOS,
+  type PlayerDuelPhoto,
 } from '../utils/teamMedia';
 
 export const MASCOT_ICON_SRC =
@@ -135,42 +137,93 @@ export const LeagueEmblem: React.FC<LeagueEmblemProps> = ({ league, size = 'sm' 
 
 interface LiveDuelShowcaseProps {
   match: Match | null;
+  variant?: 'desktop' | 'mobile';
+  onOpenMatch?: (match: Match) => void;
+  onQuickPick?: (match: Match) => void;
 }
 
-export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({ match }) => {
+export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
+  match,
+  variant = 'desktop',
+  onOpenMatch,
+  onQuickPick,
+}) => {
+  const [photos, setPhotos] = useState<PlayerDuelPhoto[]>(() => {
+    // Start immediately with a randomized ordering of the curated pool
+    return [...PLAYER_DUEL_PHOTOS].sort(() => Math.random() - 0.5);
+  });
   const [photoIdx, setPhotoIdx] = useState<number>(0);
+  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [imgErrorMap, setImgErrorMap] = useState<Record<string, boolean>>({});
 
-  useEffect(() => {
-    if (!match) return;
-    let hash = 0;
-    for (let i = 0; i < match.id.length; i++) {
-      hash = (hash * 31 + match.id.charCodeAt(i)) | 0;
+  const fetchLivePhotos = useCallback(async (forceRefresh = false) => {
+    setIsRefreshing(true);
+    try {
+      const res = await fetch(`/api/media/duel-photos${forceRefresh ? '?refresh=true' : ''}`);
+      if (res.ok) {
+        const data = (await res.json()) as { photos?: PlayerDuelPhoto[] };
+        if (Array.isArray(data.photos) && data.photos.length > 0) {
+          setPhotos(data.photos);
+          if (forceRefresh) setPhotoIdx(0);
+        }
+      }
+    } catch {
+      // Keep local curated pool if API request fails
+    } finally {
+      setIsRefreshing(false);
     }
-    setPhotoIdx(Math.abs(hash) % PLAYER_DUEL_PHOTOS.length);
-  }, [match?.id]);
-
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setPhotoIdx(prev => (prev + 1) % PLAYER_DUEL_PHOTOS.length);
-    }, 6500);
-    return () => clearInterval(timer);
   }, []);
+
+  // Merge live API photo pull on mount
+  useEffect(() => {
+    void fetchLivePhotos(false);
+  }, [fetchLivePhotos]);
+
+  // Preload next 2 photos in pool for instant zero-lag transitions
+  useEffect(() => {
+    if (photos.length <= 1) return;
+    [1, 2].forEach(offset => {
+      const target = photos[(photoIdx + offset) % photos.length];
+      if (target?.url) {
+        const preload = new Image();
+        preload.referrerPolicy = 'no-referrer';
+        preload.src = target.url;
+      }
+    });
+  }, [photoIdx, photos]);
+
+  // Auto-advance switching images
+  useEffect(() => {
+    if (photos.length <= 1) return;
+    const timer = setInterval(() => {
+      setPhotoIdx(prev => (prev + 1) % photos.length);
+    }, 5500);
+    return () => clearInterval(timer);
+  }, [photos.length]);
 
   if (!match) return null;
 
-  const currentPhoto = PLAYER_DUEL_PHOTOS[photoIdx] || PLAYER_DUEL_PHOTOS[0];
+  const currentPhoto = photos[photoIdx % photos.length] || PLAYER_DUEL_PHOTOS[0];
   const photoBroken = imgErrorMap[currentPhoto.id];
 
   return (
-    <div className="relative rounded-[30px] overflow-hidden border border-[#2A3022] bg-[#12150E] min-h-[430px] lg:min-h-[460px] flex flex-col justify-between shadow-2xl">
-      {/* Background Player Duelling Photography */}
+    <div
+      className={`relative rounded-[30px] overflow-hidden border border-[#2A3022] bg-[#12150E] flex flex-col justify-between shadow-2xl ${
+        variant === 'mobile' ? 'min-h-[420px]' : 'min-h-[430px] lg:min-h-[460px]'
+      }`}
+    >
+      {/* Background Player Duelling Photography (Live API + Google Curated Pool) */}
       {!photoBroken ? (
         <img
+          key={currentPhoto.url}
           src={currentPhoto.url}
           alt={`${match.homeTeam} vs ${match.awayTeam} - ${currentPhoto.caption}`}
+          loading="eager"
           referrerPolicy="no-referrer"
-          onError={() => setImgErrorMap(prev => ({ ...prev, [currentPhoto.id]: true }))}
+          onError={() => {
+            setImgErrorMap(prev => ({ ...prev, [currentPhoto.id]: true }));
+            setPhotoIdx(prev => (prev + 1) % photos.length);
+          }}
           className="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
         />
       ) : (
@@ -179,9 +232,41 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({ match }) => 
 
       {/* Measured Contrast Scrim */}
       <div
-        className="absolute inset-0 bg-gradient-to-t from-[#0A0C08] via-black/35 to-black/55"
+        className="absolute inset-0 bg-gradient-to-t from-[#0A0C08] via-black/30 to-black/55"
         aria-hidden="true"
       />
+
+      {/* Top Bar: Previous / Refresh & Next */}
+      <div className="relative z-10 p-4 flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setPhotoIdx(prev => (prev - 1 + photos.length) % photos.length)}
+          aria-label="Previous match photo"
+          className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer active:scale-95 transition-all"
+        >
+          <ChevronLeft className="w-4 h-4" />
+        </button>
+
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => void fetchLivePhotos(true)}
+            aria-label="Pull fresh action photos"
+            title="Pull new action photos"
+            className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer active:scale-95 transition-all"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#AEFF00]' : ''}`} />
+          </button>
+          <button
+            type="button"
+            onClick={() => setPhotoIdx(prev => (prev + 1) % photos.length)}
+            aria-label="Next match photo"
+            className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer active:scale-95 transition-all"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        </div>
+      </div>
     </div>
   );
 };

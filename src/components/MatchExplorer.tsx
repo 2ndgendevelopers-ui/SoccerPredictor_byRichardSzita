@@ -410,7 +410,21 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
             <span className="text-xs font-mono text-[#AEFF00]">Interactive Spotlight</span>
           </div>
 
-          <LiveDuelShowcase match={spotlightMatch} />
+          <LiveDuelShowcase
+            match={spotlightMatch}
+            variant="desktop"
+            onOpenMatch={m => setExpandedMatch(m)}
+            onQuickPick={m => {
+              const mkts = computeMatchMarkets(m);
+              const bestMkt: SlipMarket =
+                mkts.over15 >= mkts.dc1X && mkts.over15 >= mkts.dcX2
+                  ? 'OVER_15'
+                  : mkts.dc1X >= mkts.dcX2
+                  ? 'DC_1X'
+                  : 'DC_X2';
+              onToggleLeg(buildLegFromMatch(m, bestMkt));
+            }}
+          />
         </div>
       </section>
 
