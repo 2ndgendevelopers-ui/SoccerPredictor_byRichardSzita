@@ -3,7 +3,6 @@ import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
-import { createServer as createViteServer } from 'vite';
 import { simulateMatch, runBacktest } from './src/utils/predictionEngine.ts';
 import { LEAGUE_DICT, getTeamMappings, addTeamMapping } from './src/services/soccerdata/config.ts';
 import { soccerDataCache } from './src/services/soccerdata/cache.ts';
@@ -52,8 +51,14 @@ app.use((_req, res, next) => {
 app.use(express.json({ limit: '512kb' }));
 
 // Load initial archive datasets into memory
-const matchesFilePath = path.join(__dirname, 'src/data/matches.json');
-const teamsFilePath = path.join(__dirname, 'src/data/teams.json');
+function resolveDataFile(filename: string): string {
+  const fromDir = path.join(__dirname, 'src/data', filename);
+  if (fs.existsSync(fromDir)) return fromDir;
+  return path.join(process.cwd(), 'src/data', filename);
+}
+
+const matchesFilePath = resolveDataFile('matches.json');
+const teamsFilePath = resolveDataFile('teams.json');
 const trackerFilePath =
   process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION
     ? path.join('/tmp', 'tracker_ledger.json')
@@ -469,7 +474,13 @@ async function warmupTodayFixtures() {
 }
 
 async function startServer() {
+  if (process.env.VERCEL) {
+    return;
+  }
+
   if (!isProd) {
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = (await import(vitePkg)) as typeof import('vite');
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
@@ -486,12 +497,10 @@ async function startServer() {
     });
   }
 
-  if (!process.env.VERCEL) {
-    app.listen(PORT, '0.0.0.0', () => {
-      console.log(`Soccer Predictor server running at http://0.0.0.0:${PORT}`);
-      void warmupTodayFixtures();
-    });
-  }
+  app.listen(PORT, '0.0.0.0', () => {
+    console.log(`Soccer Predictor server running at http://0.0.0.0:${PORT}`);
+    void warmupTodayFixtures();
+  });
 }
 
 startServer();
