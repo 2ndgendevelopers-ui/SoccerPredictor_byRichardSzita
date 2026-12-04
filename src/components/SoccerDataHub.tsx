@@ -100,9 +100,15 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
           mergeWithArchive: true,
         }),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to sync SoccerData');
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data) {
+        throw new Error(data?.error || `Sync failed (${res.status})`);
       }
       onSyncComplete(data);
       if (data.cache) setCacheInfo(data.cache);

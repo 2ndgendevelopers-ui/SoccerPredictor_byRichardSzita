@@ -213,9 +213,15 @@ export default function App() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(slip),
       });
-      const data = await res.json();
-      if (!res.ok) {
-        return { added: false, error: data.error || 'Failed to track slip.' };
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data) {
+        return { added: false, error: data?.error || 'Failed to track slip.' };
       }
       if (data.ledger) {
         setTrackerLedger(data.ledger);

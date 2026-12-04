@@ -52,8 +52,14 @@ app.use(express.json({ limit: '512kb' }));
 
 // Load initial archive datasets into memory
 function resolveDataFile(filename: string): string {
-  const fromDir = path.join(__dirname, 'src/data', filename);
-  if (fs.existsSync(fromDir)) return fromDir;
+  const candidates = [
+    path.join(__dirname, 'src/data', filename),
+    path.join(__dirname, '../src/data', filename),
+    path.join(process.cwd(), 'src/data', filename),
+  ];
+  for (const candidate of candidates) {
+    if (fs.existsSync(candidate)) return candidate;
+  }
   return path.join(process.cwd(), 'src/data', filename);
 }
 
@@ -62,7 +68,7 @@ const teamsFilePath = resolveDataFile('teams.json');
 const trackerFilePath =
   process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION
     ? path.join('/tmp', 'tracker_ledger.json')
-    : path.join(__dirname, 'src/data/tracker_ledger.json');
+    : path.join(process.cwd(), 'src/data/tracker_ledger.json');
 
 let archiveMatches: Match[] = [];
 let archiveTeams: Team[] = [];

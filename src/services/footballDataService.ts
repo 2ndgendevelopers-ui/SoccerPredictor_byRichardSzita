@@ -1,17 +1,15 @@
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import type { Match, Team, PosterFixture } from '../types/predictor.ts';
 import { simulateMatch } from '../utils/predictionEngine.ts';
 import { getTeamCrestUrl, getTeamShortCode, getLeagueLogoUrl } from '../utils/teamMedia.ts';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+import { fetchEspnUpcomingFixtures } from './soccerdata/espn.ts';
+import { standardizeTeamName } from './soccerdata/config.ts';
 
 const CACHE_FILE =
   process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION
     ? path.join('/tmp', 'football_data_posters_cache.json')
-    : path.join(__dirname, '../data/football_data_posters_cache.json');
+    : path.join(process.cwd(), 'src/data/football_data_posters_cache.json');
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours caching to protect free-tier rate limits
 
 // Known stadium / venue database for marquee European clubs
@@ -238,11 +236,95 @@ export async function fetchUpcomingPosterFixtures(options: {
     }
   }
 
-  // 3. Fallback: Build poster fixtures from existing upcoming activeMatches
+  // 3. Fallback: Build poster fixtures from today/future upcoming activeMatches, or live ESPN scoreboard
+  const todayIso = new Date().toISOString().split('T')[0];
   const upcomingLocal = fallbackMatches
-    .filter(m => m.status === 'UPCOMING')
+    .filter(m => m.status === 'UPCOMING' && m.date >= todayIso)
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, 16);
+
+  if (upcomingLocal.length < 3) {
+    try {
+      const espnResults = await Promise.all(
+        ['ENG-Premier League', 'ESP-La Liga', 'ITA-Serie A', 'GER-Bundesliga', 'FRA-Ligue 1'].map(
+          leagueKey => fetchEspnUpcomingFixtures(leagueKey, false).catch(() => [])
+        )
+      );
+      const espnUpcoming = espnResults
+        .flat()
+        .filter(f => f.state === 'pre' || f.state === 'in')
+        .sort((a, b) => a.kickoffIso.localeCompare(b.kickoffIso))
+        .slice(0, 16);
+
+      if (espnUpcoming.length > 0) {
+        const espnPosters: PosterFixture[] = espnUpcoming.map((f, idx) => {
+          const homeName = standardizeTeamName(f.homeTeam);
+          const awayName = standardizeTeamName(f.awayTeam);
+          const homeTeamData = teamsMap.get(homeName);
+          const awayTeamData = teamsMap.get(awayName);
+          const sim = simulateMatch(
+            {
+              homeTeam: homeName,
+              awayTeam: awayName,
+              homeElo: homeTeamData?.elo ?? 1580,
+              awayElo: awayTeamData?.elo ?? 1550,
+            },
+            teamsMap
+          );
+          return {
+            id: `espn_poster_${f.espnId || idx + 1}`,
+            utcDate: f.kickoffIso,
+            dateStr: f.date,
+            status: f.state === 'in' ? 'IN_PLAY' : 'SCHEDULED',
+            competition: {
+              name: f.league,
+              code: f.league.slice(0, 3).toUpperCase(),
+              emblem: getLeagueLogoUrl(f.league),
+            },
+            venue: f.venue || getKnownVenue(homeName),
+            homeTeam: {
+              name: homeName,
+              shortName: getTeamShortCode(homeName),
+              tla: getTeamShortCode(homeName),
+              crest: getTeamCrestUrl(homeName) || '',
+              elo: homeTeamData?.elo,
+            },
+            awayTeam: {
+              name: awayName,
+              shortName: getTeamShortCode(awayName),
+              tla: getTeamShortCode(awayName),
+              crest: getTeamCrestUrl(awayName) || '',
+              elo: awayTeamData?.elo,
+            },
+            homeGoalsPred: sim.expectedHomeGoals,
+            awayGoalsPred: sim.expectedAwayGoals,
+            probabilities: {
+              homeWin: sim.homeWinProb,
+              draw: sim.drawProb,
+              awayWin: sim.awayWinProb,
+              over25: sim.overUnder.over25,
+              btts: sim.btts.yes,
+            },
+            odds: {
+              home: sim.fairOdds.home,
+              draw: sim.fairOdds.draw,
+              away: sim.fairOdds.away,
+            },
+            source: 'internal',
+          };
+        });
+
+        memoryCache = { timestamp: now, fixtures: espnPosters };
+        return {
+          fixtures: espnPosters,
+          fromCache: false,
+          cacheAgeHours: 0,
+        };
+      }
+    } catch (err) {
+      console.warn('ESPN poster fallback failed:', err);
+    }
+  }
 
   const fallbackFixtures: PosterFixture[] = upcomingLocal.map(m => {
     const defaultKickoffUtc = `${m.date}T19:00:00Z`;
