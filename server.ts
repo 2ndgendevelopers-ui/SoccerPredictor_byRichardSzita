@@ -38,7 +38,10 @@ app.use(express.json());
 // Load initial archive datasets into memory
 const matchesFilePath = path.join(__dirname, 'src/data/matches.json');
 const teamsFilePath = path.join(__dirname, 'src/data/teams.json');
-const trackerFilePath = path.join(__dirname, 'src/data/tracker_ledger.json');
+const trackerFilePath =
+  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION
+    ? path.join('/tmp', 'tracker_ledger.json')
+    : path.join(__dirname, 'src/data/tracker_ledger.json');
 
 let archiveMatches: Match[] = [];
 let archiveTeams: Team[] = [];
@@ -416,10 +419,14 @@ async function startServer() {
     });
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Soccer Predictor server running at http://0.0.0.0:${PORT}`);
-    void warmupTodayFixtures();
-  });
+  if (!process.env.VERCEL) {
+    app.listen(PORT, '0.0.0.0', () => {
+      console.log(`Soccer Predictor server running at http://0.0.0.0:${PORT}`);
+      void warmupTodayFixtures();
+    });
+  }
 }
 
 startServer();
+
+export default app;
