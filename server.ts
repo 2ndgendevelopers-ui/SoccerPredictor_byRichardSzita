@@ -11,9 +11,11 @@ import { syncSoccerData } from './src/services/soccerdata/pipeline.ts';
 import {
   createEmptyLedger,
   getTodayIsoDate,
+  getCurrentWeekMondayIsoDate,
   reconcileTrackerLedger,
   addSlipToLedger,
 } from './src/utils/trackerEngine.ts';
+import { fetchUpcomingPosterFixtures } from './src/services/footballDataService.ts';
 import type {
   Match,
   Team,
@@ -72,9 +74,14 @@ try {
   }
   if (fs.existsSync(trackerFilePath)) {
     const rawLedger = JSON.parse(fs.readFileSync(trackerFilePath, 'utf-8')) as TrackerLedger;
+    const currentMonday = getCurrentWeekMondayIsoDate();
+    if (!rawLedger.startDate || rawLedger.startDate > currentMonday) {
+      rawLedger.startDate = currentMonday;
+    }
     trackerLedger = reconcileTrackerLedger(rawLedger, activeMatches);
+    saveTrackerLedger(trackerLedger);
   } else {
-    trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
+    trackerLedger = reconcileTrackerLedger(createEmptyLedger(getCurrentWeekMondayIsoDate()), activeMatches);
     saveTrackerLedger(trackerLedger);
   }
 } catch (err) {
@@ -133,6 +140,28 @@ app.get('/api/teams', (req, res) => {
   }
   result.sort((a, b) => b.elo - a.elo);
   res.json(result);
+});
+
+// Automated Pre-Match Poster Fixtures (Football-Data.org + 12h cache + local fallback)
+app.get('/api/posters/upcoming', async (req, res) => {
+  try {
+    const forceRefresh = req.query.refresh === 'true';
+    const data = await fetchUpcomingPosterFixtures({
+      fallbackMatches: activeMatches,
+      teamsMap,
+      forceRefresh,
+    });
+    return res.json({
+      status: 'success',
+      count: data.fixtures.length,
+      fromCache: data.fromCache,
+      cacheAgeHours: data.cacheAgeHours,
+      fixtures: data.fixtures,
+    });
+  } catch (error: unknown) {
+    const msg = error instanceof Error ? error.message : 'Failed to fetch poster fixtures';
+    return res.status(500).json({ error: msg });
+  }
 });
 
 // Match simulation endpoint
@@ -261,16 +290,11 @@ app.post('/api/soccerdata/sync', async (req, res) => {
   }
 });
 
-// Platform Won & Lost Tracker (Starting today & future games only)
+// Platform Won & Lost Tracker (Starting from Monday of current week to date)
 app.get('/api/tracker', (req, res) => {
-  const clientDate =
-    typeof req.query.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.clientDate)
-      ? req.query.clientDate
-      : null;
-  if (clientDate && trackerLedger.picks.length === 0 && trackerLedger.slips.length === 0) {
-    trackerLedger.startDate = clientDate;
-  } else if (clientDate && clientDate < trackerLedger.startDate && trackerLedger.slips.length === 0) {
-    trackerLedger.startDate = clientDate;
+  const currentMonday = getCurrentWeekMondayIsoDate();
+  if (!trackerLedger.startDate || trackerLedger.startDate > currentMonday) {
+    trackerLedger.startDate = currentMonday;
   }
   trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
   saveTrackerLedger(trackerLedger);
@@ -334,12 +358,8 @@ app.delete('/api/tracker/slip/:id', (req, res) => {
 });
 
 app.post('/api/tracker/reset', (req, res) => {
-  const body = (req.body || {}) as { clientDate?: string };
-  const today =
-    typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
-      ? body.clientDate
-      : getTodayIsoDate();
-  trackerLedger = reconcileTrackerLedger(createEmptyLedger(today), activeMatches);
+  const currentMonday = getCurrentWeekMondayIsoDate();
+  trackerLedger = reconcileTrackerLedger(createEmptyLedger(currentMonday), activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
 });

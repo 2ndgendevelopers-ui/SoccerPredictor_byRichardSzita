@@ -58,20 +58,20 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
 
   return (
     <div className="space-y-6 animate-flat-reveal">
-      <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-5 space-y-4">
-        <div className="border-b border-[#1A2B3A] pb-4">
-          <h2 className="font-sport text-2xl font-extrabold text-white tracking-wide flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-[#00B4F0]" />
+      <div className="bg-[#151812] border border-[#262B20] rounded-[28px] p-5 sm:p-6 space-y-4">
+        <div className="border-b border-[#262B20] pb-4">
+          <h2 className="font-sport text-2xl font-bold text-white tracking-tight flex items-center gap-2">
+            <TrendingUp className="w-5 h-5 text-[#AEFF00]" />
             Strategy Backtesting Simulator
           </h2>
-          <p className="text-xs text-[#94A3B8] mt-0.5">
+          <p className="text-xs text-[#8E9587] mt-0.5">
             Test flat-staking rules against evaluated historical matches, bookmaker odds, and model probability edges.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-1">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#94A3B8]">Target Strategy</label>
+            <label className="text-xs font-semibold text-[#8E9587]">Target Strategy</label>
             <select
               value={strategy}
               onChange={e =>
@@ -83,7 +83,7 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
                     | 'OVER_25'
                 )
               }
-              className="w-full px-3 py-2 bg-[#05080B] border border-[#1A2B3A] rounded-md text-xs text-white focus:outline-none focus:border-[#00B4F0] font-medium"
+              className="w-full px-3.5 py-2 bg-[#0E110B] border border-[#262B20] rounded-full text-xs text-white focus:outline-none focus:border-[#AEFF00] font-medium"
             >
               <option value="VALUE_BET">Value Betting (+EV Edge)</option>
               <option value="HOME_FAVORITES">Home Favorites (&gt;50%)</option>
@@ -93,9 +93,9 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
           </div>
 
           <div className="space-y-1.5">
-            <div className="flex justify-between text-xs text-[#94A3B8]">
+            <div className="flex justify-between text-xs text-[#8E9587]">
               <label className="font-semibold">Min Expected Edge</label>
-              <span className="font-mono text-[#00B4F0] font-bold tabular-nums">
+              <span className="font-mono text-[#AEFF00] font-bold tabular-nums">
                 +{minEdgePercent}%
               </span>
             </div>
@@ -106,16 +106,16 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
               step="1"
               value={minEdgePercent}
               onChange={e => setMinEdgePercent(parseInt(e.target.value, 10))}
-              className="w-full accent-[#00B4F0] cursor-pointer mt-2"
+              className="w-full accent-[#AEFF00] cursor-pointer mt-2"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#94A3B8]">Stake Size ($)</label>
+            <label className="text-xs font-semibold text-[#8E9587]">Stake Size ($)</label>
             <select
               value={betSize}
               onChange={e => setBetSize(parseInt(e.target.value, 10))}
-              className="w-full px-3 py-2 bg-[#05080B] border border-[#1A2B3A] rounded-md text-xs text-white focus:outline-none focus:border-[#00B4F0] font-medium"
+              className="w-full px-3.5 py-2 bg-[#0E110B] border border-[#262B20] rounded-full text-xs text-white focus:outline-none focus:border-[#AEFF00] font-medium"
             >
               <option value="10">$10 Flat Stake</option>
               <option value="25">$25 Flat Stake</option>
@@ -126,11 +126,11 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#94A3B8]">Initial Bankroll ($)</label>
+            <label className="text-xs font-semibold text-[#8E9587]">Initial Bankroll ($)</label>
             <select
               value={initialBankroll}
               onChange={e => setInitialBankroll(parseInt(e.target.value, 10))}
-              className="w-full px-3 py-2 bg-[#05080B] border border-[#1A2B3A] rounded-md text-xs text-white focus:outline-none focus:border-[#00B4F0] font-medium"
+              className="w-full px-3.5 py-2 bg-[#0E110B] border border-[#262B20] rounded-full text-xs text-white focus:outline-none focus:border-[#AEFF00] font-medium"
             >
               <option value="1000">$1,000</option>
               <option value="2000">$2,000</option>
@@ -143,37 +143,37 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
 
       {/* KPI Strip */}
       <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
-        <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-3.5 text-center">
-          <span className="text-xs text-[#94A3B8]">Total Bets</span>
+        <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 text-center">
+          <span className="text-xs text-[#8E9587]">Total Bets</span>
           <div className="font-sport text-2xl font-extrabold text-white mt-0.5 tabular-nums">
             {backtest.totalBets}
           </div>
-          <span className="text-[11px] font-mono text-[#94A3B8] tabular-nums">
+          <span className="text-[11px] font-mono text-[#8E9587] tabular-nums">
             {backtest.wonBets}W / {backtest.lostBets}L
           </span>
         </div>
 
-        <div className="bg-white text-[#05080B] border border-[#E2E8F0] rounded-lg p-3.5 text-center">
-          <span className="text-xs font-semibold text-[#475569]">Win Rate</span>
-          <div className="font-sport text-2xl font-extrabold text-[#05080B] mt-0.5 tabular-nums">
+        <div className="bg-[#AEFF00] text-[#0A0C08] rounded-3xl p-4 text-center">
+          <span className="text-xs font-bold text-[#2C3612]">Win Rate</span>
+          <div className="font-sport text-2xl font-extrabold text-[#0A0C08] mt-0.5 tabular-nums">
             {backtest.winRate}%
           </div>
-          <span className="text-[11px] font-mono font-bold text-[#00B4F0]">Hit Rate</span>
+          <span className="text-[11px] font-mono font-bold text-[#0A0C08]">Hit Rate</span>
         </div>
 
-        <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-3.5 text-center">
-          <span className="text-xs text-[#94A3B8]">Turnover</span>
+        <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 text-center">
+          <span className="text-xs text-[#8E9587]">Turnover</span>
           <div className="font-sport text-2xl font-extrabold text-white mt-0.5 tabular-nums">
             ${backtest.totalStaked.toLocaleString()}
           </div>
-          <span className="text-[11px] text-[#94A3B8]">Staked</span>
+          <span className="text-[11px] text-[#8E9587]">Staked</span>
         </div>
 
-        <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-3.5 text-center">
-          <span className="text-xs text-[#94A3B8]">Net Profit</span>
+        <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 text-center">
+          <span className="text-xs text-[#8E9587]">Net Profit</span>
           <div
             className={`font-sport text-2xl font-extrabold mt-0.5 flex items-center justify-center gap-0.5 tabular-nums ${
-              isProfitable ? 'text-[#00B4F0]' : 'text-rose-400'
+              isProfitable ? 'text-[#AEFF00]' : 'text-rose-400'
             }`}
           >
             {isProfitable ? (
@@ -183,51 +183,51 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
             )}
             ${Math.abs(backtest.netProfit).toLocaleString()}
           </div>
-          <span className="text-[11px] text-[#94A3B8]">
+          <span className="text-[11px] text-[#8E9587]">
             {isProfitable ? 'Net Gain' : 'Net Loss'}
           </span>
         </div>
 
-        <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-3.5 text-center">
-          <span className="text-xs text-[#94A3B8]">Yield / ROI</span>
+        <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 text-center">
+          <span className="text-xs text-[#8E9587]">Yield / ROI</span>
           <div
             className={`font-sport text-2xl font-extrabold mt-0.5 tabular-nums ${
-              backtest.roi >= 0 ? 'text-[#00B4F0]' : 'text-rose-400'
+              backtest.roi >= 0 ? 'text-[#AEFF00]' : 'text-rose-400'
             }`}
           >
             {backtest.roi > 0 ? `+${backtest.roi}` : backtest.roi}%
           </div>
-          <span className="text-[11px] text-[#94A3B8]">Return</span>
+          <span className="text-[11px] text-[#8E9587]">Return</span>
         </div>
 
-        <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-3.5 text-center">
-          <span className="text-xs text-[#94A3B8]">Max Drawdown</span>
+        <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 text-center">
+          <span className="text-xs text-[#8E9587]">Max Drawdown</span>
           <div className="font-sport text-2xl font-extrabold text-white mt-0.5 tabular-nums">
             {backtest.maxDrawdown}%
           </div>
-          <span className="text-[11px] text-[#94A3B8]">Peak-to-Trough</span>
+          <span className="text-[11px] text-[#8E9587]">Peak-to-Trough</span>
         </div>
       </div>
 
       {/* Interactive Equity Curve SVG Chart */}
-      <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-5 space-y-3">
+      <div className="bg-[#151812] border border-[#262B20] rounded-[28px] p-5 sm:p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
-            <span className="font-sport text-lg font-extrabold text-white tracking-wide">
+            <span className="font-sport text-lg font-bold text-white tracking-tight">
               Bankroll Equity Curve
             </span>
             {activeHover && (
-              <span className="font-mono text-xs font-bold text-[#00B4F0] tabular-nums">
+              <span className="font-mono text-xs font-bold text-[#AEFF00] tabular-nums">
                 Match #{activeHover.pt.matchIndex} · ${activeHover.pt.balance.toLocaleString()}
               </span>
             )}
           </div>
-          <div className="text-xs font-mono text-[#94A3B8] tabular-nums">
+          <div className="text-xs font-mono text-[#8E9587] tabular-nums">
             Start <strong className="text-white">${initialBankroll.toLocaleString()}</strong>
           </div>
         </div>
 
-        <div className="w-full bg-[#05080B] p-4 rounded-md border border-[#1A2B3A] overflow-hidden">
+        <div className="w-full bg-[#0E110B] p-4 rounded-2xl border border-[#262B20] overflow-hidden">
           <svg
             viewBox={`0 0 ${svgDimensions.width} ${svgDimensions.height}`}
             className="w-full h-56 cursor-crosshair"
@@ -240,15 +240,15 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
             }}
           >
             <defs>
-              <linearGradient id="equityGradCyan" x1="0" y1="0" x2="0" y2="1">
+              <linearGradient id="equityGradLime" x1="0" y1="0" x2="0" y2="1">
                 <stop
                   offset="0%"
-                  stopColor={isProfitable ? '#00B4F0' : '#f43f5e'}
+                  stopColor={isProfitable ? '#AEFF00' : '#f43f5e'}
                   stopOpacity="0.28"
                 />
                 <stop
                   offset="100%"
-                  stopColor={isProfitable ? '#00B4F0' : '#f43f5e'}
+                  stopColor={isProfitable ? '#AEFF00' : '#f43f5e'}
                   stopOpacity="0.0"
                 />
               </linearGradient>
@@ -267,21 +267,21 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
                 ((initialBankroll - minBal) / range) * (svgDimensions.height - 40) -
                 20
               }
-              stroke="#1E3548"
+              stroke="#2A3022"
               strokeDasharray="4 4"
             />
 
             {pointsString && (
               <polygon
                 points={`0,${svgDimensions.height} ${pointsString} ${svgDimensions.width},${svgDimensions.height}`}
-                fill="url(#equityGradCyan)"
+                fill="url(#equityGradLime)"
               />
             )}
 
             {pointsString && (
               <polyline
                 fill="none"
-                stroke={isProfitable ? '#00B4F0' : '#f43f5e'}
+                stroke={isProfitable ? '#AEFF00' : '#f43f5e'}
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeLinejoin="round"
@@ -304,14 +304,14 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
                   cx={activeHover.x}
                   cy={activeHover.y}
                   r="5"
-                  fill="#00B4F0"
-                  stroke="#FFFFFF"
+                  fill="#AEFF00"
+                  stroke="#0A0C08"
                   strokeWidth="2"
                 />
               </>
             )}
           </svg>
-          <div className="flex justify-between text-xs font-mono text-[#64748B] pt-2 border-t border-[#1A2B3A] tabular-nums">
+          <div className="flex justify-between text-xs font-mono text-[#6D7466] pt-2 border-t border-[#262B20] tabular-nums">
             <span>Match #1</span>
             <span>Interactive Timeline (Hover chart)</span>
             <span>Match #{equityPoints.length}</span>

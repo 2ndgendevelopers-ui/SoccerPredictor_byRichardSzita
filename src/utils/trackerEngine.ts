@@ -16,9 +16,22 @@ export function getTodayIsoDate(): string {
   return new Intl.DateTimeFormat('en-CA').format(new Date());
 }
 
+/**
+ * Returns the YYYY-MM-DD ISO date for Monday of the current week (UTC).
+ * If today is Monday, returns today. If Tuesday-Sunday, returns the Monday that started this week.
+ */
+export function getCurrentWeekMondayIsoDate(refDateStr?: string): string {
+  const ref = refDateStr ? new Date(refDateStr + 'T12:00:00Z') : new Date();
+  const dayOfWeek = ref.getUTCDay(); // 0 is Sunday, 1 is Monday, ... 6 is Saturday
+  const diffToMonday = dayOfWeek === 0 ? 6 : dayOfWeek - 1;
+  const monday = new Date(ref);
+  monday.setUTCDate(ref.getUTCDate() - diffToMonday);
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(monday);
+}
+
 export function createEmptyLedger(startDate?: string): TrackerLedger {
   return {
-    startDate: startDate || getTodayIsoDate(),
+    startDate: startDate || getCurrentWeekMondayIsoDate(),
     lastUpdated: new Date().toISOString(),
     picks: [],
     slips: [],
@@ -102,7 +115,11 @@ export function reconcileTrackerLedger(
   inputLedger: TrackerLedger,
   matches: Match[]
 ): TrackerLedger {
-  const startDate = inputLedger.startDate || getTodayIsoDate();
+  const currentMonday = getCurrentWeekMondayIsoDate();
+  const startDate =
+    inputLedger.startDate && inputLedger.startDate <= currentMonday
+      ? inputLedger.startDate
+      : currentMonday;
   const nowIso = new Date().toISOString();
 
   // Index matches by id and natural key for reliable score matching across syncs
@@ -277,7 +294,7 @@ export function addSlipToLedger(
     legs: SlipLeg[];
   }
 ): { ledger: TrackerLedger; added: boolean; skippedPastCount: number } {
-  const startDate = ledger.startDate || getTodayIsoDate();
+  const startDate = ledger.startDate || getCurrentWeekMondayIsoDate();
   const validLegs = input.legs.filter(l => l.date >= startDate);
   const skippedPastCount = input.legs.length - validLegs.length;
 

@@ -1,0 +1,282 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
+import type { Match, Team, PosterFixture } from '../types/predictor.ts';
+import { simulateMatch } from '../utils/predictionEngine.ts';
+import { getTeamCrestUrl, getTeamShortCode, getLeagueLogoUrl } from '../utils/teamMedia.ts';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const CACHE_FILE = path.join(__dirname, '../data/football_data_posters_cache.json');
+const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours caching to protect free-tier rate limits
+const FOOTBALL_DATA_TOKEN = '4ab2897df3dc4ced872e501f97499a85';
+
+// Known stadium / venue database for marquee European clubs
+const VENUE_LOOKUP: Record<string, string> = {
+  Arsenal: 'Emirates Stadium, London',
+  'Arsenal FC': 'Emirates Stadium, London',
+  Chelsea: 'Stamford Bridge, London',
+  'Chelsea FC': 'Stamford Bridge, London',
+  Liverpool: 'Anfield, Liverpool',
+  'Liverpool FC': 'Anfield, Liverpool',
+  'Manchester City': 'Etihad Stadium, Manchester',
+  'Manchester City FC': 'Etihad Stadium, Manchester',
+  'Manchester United': 'Old Trafford, Manchester',
+  'Manchester United FC': 'Old Trafford, Manchester',
+  Tottenham: 'Tottenham Hotspur Stadium, London',
+  'Tottenham Hotspur FC': 'Tottenham Hotspur Stadium, London',
+  'Newcastle United': "St. James' Park, Newcastle",
+  'Aston Villa': 'Villa Park, Birmingham',
+  'Real Madrid': 'Santiago Bernabéu, Madrid',
+  'Real Madrid CF': 'Santiago Bernabéu, Madrid',
+  Barcelona: 'Estadi Olímpic / Camp Nou, Barcelona',
+  'FC Barcelona': 'Estadi Olímpic / Camp Nou, Barcelona',
+  'Atlético Madrid': 'Cívitas Metropolitano, Madrid',
+  'Club Atlético de Madrid': 'Cívitas Metropolitano, Madrid',
+  'Bayern München': 'Allianz Arena, Munich',
+  'FC Bayern München': 'Allianz Arena, Munich',
+  'Borussia Dortmund': 'Signal Iduna Park, Dortmund',
+  'Bayer 04 Leverkusen': 'BayArena, Leverkusen',
+  'RB Leipzig': 'Red Bull Arena, Leipzig',
+  'Paris Saint-Germain': 'Parc des Princes, Paris',
+  'Paris Saint-Germain FC': 'Parc des Princes, Paris',
+  Inter: 'San Siro, Milan',
+  'FC Internazionale Milano': 'San Siro, Milan',
+  Milan: 'San Siro, Milan',
+  'AC Milan': 'San Siro, Milan',
+  Juventus: 'Allianz Stadium, Turin',
+  'Juventus FC': 'Allianz Stadium, Turin',
+  Napoli: 'Stadio Diego Armando Maradona, Naples',
+  'SSC Napoli': 'Stadio Diego Armando Maradona, Naples',
+};
+
+interface CacheStructure {
+  timestamp: number;
+  fixtures: PosterFixture[];
+}
+
+let memoryCache: CacheStructure | null = null;
+
+function getKnownVenue(teamName: string): string {
+  if (VENUE_LOOKUP[teamName]) return VENUE_LOOKUP[teamName];
+  for (const [key, venue] of Object.entries(VENUE_LOOKUP)) {
+    if (teamName.toLowerCase().includes(key.toLowerCase())) return venue;
+  }
+  return `${teamName} Stadium`;
+}
+
+function normalizeTeamName(raw: string): string {
+  return raw
+    .replace(/\b(FC|CF|SSC|AFC|SC|VfB|1\.)\b/g, '')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+export async function fetchUpcomingPosterFixtures(options: {
+  fallbackMatches: Match[];
+  teamsMap: Map<string, Team>;
+  forceRefresh?: boolean;
+}): Promise<{ fixtures: PosterFixture[]; fromCache: boolean; cacheAgeHours: number }> {
+  const { fallbackMatches, teamsMap, forceRefresh } = options;
+  const now = Date.now();
+
+  // 1. Check in-memory or on-disk cache if not force refreshing
+  if (!forceRefresh) {
+    if (memoryCache && now - memoryCache.timestamp < CACHE_TTL_MS) {
+      return {
+        fixtures: memoryCache.fixtures,
+        fromCache: true,
+        cacheAgeHours: Math.round(((now - memoryCache.timestamp) / (1000 * 60 * 60)) * 10) / 10,
+      };
+    }
+
+    try {
+      if (fs.existsSync(CACHE_FILE)) {
+        const raw = fs.readFileSync(CACHE_FILE, 'utf-8');
+        const parsed = JSON.parse(raw) as CacheStructure;
+        if (parsed && parsed.timestamp && now - parsed.timestamp < CACHE_TTL_MS && Array.isArray(parsed.fixtures) && parsed.fixtures.length > 0) {
+          memoryCache = parsed;
+          return {
+            fixtures: parsed.fixtures,
+            fromCache: true,
+            cacheAgeHours: Math.round(((now - parsed.timestamp) / (1000 * 60 * 60)) * 10) / 10,
+          };
+        }
+      }
+    } catch (err) {
+      console.warn('Failed to read poster cache file:', err);
+    }
+  }
+
+  // 2. Fetch fresh fixtures from Football-Data.org API
+  try {
+    const today = new Date();
+    const dateFrom = today.toISOString().split('T')[0];
+    const maxWindowAhead = new Date(today.getTime() + 9 * 24 * 60 * 60 * 1000);
+    const dateTo = maxWindowAhead.toISOString().split('T')[0];
+
+    const apiUrl = `https://api.football-data.org/v4/matches?dateFrom=${dateFrom}&dateTo=${dateTo}&competitions=PL,PD,BL1,SA,FL1,CL`;
+    const res = await fetch(apiUrl, {
+      headers: {
+        'X-Auth-Token': FOOTBALL_DATA_TOKEN,
+      },
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data.matches) && data.matches.length > 0) {
+        const parsedFixtures: PosterFixture[] = data.matches.map((m: any) => {
+          const homeRaw = m.homeTeam?.name || 'Home';
+          const awayRaw = m.awayTeam?.name || 'Away';
+          const homeClean = normalizeTeamName(homeRaw);
+          const awayClean = normalizeTeamName(awayRaw);
+
+          // Find matching team in teamsMap for ELO and model predictions
+          const homeTeamData = teamsMap.get(homeClean) || teamsMap.get(homeRaw);
+          const awayTeamData = teamsMap.get(awayClean) || teamsMap.get(awayRaw);
+
+          const sim = simulateMatch(
+            {
+              homeTeam: homeClean,
+              awayTeam: awayClean,
+              homeElo: homeTeamData?.elo ?? 1580,
+              awayElo: awayTeamData?.elo ?? 1550,
+            },
+            teamsMap
+          );
+
+          const homeCrest =
+            m.homeTeam?.crest ||
+            getTeamCrestUrl(homeClean) ||
+            getTeamCrestUrl(homeRaw) ||
+            '';
+          const awayCrest =
+            m.awayTeam?.crest ||
+            getTeamCrestUrl(awayClean) ||
+            getTeamCrestUrl(awayRaw) ||
+            '';
+
+          return {
+            id: `fd_${m.id}`,
+            utcDate: m.utcDate,
+            dateStr: m.utcDate ? m.utcDate.split('T')[0] : dateFrom,
+            status: m.status === 'IN_PLAY' ? 'IN_PLAY' : 'SCHEDULED',
+            competition: {
+              id: m.competition?.id,
+              name: m.competition?.name || 'Top League',
+              code: m.competition?.code || 'SOC',
+              emblem: m.competition?.emblem || getLeagueLogoUrl(m.competition?.name || ''),
+            },
+            matchday: m.matchday,
+            stage: m.stage,
+            venue: getKnownVenue(homeClean),
+            homeTeam: {
+              id: m.homeTeam?.id,
+              name: homeClean,
+              shortName: m.homeTeam?.shortName || getTeamShortCode(homeClean),
+              tla: m.homeTeam?.tla || getTeamShortCode(homeClean),
+              crest: homeCrest,
+              elo: homeTeamData?.elo,
+            },
+            awayTeam: {
+              id: m.awayTeam?.id,
+              name: awayClean,
+              shortName: m.awayTeam?.shortName || getTeamShortCode(awayClean),
+              tla: m.awayTeam?.tla || getTeamShortCode(awayClean),
+              crest: awayCrest,
+              elo: awayTeamData?.elo,
+            },
+            homeGoalsPred: sim.expectedHomeGoals,
+            awayGoalsPred: sim.expectedAwayGoals,
+            probabilities: {
+              homeWin: sim.homeWinProb,
+              draw: sim.drawProb,
+              awayWin: sim.awayWinProb,
+              over25: sim.overUnder.over25,
+              btts: sim.btts.yes,
+            },
+            odds: {
+              home: sim.fairOdds.home,
+              draw: sim.fairOdds.draw,
+              away: sim.fairOdds.away,
+            },
+            source: 'football-data.org',
+          };
+        });
+
+        // Sort by earliest kickoff
+        parsedFixtures.sort((a, b) => a.utcDate.localeCompare(b.utcDate));
+
+        const cacheObj: CacheStructure = {
+          timestamp: now,
+          fixtures: parsedFixtures,
+        };
+        memoryCache = cacheObj;
+
+        try {
+          fs.writeFileSync(CACHE_FILE, JSON.stringify(cacheObj, null, 2), 'utf-8');
+        } catch (err) {
+          console.warn('Failed to persist poster cache to disk:', err);
+        }
+
+        return {
+          fixtures: parsedFixtures,
+          fromCache: false,
+          cacheAgeHours: 0,
+        };
+      }
+    } else {
+      console.warn(`Football-Data.org API responded with status ${res.status}`);
+    }
+  } catch (err) {
+    console.warn('Football-Data.org API request failed, switching to local cache/fixtures:', err);
+  }
+
+  // 3. Fallback: Build poster fixtures from existing upcoming activeMatches
+  const upcomingLocal = fallbackMatches
+    .filter(m => m.status === 'UPCOMING')
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .slice(0, 16);
+
+  const fallbackFixtures: PosterFixture[] = upcomingLocal.map(m => {
+    const defaultKickoffUtc = `${m.date}T19:00:00Z`;
+    return {
+      id: `local_${m.id}`,
+      utcDate: m.kickoffIso || defaultKickoffUtc,
+      dateStr: m.date,
+      status: 'SCHEDULED',
+      competition: {
+        name: m.league,
+        code: m.league.slice(0, 3).toUpperCase(),
+        emblem: getLeagueLogoUrl(m.league),
+      },
+      venue: getKnownVenue(m.homeTeam),
+      homeTeam: {
+        name: m.homeTeam,
+        shortName: getTeamShortCode(m.homeTeam),
+        tla: getTeamShortCode(m.homeTeam),
+        crest: getTeamCrestUrl(m.homeTeam) || '',
+        elo: teamsMap.get(m.homeTeam)?.elo,
+      },
+      awayTeam: {
+        name: m.awayTeam,
+        shortName: getTeamShortCode(m.awayTeam),
+        tla: getTeamShortCode(m.awayTeam),
+        crest: getTeamCrestUrl(m.awayTeam) || '',
+        elo: teamsMap.get(m.awayTeam)?.elo,
+      },
+      homeGoalsPred: m.homeGoalsPred,
+      awayGoalsPred: m.awayGoalsPred,
+      probabilities: m.probabilities,
+      odds: m.odds,
+      source: 'internal',
+    };
+  });
+
+  return {
+    fixtures: fallbackFixtures,
+    fromCache: false,
+    cacheAgeHours: 0,
+  };
+}

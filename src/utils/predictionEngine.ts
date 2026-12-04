@@ -7,6 +7,10 @@ import type {
   Team,
   SlipLeg,
   SlipMarket,
+  CoreSlipMarket,
+  FullMarketGroup,
+  MarketSelection,
+  EloHistoryPoint,
 } from '../types/predictor.ts';
 
 // Factorial helper
@@ -172,7 +176,7 @@ export interface ComputedMatchMarkets {
   draw: number;
   awayWin: number;
   btts: number;
-  odds: Record<SlipMarket, number>;
+  odds: Record<CoreSlipMarket, number>;
 }
 
 function round1(val: number): number {
@@ -253,72 +257,789 @@ export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
   };
 }
 
+function makeSel(
+  code: string,
+  shortLabel: string,
+  label: string,
+  rawProbPct: number,
+  explicitOdds?: number
+): MarketSelection {
+  const prob = round1(rawProbPct);
+  return {
+    code,
+    shortLabel,
+    label,
+    prob,
+    odds: explicitOdds ?? derivedOddsFromProb(prob),
+  };
+}
+
+export function computeFullMatchMarkets(m: Match): FullMarketGroup[] {
+  const lambdaH = Math.max(0.15, m.homeGoalsPred);
+  const lambdaA = Math.max(0.15, m.awayGoalsPred);
+  const totalLambda = lambdaH + lambdaA;
+  const mkts = computeMatchMarkets(m);
+
+  // Full-time bivariate Poisson grid (0..7 goals each)
+  const hProbs = Array.from({ length: 8 }, (_, h) => poissonProb(h, lambdaH));
+  const aProbs = Array.from({ length: 8 }, (_, a) => poissonProb(a, lambdaA));
+
+  // Normalize 1X2 grid sums to match calibrated 1X2 match probabilities
+  let gridH = 0;
+  let gridD = 0;
+  let gridA = 0;
+  for (let h = 0; h <= 7; h++) {
+    for (let a = 0; a <= 7; a++) {
+      const p = hProbs[h] * aProbs[a];
+      if (h > a) gridH += p;
+      else if (h === a) gridD += p;
+      else gridA += p;
+    }
+  }
+  const scaleH = (mkts.homeWin / 100) / Math.max(0.01, gridH);
+  const scaleD = (mkts.draw / 100) / Math.max(0.01, gridD);
+  const scaleA = (mkts.awayWin / 100) / Math.max(0.01, gridA);
+
+  const calibratedCell = (h: number, a: number): number => {
+    const base = hProbs[h] * aProbs[a];
+    if (h > a) return base * scaleH;
+    if (h === a) return base * scaleD;
+    return base * scaleA;
+  };
+
+  let pTotal45Over = 0;
+  let pHome05Over = 0;
+  let pHome15Over = 0;
+  let pHome25Over = 0;
+  let pAway05Over = 0;
+  let pAway15Over = 0;
+  let pAway25Over = 0;
+  let pMG1_2 = 0;
+  let pMG1_3 = 0;
+  let pMG2_3 = 0;
+  let pMG2_4 = 0;
+  let pMG3_5 = 0;
+  let pMG4Plus = 0;
+  let pOdd = 0;
+  let pEven = 0;
+
+  let p1AndO15 = 0;
+  let p1AndO25 = 0;
+  let p1AndU35 = 0;
+  let pXAndU25 = 0;
+  let p2AndO15 = 0;
+  let p2AndO25 = 0;
+
+  let p1AndGG = 0;
+  let p1AndNG = 0;
+  let pXAndGG = 0;
+  let pXAndNG = 0;
+  let p2AndGG = 0;
+  let p2AndNG = 0;
+
+  let p1XAndO15 = 0;
+  let p1XAndU35 = 0;
+  let pX2AndO15 = 0;
+  let pX2AndU35 = 0;
+  let p12AndO15 = 0;
+  let p12AndO25 = 0;
+
+  let p1XAndGG = 0;
+  let p1XAndNG = 0;
+  let pX2AndGG = 0;
+  let pX2AndNG = 0;
+  let p12AndGG = 0;
+  let p12AndNG = 0;
+
+  // European 3-Way Handicap & Asian Handicap
+  let pEH_H_m1 = 0;
+  let pEH_D_m1 = 0;
+  let pEH_A_p1 = 0;
+  let pEH_H_p1 = 0;
+  let pEH_D_p1 = 0;
+  let pEH_A_m1 = 0;
+
+  let pAH_H_m15 = 0;
+  let pAH_A_p15 = 0;
+  let pAH_H_p15 = 0;
+  let pAH_A_m15 = 0;
+
+  let p00 = 0;
+
+  for (let h = 0; h <= 7; h++) {
+    for (let a = 0; a <= 7; a++) {
+      const p = calibratedCell(h, a);
+      const tot = h + a;
+      const isHome = h > a;
+      const isDraw = h === a;
+      const isAway = a > h;
+      const isGG = h > 0 && a > 0;
+
+      if (h === 0 && a === 0) p00 += p;
+      if (tot >= 5) pTotal45Over += p;
+      if (h >= 1) pHome05Over += p;
+      if (h >= 2) pHome15Over += p;
+      if (h >= 3) pHome25Over += p;
+      if (a >= 1) pAway05Over += p;
+      if (a >= 2) pAway15Over += p;
+      if (a >= 3) pAway25Over += p;
+
+      if (tot >= 1 && tot <= 2) pMG1_2 += p;
+      if (tot >= 1 && tot <= 3) pMG1_3 += p;
+      if (tot >= 2 && tot <= 3) pMG2_3 += p;
+      if (tot >= 2 && tot <= 4) pMG2_4 += p;
+      if (tot >= 3 && tot <= 5) pMG3_5 += p;
+      if (tot >= 4) pMG4Plus += p;
+
+      if (tot % 2 === 1) pOdd += p;
+      else pEven += p;
+
+      if (isHome && tot >= 2) p1AndO15 += p;
+      if (isHome && tot >= 3) p1AndO25 += p;
+      if (isHome && tot <= 3) p1AndU35 += p;
+      if (isDraw && tot <= 2) pXAndU25 += p;
+      if (isAway && tot >= 2) p2AndO15 += p;
+      if (isAway && tot >= 3) p2AndO25 += p;
+
+      if (isHome && isGG) p1AndGG += p;
+      if (isHome && !isGG) p1AndNG += p;
+      if (isDraw && isGG) pXAndGG += p;
+      if (isDraw && !isGG) pXAndNG += p;
+      if (isAway && isGG) p2AndGG += p;
+      if (isAway && !isGG) p2AndNG += p;
+
+      if (!isAway && tot >= 2) p1XAndO15 += p;
+      if (!isAway && tot <= 3) p1XAndU35 += p;
+      if (!isHome && tot >= 2) pX2AndO15 += p;
+      if (!isHome && tot <= 3) pX2AndU35 += p;
+      if (!isDraw && tot >= 2) p12AndO15 += p;
+      if (!isDraw && tot >= 3) p12AndO25 += p;
+
+      if (!isAway && isGG) p1XAndGG += p;
+      if (!isAway && !isGG) p1XAndNG += p;
+      if (!isHome && isGG) pX2AndGG += p;
+      if (!isHome && !isGG) pX2AndNG += p;
+      if (!isDraw && isGG) p12AndGG += p;
+      if (!isDraw && !isGG) p12AndNG += p;
+
+      // EH (0:1) => h - 1 vs a
+      if (h - 1 > a) pEH_H_m1 += p;
+      else if (h - 1 === a) pEH_D_m1 += p;
+      else pEH_A_p1 += p;
+
+      // EH (1:0) => h + 1 vs a
+      if (h + 1 > a) pEH_H_p1 += p;
+      else if (h + 1 === a) pEH_D_p1 += p;
+      else pEH_A_m1 += p;
+
+      if (h - a >= 2) pAH_H_m15 += p;
+      else pAH_A_p15 += p;
+
+      if (a - h >= 2) pAH_A_m15 += p;
+      else pAH_H_p15 += p;
+    }
+  }
+
+  // Normalize grid totals slightly for display clarity
+  const sumAll = Math.max(0.01, pOdd + pEven);
+  const pct = (val: number) => (val / sumAll) * 100;
+
+  // 1st Half (~45% of goals) & 2nd Half (~55% of goals) Poisson
+  const lH1 = lambdaH * 0.45;
+  const lA1 = lambdaA * 0.45;
+  const lH2 = lambdaH * 0.55;
+  const lA2 = lambdaA * 0.55;
+
+  let ht1 = 0, htX = 0, ht2 = 0, htO05 = 0, htO15 = 0, htGG = 0;
+  const htGrid: number[][] = [];
+  for (let h1 = 0; h1 <= 4; h1++) {
+    htGrid[h1] = [];
+    for (let a1 = 0; a1 <= 4; a1++) {
+      const p = poissonProb(h1, lH1) * poissonProb(a1, lA1);
+      htGrid[h1][a1] = p;
+      if (h1 > a1) ht1 += p;
+      else if (h1 === a1) htX += p;
+      else ht2 += p;
+      if (h1 + a1 >= 1) htO05 += p;
+      if (h1 + a1 >= 2) htO15 += p;
+      if (h1 > 0 && a1 > 0) htGG += p;
+    }
+  }
+
+  let sh1 = 0, shX = 0, sh2 = 0, shO05 = 0, shO15 = 0;
+  const shGrid: number[][] = [];
+  for (let h2 = 0; h2 <= 4; h2++) {
+    shGrid[h2] = [];
+    for (let a2 = 0; a2 <= 4; a2++) {
+      const p = poissonProb(h2, lH2) * poissonProb(a2, lA2);
+      shGrid[h2][a2] = p;
+      if (h2 > a2) sh1 += p;
+      else if (h2 === a2) shX += p;
+      else sh2 += p;
+      if (h2 + a2 >= 1) shO05 += p;
+      if (h2 + a2 >= 2) shO15 += p;
+    }
+  }
+
+  // HT/FT & Highest Scoring Half via exact 1H x 2H convolution
+  const htftCounts: Record<string, number> = {
+    '1/1': 0, 'X/1': 0, '2/1': 0,
+    '1/X': 0, 'X/X': 0, '2/X': 0,
+    '1/2': 0, 'X/2': 0, '2/2': 0,
+  };
+  let pHigh1H = 0, pHigh2H = 0, pHighTie = 0;
+  let htftTotal = 0;
+
+  for (let h1 = 0; h1 <= 4; h1++) {
+    for (let a1 = 0; a1 <= 4; a1++) {
+      const p1 = htGrid[h1][a1];
+      const htRes = h1 > a1 ? '1' : h1 === a1 ? 'X' : '2';
+      const t1 = h1 + a1;
+      for (let h2 = 0; h2 <= 4; h2++) {
+        for (let a2 = 0; a2 <= 4; a2++) {
+          const p = p1 * shGrid[h2][a2];
+          htftTotal += p;
+          const fh = h1 + h2;
+          const fa = a1 + a2;
+          const ftRes = fh > fa ? '1' : fh === fa ? 'X' : '2';
+          htftCounts[`${htRes}/${ftRes}`] += p;
+
+          const t2 = h2 + a2;
+          if (t1 > t2) pHigh1H += p;
+          else if (t2 > t1) pHigh2H += p;
+          else pHighTie += p;
+        }
+      }
+    }
+  }
+
+  // DNB, HNB, ANB
+  const dnbDenom = Math.max(1, mkts.homeWin + mkts.awayWin);
+  const dnb1 = (mkts.homeWin / dnbDenom) * 100;
+  const dnb2 = (mkts.awayWin / dnbDenom) * 100;
+
+  const hnbDenom = Math.max(1, mkts.draw + mkts.awayWin);
+  const hnbAway = (mkts.awayWin / hnbDenom) * 100;
+  const hnbDraw = (mkts.draw / hnbDenom) * 100;
+
+  const anbDenom = Math.max(1, mkts.homeWin + mkts.draw);
+  const anbHome = (mkts.homeWin / anbDenom) * 100;
+  const anbDraw = (mkts.draw / anbDenom) * 100;
+
+  // 1UP & 2UP early-lead payout models (winning OR scoring first/taking lead at any stage)
+  const shareH = lambdaH / totalLambda;
+  const shareA = lambdaA / totalLambda;
+  const p1UP_Home = Math.min(96, mkts.homeWin + mkts.draw * (1 - p00) * shareH * 0.85 + mkts.awayWin * shareH * 0.35);
+  const p1UP_Away = Math.min(96, mkts.awayWin + mkts.draw * (1 - p00) * shareA * 0.85 + mkts.homeWin * shareA * 0.35);
+
+  let pLead2Home = 0;
+  let pLead2Away = 0;
+  for (let h = 0; h <= 7; h++) {
+    for (let a = 0; a <= 7; a++) {
+      const p = calibratedCell(h, a);
+      if (h - a >= 2) pLead2Home += p;
+      else if (h - a === 1 && h >= 2) pLead2Home += p * 0.24;
+      if (a - h >= 2) pLead2Away += p;
+      else if (a - h === 1 && a >= 2) pLead2Away += p * 0.24;
+    }
+  }
+
+  // 1st Goal / Next Goal
+  const pNoGoal = p00 * 100;
+  const pFirstHome = (1 - p00) * shareH * 100;
+  const pFirstAway = (1 - p00) * shareA * 100;
+
+  // Clean Sheet
+  const pHomeCS = Math.exp(-lambdaA) * 100;
+  const pAwayCS = Math.exp(-lambdaH) * 100;
+
+  // Win Either / Both Halves
+  const pHomeEitherHalf = (1 - (1 - ht1) * (1 - sh1)) * 100;
+  const pAwayEitherHalf = (1 - (1 - ht2) * (1 - sh2)) * 100;
+  const pHomeBothHalves = ht1 * sh1 * 100;
+  const pAwayBothHalves = ht2 * sh2 * 100;
+
+  // Corners O/U (calibrated from xG attacking tempo & real stats if available)
+  const statCorners =
+    m.matchStats?.homeCorners !== undefined && m.matchStats?.awayCorners !== undefined
+      ? (m.matchStats.homeCorners + m.matchStats.awayCorners) * 0.35 + (6.8 + totalLambda * 1.15) * 0.65
+      : 6.8 + totalLambda * 1.15;
+  const lambdaCorners = Math.max(6.5, Math.min(13.5, statCorners));
+  const cornersCDF = (kMax: number) => {
+    let sum = 0;
+    for (let k = 0; k <= kMax; k++) sum += poissonProb(k, lambdaCorners);
+    return sum * 100;
+  };
+
+  // Bookings / Cards O/U (calibrated from match parity & tempo)
+  const parity = 1 - Math.abs(mkts.homeWin - mkts.awayWin) / 100;
+  const lambdaCards = Math.max(2.6, Math.min(6.2, 3.2 + parity * 1.25 + totalLambda * 0.14));
+  const cardsCDF = (kMax: number) => {
+    let sum = 0;
+    for (let k = 0; k <= kMax; k++) sum += poissonProb(k, lambdaCards);
+    return sum * 100;
+  };
+
+  const homeCode = m.homeTeam.split(' ')[0];
+  const awayCode = m.awayTeam.split(' ')[0];
+
+  return [
+    {
+      id: '1X2',
+      title: '1X2 (Full Time)',
+      category: 'MAIN',
+      selections: [
+        makeSel('HOME_WIN', `${homeCode} (1)`, `${m.homeTeam} Win (1)`, mkts.homeWin, m.odds.home),
+        makeSel('DRAW', 'Draw (X)', 'Draw (X)', mkts.draw, m.odds.draw),
+        makeSel('AWAY_WIN', `${awayCode} (2)`, `${m.awayTeam} Win (2)`, mkts.awayWin, m.odds.away),
+      ],
+    },
+    {
+      id: '1UP',
+      title: '1UP (1-Goal Lead Early Payout)',
+      category: 'MAIN',
+      selections: [
+        makeSel('1UP_HOME', `${homeCode} 1UP`, `${m.homeTeam} 1UP`, p1UP_Home),
+        makeSel('1UP_AWAY', `${awayCode} 1UP`, `${m.awayTeam} 1UP`, p1UP_Away),
+      ],
+    },
+    {
+      id: '2UP',
+      title: '2UP (2-Goal Lead Early Payout)',
+      category: 'MAIN',
+      selections: [
+        makeSel('2UP_HOME', `${homeCode} 2UP`, `${m.homeTeam} 2UP`, pct(pLead2Home)),
+        makeSel('2UP_AWAY', `${awayCode} 2UP`, `${m.awayTeam} 2UP`, pct(pLead2Away)),
+      ],
+    },
+    {
+      id: 'DOUBLE_CHANCE',
+      title: 'Double Chance (1X, X2, 12)',
+      category: 'MAIN',
+      selections: [
+        makeSel('DC_1X', '1X', `${m.homeTeam} or Draw (1X)`, mkts.dc1X, mkts.odds.DC_1X),
+        makeSel('DC_X2', 'X2', `Draw or ${m.awayTeam} (X2)`, mkts.dcX2, mkts.odds.DC_X2),
+        makeSel('DC_12', '12', `${m.homeTeam} or ${m.awayTeam} (12)`, mkts.dc12, mkts.odds.DC_12),
+      ],
+    },
+    {
+      id: 'DNB',
+      title: 'Draw No Bet (DNB)',
+      category: 'MAIN',
+      selections: [
+        makeSel('DNB_1', `${homeCode} DNB`, `${m.homeTeam} Draw No Bet`, dnb1),
+        makeSel('DNB_2', `${awayCode} DNB`, `${m.awayTeam} Draw No Bet`, dnb2),
+      ],
+    },
+    {
+      id: 'HNB_ANB',
+      title: 'Home No Bet / Away No Bet',
+      category: 'MAIN',
+      selections: [
+        makeSel('HNB_2', `HNB · ${awayCode}`, `Home No Bet (${m.awayTeam})`, hnbAway),
+        makeSel('HNB_X', 'HNB · Draw', 'Home No Bet (Draw)', hnbDraw),
+        makeSel('ANB_1', `ANB · ${homeCode}`, `Away No Bet (${m.homeTeam})`, anbHome),
+        makeSel('ANB_X', 'ANB · Draw', 'Away No Bet (Draw)', anbDraw),
+      ],
+    },
+    {
+      id: 'OVER_UNDER',
+      title: 'Over/Under (O/U)',
+      category: 'GOALS',
+      selections: [
+        makeSel('OVER_05', 'Over 0.5', 'Over 0.5 Goals', mkts.over05, mkts.odds.OVER_05),
+        makeSel('UNDER_05', 'Under 0.5', 'Under 0.5 Goals', mkts.under05, mkts.odds.UNDER_05),
+        makeSel('OVER_15', 'Over 1.5', 'Over 1.5 Goals', mkts.over15, mkts.odds.OVER_15),
+        makeSel('UNDER_15', 'Under 1.5', 'Under 1.5 Goals', mkts.under15, mkts.odds.UNDER_15),
+        makeSel('OVER_25', 'Over 2.5', 'Over 2.5 Goals', mkts.over25, mkts.odds.OVER_25),
+        makeSel('UNDER_25', 'Under 2.5', 'Under 2.5 Goals', mkts.under25, mkts.odds.UNDER_25),
+        makeSel('OVER_35', 'Over 3.5', 'Over 3.5 Goals', mkts.over35, mkts.odds.OVER_35),
+        makeSel('UNDER_35', 'Under 3.5', 'Under 3.5 Goals', mkts.under35, mkts.odds.UNDER_35),
+        makeSel('OVER_45', 'Over 4.5', 'Over 4.5 Goals', pct(pTotal45Over)),
+        makeSel('UNDER_45', 'Under 4.5', 'Under 4.5 Goals', 100 - pct(pTotal45Over)),
+      ],
+    },
+    {
+      id: 'GG_NG',
+      title: 'GG / NG (Both Teams to Score)',
+      category: 'GOALS',
+      selections: [
+        makeSel('BTTS', 'GG (Yes)', 'Both Teams Score (GG)', mkts.btts, mkts.odds.BTTS),
+        makeSel('BTTS_NO', 'NG (No)', 'Both Teams Not to Score (NG)', 100 - mkts.btts),
+      ],
+    },
+    {
+      id: 'TEAM_OU',
+      title: 'Home Over/Under & Away Over/Under',
+      category: 'GOALS',
+      selections: [
+        makeSel('HOME_O05', `${homeCode} O0.5`, `${m.homeTeam} Over 0.5 Goals`, pct(pHome05Over)),
+        makeSel('HOME_U05', `${homeCode} U0.5`, `${m.homeTeam} Under 0.5 Goals`, 100 - pct(pHome05Over)),
+        makeSel('HOME_O15', `${homeCode} O1.5`, `${m.homeTeam} Over 1.5 Goals`, pct(pHome15Over)),
+        makeSel('HOME_U15', `${homeCode} U1.5`, `${m.homeTeam} Under 1.5 Goals`, 100 - pct(pHome15Over)),
+        makeSel('HOME_O25', `${homeCode} O2.5`, `${m.homeTeam} Over 2.5 Goals`, pct(pHome25Over)),
+        makeSel('AWAY_O05', `${awayCode} O0.5`, `${m.awayTeam} Over 0.5 Goals`, pct(pAway05Over)),
+        makeSel('AWAY_U05', `${awayCode} U0.5`, `${m.awayTeam} Under 0.5 Goals`, 100 - pct(pAway05Over)),
+        makeSel('AWAY_O15', `${awayCode} O1.5`, `${m.awayTeam} Over 1.5 Goals`, pct(pAway15Over)),
+        makeSel('AWAY_U15', `${awayCode} U1.5`, `${m.awayTeam} Under 1.5 Goals`, 100 - pct(pAway15Over)),
+        makeSel('AWAY_O25', `${awayCode} O2.5`, `${m.awayTeam} Over 2.5 Goals`, pct(pAway25Over)),
+      ],
+    },
+    {
+      id: 'MULTI_GOALS',
+      title: 'Multi-Goals',
+      category: 'GOALS',
+      selections: [
+        makeSel('MG_1_2', '1–2 Goals', 'Multi-Goals 1-2', pct(pMG1_2)),
+        makeSel('MG_1_3', '1–3 Goals', 'Multi-Goals 1-3', pct(pMG1_3)),
+        makeSel('MG_2_3', '2–3 Goals', 'Multi-Goals 2-3', pct(pMG2_3)),
+        makeSel('MG_2_4', '2–4 Goals', 'Multi-Goals 2-4', pct(pMG2_4)),
+        makeSel('MG_3_5', '3–5 Goals', 'Multi-Goals 3-5', pct(pMG3_5)),
+        makeSel('MG_4_PLUS', '4+ Goals', 'Multi-Goals 4+', pct(pMG4Plus)),
+      ],
+    },
+    {
+      id: '1X2_OU',
+      title: '1X2 & Over/Under',
+      category: 'COMBOS',
+      selections: [
+        makeSel('1X2_1_O15', '1 & O1.5', `${m.homeTeam} Win & Over 1.5`, pct(p1AndO15)),
+        makeSel('1X2_1_O25', '1 & O2.5', `${m.homeTeam} Win & Over 2.5`, pct(p1AndO25)),
+        makeSel('1X2_1_U35', '1 & U3.5', `${m.homeTeam} Win & Under 3.5`, pct(p1AndU35)),
+        makeSel('1X2_X_U25', 'X & U2.5', 'Draw & Under 2.5', pct(pXAndU25)),
+        makeSel('1X2_2_O15', '2 & O1.5', `${m.awayTeam} Win & Over 1.5`, pct(p2AndO15)),
+        makeSel('1X2_2_O25', '2 & O2.5', `${m.awayTeam} Win & Over 2.5`, pct(p2AndO25)),
+      ],
+    },
+    {
+      id: '1X2_GG_NG',
+      title: '1X2 & GG/NG',
+      category: 'COMBOS',
+      selections: [
+        makeSel('1X2_1_GG', '1 & GG', `${m.homeTeam} Win & GG`, pct(p1AndGG)),
+        makeSel('1X2_1_NG', '1 & NG', `${m.homeTeam} Win & NG`, pct(p1AndNG)),
+        makeSel('1X2_X_GG', 'X & GG', 'Draw & GG', pct(pXAndGG)),
+        makeSel('1X2_X_NG', 'X & NG', 'Draw & NG', pct(pXAndNG)),
+        makeSel('1X2_2_GG', '2 & GG', `${m.awayTeam} Win & GG`, pct(p2AndGG)),
+        makeSel('1X2_2_NG', '2 & NG', `${m.awayTeam} Win & NG`, pct(p2AndNG)),
+      ],
+    },
+    {
+      id: 'DC_OU',
+      title: 'Double Chance & Over/Under',
+      category: 'COMBOS',
+      selections: [
+        makeSel('DC_1X_O15', '1X & O1.5', 'Double Chance 1X & Over 1.5', pct(p1XAndO15)),
+        makeSel('DC_1X_U35', '1X & U3.5', 'Double Chance 1X & Under 3.5', pct(p1XAndU35)),
+        makeSel('DC_X2_O15', 'X2 & O1.5', 'Double Chance X2 & Over 1.5', pct(pX2AndO15)),
+        makeSel('DC_X2_U35', 'X2 & U3.5', 'Double Chance X2 & Under 3.5', pct(pX2AndU35)),
+        makeSel('DC_12_O15', '12 & O1.5', 'Double Chance 12 & Over 1.5', pct(p12AndO15)),
+        makeSel('DC_12_O25', '12 & O2.5', 'Double Chance 12 & Over 2.5', pct(p12AndO25)),
+      ],
+    },
+    {
+      id: 'DC_GG_NG',
+      title: 'Double Chance & GG/NG',
+      category: 'COMBOS',
+      selections: [
+        makeSel('DC_1X_GG', '1X & GG', 'Double Chance 1X & GG', pct(p1XAndGG)),
+        makeSel('DC_1X_NG', '1X & NG', 'Double Chance 1X & NG', pct(p1XAndNG)),
+        makeSel('DC_X2_GG', 'X2 & GG', 'Double Chance X2 & GG', pct(pX2AndGG)),
+        makeSel('DC_X2_NG', 'X2 & NG', 'Double Chance X2 & NG', pct(pX2AndNG)),
+        makeSel('DC_12_GG', '12 & GG', 'Double Chance 12 & GG', pct(p12AndGG)),
+        makeSel('DC_12_NG', '12 & NG', 'Double Chance 12 & NG', pct(p12AndNG)),
+      ],
+    },
+    {
+      id: 'HT_1X2',
+      title: '1st Half 1X2',
+      category: 'HALVES',
+      selections: [
+        makeSel('HT_1', `HT ${homeCode} (1)`, `1st Half ${m.homeTeam}`, ht1 * 100),
+        makeSel('HT_X', 'HT Draw (X)', '1st Half Draw', htX * 100),
+        makeSel('HT_2', `HT ${awayCode} (2)`, `1st Half ${m.awayTeam}`, ht2 * 100),
+      ],
+    },
+    {
+      id: 'HT_OU',
+      title: '1st Half Over/Under',
+      category: 'HALVES',
+      selections: [
+        makeSel('HT_O05', 'HT O0.5', '1st Half Over 0.5 Goals', htO05 * 100),
+        makeSel('HT_U05', 'HT U0.5', '1st Half Under 0.5 Goals', (1 - htO05) * 100),
+        makeSel('HT_O15', 'HT O1.5', '1st Half Over 1.5 Goals', htO15 * 100),
+        makeSel('HT_U15', 'HT U1.5', '1st Half Under 1.5 Goals', (1 - htO15) * 100),
+      ],
+    },
+    {
+      id: 'HT_DC',
+      title: '1st Half Double Chance',
+      category: 'HALVES',
+      selections: [
+        makeSel('HT_DC_1X', 'HT 1X', '1st Half Double Chance 1X', (ht1 + htX) * 100),
+        makeSel('HT_DC_X2', 'HT X2', '1st Half Double Chance X2', (htX + ht2) * 100),
+        makeSel('HT_DC_12', 'HT 12', '1st Half Double Chance 12', (ht1 + ht2) * 100),
+      ],
+    },
+    {
+      id: 'HT_GG_NG',
+      title: '1st Half GG/NG',
+      category: 'HALVES',
+      selections: [
+        makeSel('HT_GG', 'HT GG', '1st Half Both Teams Score', htGG * 100),
+        makeSel('HT_NG', 'HT NG', '1st Half No Both Teams Score', (1 - htGG) * 100),
+      ],
+    },
+    {
+      id: '2H_1X2',
+      title: '2nd Half 1X2',
+      category: 'HALVES',
+      selections: [
+        makeSel('SH_1', `2H ${homeCode} (1)`, `2nd Half ${m.homeTeam}`, sh1 * 100),
+        makeSel('SH_X', '2H Draw (X)', '2nd Half Draw', shX * 100),
+        makeSel('SH_2', `2H ${awayCode} (2)`, `2nd Half ${m.awayTeam}`, sh2 * 100),
+      ],
+    },
+    {
+      id: '2H_OU',
+      title: '2nd Half Over/Under',
+      category: 'HALVES',
+      selections: [
+        makeSel('SH_O05', '2H O0.5', '2nd Half Over 0.5 Goals', shO05 * 100),
+        makeSel('SH_U05', '2H U0.5', '2nd Half Under 0.5 Goals', (1 - shO05) * 100),
+        makeSel('SH_O15', '2H O1.5', '2nd Half Over 1.5 Goals', shO15 * 100),
+        makeSel('SH_U15', '2H U1.5', '2nd Half Under 1.5 Goals', (1 - shO15) * 100),
+      ],
+    },
+    {
+      id: 'HT_FT',
+      title: 'Half-Time / Full-Time (HT/FT)',
+      category: 'HALVES',
+      selections: (['1/1', 'X/1', '2/1', '1/X', 'X/X', '2/X', '1/2', 'X/2', '2/2'] as const).map(
+        code =>
+          makeSel(
+            `HTFT_${code.replace('/', '_')}`,
+            code,
+            `HT/FT ${code}`,
+            (htftCounts[code] / Math.max(0.01, htftTotal)) * 100
+          )
+      ),
+    },
+    {
+      id: 'HIGHEST_HALF',
+      title: 'Highest Scoring Half',
+      category: 'HALVES',
+      selections: [
+        makeSel('HSH_1', '1st Half', 'Highest Scoring Half: 1st Half', (pHigh1H / Math.max(0.01, htftTotal)) * 100),
+        makeSel('HSH_2', '2nd Half', 'Highest Scoring Half: 2nd Half', (pHigh2H / Math.max(0.01, htftTotal)) * 100),
+        makeSel('HSH_TIE', 'Tie', 'Highest Scoring Half: Tie', (pHighTie / Math.max(0.01, htftTotal)) * 100),
+      ],
+    },
+    {
+      id: 'EH_3WAY',
+      title: '3-Way Handicap (European Handicap)',
+      category: 'HANDICAPS',
+      selections: [
+        makeSel('EH_H_M1', `${homeCode} -1`, `EH ${m.homeTeam} (-1)`, pct(pEH_H_m1)),
+        makeSel('EH_D_M1', 'Draw (-1)', `EH Draw (${m.homeTeam} -1)`, pct(pEH_D_m1)),
+        makeSel('EH_A_P1', `${awayCode} +1`, `EH ${m.awayTeam} (+1)`, pct(pEH_A_p1)),
+        makeSel('EH_H_P1', `${homeCode} +1`, `EH ${m.homeTeam} (+1)`, pct(pEH_H_p1)),
+        makeSel('EH_D_P1', 'Draw (+1)', `EH Draw (${m.awayTeam} -1)`, pct(pEH_D_p1)),
+        makeSel('EH_A_M1', `${awayCode} -1`, `EH ${m.awayTeam} (-1)`, pct(pEH_A_m1)),
+      ],
+    },
+    {
+      id: 'ASIAN_HANDICAP',
+      title: 'Asian Handicap',
+      category: 'HANDICAPS',
+      selections: [
+        makeSel('AH_H_M15', `${homeCode} -1.5`, `AH ${m.homeTeam} -1.5`, pct(pAH_H_m15)),
+        makeSel('AH_A_P15', `${awayCode} +1.5`, `AH ${m.awayTeam} +1.5`, pct(pAH_A_p15)),
+        makeSel('AH_H_M05', `${homeCode} -0.5`, `AH ${m.homeTeam} -0.5`, mkts.homeWin),
+        makeSel('AH_A_P05', `${awayCode} +0.5`, `AH ${m.awayTeam} +0.5`, mkts.dcX2),
+        makeSel('AH_H_00', `${homeCode} 0.0`, `AH ${m.homeTeam} 0.0`, dnb1),
+        makeSel('AH_A_00', `${awayCode} 0.0`, `AH ${m.awayTeam} 0.0`, dnb2),
+        makeSel('AH_H_P15', `${homeCode} +1.5`, `AH ${m.homeTeam} +1.5`, pct(pAH_H_p15)),
+        makeSel('AH_A_M15', `${awayCode} -1.5`, `AH ${m.awayTeam} -1.5`, pct(pAH_A_m15)),
+      ],
+    },
+    {
+      id: 'ODD_EVEN',
+      title: 'Odd/Even Total Goals',
+      category: 'SPECIALS',
+      selections: [
+        makeSel('GOALS_ODD', 'Odd', 'Total Goals: Odd', pct(pOdd)),
+        makeSel('GOALS_EVEN', 'Even', 'Total Goals: Even', pct(pEven)),
+      ],
+    },
+    {
+      id: 'FIRST_GOAL',
+      title: '1st Goal / Next Goal',
+      category: 'SPECIALS',
+      selections: [
+        makeSel('FG_HOME', `${homeCode} 1st`, `1st Goal: ${m.homeTeam}`, pFirstHome),
+        makeSel('FG_NONE', 'No Goal', '1st Goal: No Goal', pNoGoal),
+        makeSel('FG_AWAY', `${awayCode} 1st`, `1st Goal: ${m.awayTeam}`, pFirstAway),
+      ],
+    },
+    {
+      id: 'CLEAN_SHEET',
+      title: 'Clean Sheet (Home / Away)',
+      category: 'SPECIALS',
+      selections: [
+        makeSel('CS_HOME_YES', `${homeCode} CS Yes`, `${m.homeTeam} Clean Sheet: Yes`, pHomeCS),
+        makeSel('CS_HOME_NO', `${homeCode} CS No`, `${m.homeTeam} Clean Sheet: No`, 100 - pHomeCS),
+        makeSel('CS_AWAY_YES', `${awayCode} CS Yes`, `${m.awayTeam} Clean Sheet: Yes`, pAwayCS),
+        makeSel('CS_AWAY_NO', `${awayCode} CS No`, `${m.awayTeam} Clean Sheet: No`, 100 - pAwayCS),
+      ],
+    },
+    {
+      id: 'WIN_EITHER_HALF',
+      title: 'Win Either Half',
+      category: 'HALVES',
+      selections: [
+        makeSel('WEH_HOME', `${homeCode} Either`, `${m.homeTeam} to Win Either Half`, pHomeEitherHalf),
+        makeSel('WEH_AWAY', `${awayCode} Either`, `${m.awayTeam} to Win Either Half`, pAwayEitherHalf),
+      ],
+    },
+    {
+      id: 'WIN_BOTH_HALVES',
+      title: 'Win Both Halves',
+      category: 'HALVES',
+      selections: [
+        makeSel('WBH_HOME', `${homeCode} Both`, `${m.homeTeam} to Win Both Halves`, pHomeBothHalves),
+        makeSel('WBH_AWAY', `${awayCode} Both`, `${m.awayTeam} to Win Both Halves`, pAwayBothHalves),
+      ],
+    },
+    {
+      id: 'CORNERS_OU',
+      title: 'Corners Over/Under',
+      category: 'SPECIALS',
+      selections: [
+        makeSel('CORNERS_O75', 'Corners O7.5', 'Total Corners Over 7.5', 100 - cornersCDF(7)),
+        makeSel('CORNERS_U75', 'Corners U7.5', 'Total Corners Under 7.5', cornersCDF(7)),
+        makeSel('CORNERS_O85', 'Corners O8.5', 'Total Corners Over 8.5', 100 - cornersCDF(8)),
+        makeSel('CORNERS_U85', 'Corners U8.5', 'Total Corners Under 8.5', cornersCDF(8)),
+        makeSel('CORNERS_O95', 'Corners O9.5', 'Total Corners Over 9.5', 100 - cornersCDF(9)),
+        makeSel('CORNERS_U95', 'Corners U9.5', 'Total Corners Under 9.5', cornersCDF(9)),
+        makeSel('CORNERS_O105', 'Corners O10.5', 'Total Corners Over 10.5', 100 - cornersCDF(10)),
+        makeSel('CORNERS_U105', 'Corners U10.5', 'Total Corners Under 10.5', cornersCDF(10)),
+      ],
+    },
+    {
+      id: 'CARDS_OU',
+      title: 'Bookings / Cards Over/Under',
+      category: 'SPECIALS',
+      selections: [
+        makeSel('CARDS_O25', 'Cards O2.5', 'Total Bookings Over 2.5', 100 - cardsCDF(2)),
+        makeSel('CARDS_U25', 'Cards U2.5', 'Total Bookings Under 2.5', cardsCDF(2)),
+        makeSel('CARDS_O35', 'Cards O3.5', 'Total Bookings Over 3.5', 100 - cardsCDF(3)),
+        makeSel('CARDS_U35', 'Cards U3.5', 'Total Bookings Under 3.5', cardsCDF(3)),
+        makeSel('CARDS_O45', 'Cards O4.5', 'Total Bookings Over 4.5', 100 - cardsCDF(4)),
+        makeSel('CARDS_U45', 'Cards U4.5', 'Total Bookings Under 4.5', cardsCDF(4)),
+        makeSel('CARDS_O55', 'Cards O5.5', 'Total Bookings Over 5.5', 100 - cardsCDF(5)),
+        makeSel('CARDS_U55', 'Cards U5.5', 'Total Bookings Under 5.5', cardsCDF(5)),
+      ],
+    },
+  ];
+}
+
 export function buildLegFromMatch(m: Match, market: SlipMarket, reason?: string): SlipLeg {
   const mkts = computeMatchMarkets(m);
   let label = '';
   let modelProb = 0;
+  let odds = 1.5;
 
   switch (market) {
     case 'OVER_05':
       label = 'Over 0.5 Goals';
       modelProb = mkts.over05;
+      odds = mkts.odds.OVER_05;
       break;
     case 'UNDER_05':
       label = 'Under 0.5 Goals';
       modelProb = mkts.under05;
+      odds = mkts.odds.UNDER_05;
       break;
     case 'OVER_15':
       label = 'Over 1.5 Goals';
       modelProb = mkts.over15;
+      odds = mkts.odds.OVER_15;
       break;
     case 'UNDER_15':
       label = 'Under 1.5 Goals';
       modelProb = mkts.under15;
+      odds = mkts.odds.UNDER_15;
       break;
     case 'OVER_25':
       label = 'Over 2.5 Goals';
       modelProb = mkts.over25;
+      odds = mkts.odds.OVER_25;
       break;
     case 'UNDER_25':
       label = 'Under 2.5 Goals';
       modelProb = mkts.under25;
+      odds = mkts.odds.UNDER_25;
       break;
     case 'OVER_35':
       label = 'Over 3.5 Goals';
       modelProb = mkts.over35;
+      odds = mkts.odds.OVER_35;
       break;
     case 'UNDER_35':
       label = 'Under 3.5 Goals';
       modelProb = mkts.under35;
+      odds = mkts.odds.UNDER_35;
       break;
     case 'DC_1X':
       label = `${m.homeTeam} or Draw (1X)`;
       modelProb = mkts.dc1X;
+      odds = mkts.odds.DC_1X;
       break;
     case 'DC_X2':
       label = `Draw or ${m.awayTeam} (X2)`;
       modelProb = mkts.dcX2;
+      odds = mkts.odds.DC_X2;
       break;
     case 'DC_12':
       label = `${m.homeTeam} or ${m.awayTeam} (12)`;
       modelProb = mkts.dc12;
+      odds = mkts.odds.DC_12;
       break;
     case 'HOME_WIN':
       label = `${m.homeTeam} Win (1)`;
       modelProb = mkts.homeWin;
+      odds = mkts.odds.HOME_WIN;
       break;
     case 'DRAW':
       label = 'Draw (X)';
       modelProb = mkts.draw;
+      odds = mkts.odds.DRAW;
       break;
     case 'AWAY_WIN':
       label = `${m.awayTeam} Win (2)`;
       modelProb = mkts.awayWin;
+      odds = mkts.odds.AWAY_WIN;
       break;
     case 'BTTS':
       label = 'Both Teams Score (BTTS)';
       modelProb = mkts.btts;
+      odds = mkts.odds.BTTS;
       break;
+    default: {
+      const fullGroups = computeFullMatchMarkets(m);
+      const found = fullGroups.flatMap(g => g.selections).find(s => s.code === market);
+      if (found) {
+        label = found.label;
+        modelProb = found.prob;
+        odds = found.odds;
+      } else {
+        label = String(market);
+        modelProb = 50;
+        odds = 1.9;
+      }
+      break;
+    }
   }
 
   const safetyTier: 'ULTRA_LOCK' | 'BANKER' | 'SOLID' =
@@ -336,7 +1057,7 @@ export function buildLegFromMatch(m: Match, market: SlipMarket, reason?: string)
     awayTeam: m.awayTeam,
     market,
     label,
-    odds: mkts.odds[market],
+    odds,
     modelProb,
     reason: autoReason,
     safetyTier,
@@ -372,6 +1093,10 @@ export function evaluateLegResult(leg: SlipLeg): 'WON' | 'LOST' | 'PENDING' {
       return total > 3.5 ? 'WON' : 'LOST';
     case 'UNDER_35':
       return total < 3.5 ? 'WON' : 'LOST';
+    case 'OVER_45':
+      return total > 4.5 ? 'WON' : 'LOST';
+    case 'UNDER_45':
+      return total < 4.5 ? 'WON' : 'LOST';
     case 'DC_1X':
       return hg >= ag ? 'WON' : 'LOST';
     case 'DC_X2':
@@ -379,13 +1104,138 @@ export function evaluateLegResult(leg: SlipLeg): 'WON' | 'LOST' | 'PENDING' {
     case 'DC_12':
       return hg !== ag ? 'WON' : 'LOST';
     case 'HOME_WIN':
+    case 'AH_H_M05':
       return hg > ag ? 'WON' : 'LOST';
     case 'DRAW':
       return hg === ag ? 'WON' : 'LOST';
     case 'AWAY_WIN':
+    case 'AH_A_M05':
       return ag > hg ? 'WON' : 'LOST';
     case 'BTTS':
       return hg > 0 && ag > 0 ? 'WON' : 'LOST';
+    case 'BTTS_NO':
+      return hg === 0 || ag === 0 ? 'WON' : 'LOST';
+    case 'DNB_1':
+    case 'AH_H_00':
+      return hg > ag ? 'WON' : hg === ag ? 'PENDING' : 'LOST';
+    case 'DNB_2':
+    case 'AH_A_00':
+      return ag > hg ? 'WON' : hg === ag ? 'PENDING' : 'LOST';
+    case 'HOME_O05':
+      return hg >= 1 ? 'WON' : 'LOST';
+    case 'HOME_U05':
+      return hg === 0 ? 'WON' : 'LOST';
+    case 'HOME_O15':
+      return hg >= 2 ? 'WON' : 'LOST';
+    case 'HOME_U15':
+      return hg <= 1 ? 'WON' : 'LOST';
+    case 'HOME_O25':
+      return hg >= 3 ? 'WON' : 'LOST';
+    case 'AWAY_O05':
+      return ag >= 1 ? 'WON' : 'LOST';
+    case 'AWAY_U05':
+      return ag === 0 ? 'WON' : 'LOST';
+    case 'AWAY_O15':
+      return ag >= 2 ? 'WON' : 'LOST';
+    case 'AWAY_U15':
+      return ag <= 1 ? 'WON' : 'LOST';
+    case 'AWAY_O25':
+      return ag >= 3 ? 'WON' : 'LOST';
+    case 'MG_1_2':
+      return total >= 1 && total <= 2 ? 'WON' : 'LOST';
+    case 'MG_1_3':
+      return total >= 1 && total <= 3 ? 'WON' : 'LOST';
+    case 'MG_2_3':
+      return total >= 2 && total <= 3 ? 'WON' : 'LOST';
+    case 'MG_2_4':
+      return total >= 2 && total <= 4 ? 'WON' : 'LOST';
+    case 'MG_3_5':
+      return total >= 3 && total <= 5 ? 'WON' : 'LOST';
+    case 'MG_4_PLUS':
+      return total >= 4 ? 'WON' : 'LOST';
+    case '1X2_1_O15':
+      return hg > ag && total >= 2 ? 'WON' : 'LOST';
+    case '1X2_1_O25':
+      return hg > ag && total >= 3 ? 'WON' : 'LOST';
+    case '1X2_1_U35':
+      return hg > ag && total <= 3 ? 'WON' : 'LOST';
+    case '1X2_X_U25':
+      return hg === ag && total <= 2 ? 'WON' : 'LOST';
+    case '1X2_2_O15':
+      return ag > hg && total >= 2 ? 'WON' : 'LOST';
+    case '1X2_2_O25':
+      return ag > hg && total >= 3 ? 'WON' : 'LOST';
+    case '1X2_1_GG':
+      return hg > ag && hg > 0 && ag > 0 ? 'WON' : 'LOST';
+    case '1X2_1_NG':
+      return hg > ag && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
+    case '1X2_X_GG':
+      return hg === ag && hg > 0 && ag > 0 ? 'WON' : 'LOST';
+    case '1X2_X_NG':
+      return hg === ag && hg === 0 ? 'WON' : 'LOST';
+    case '1X2_2_GG':
+      return ag > hg && hg > 0 && ag > 0 ? 'WON' : 'LOST';
+    case '1X2_2_NG':
+      return ag > hg && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
+    case 'DC_1X_O15':
+      return hg >= ag && total >= 2 ? 'WON' : 'LOST';
+    case 'DC_1X_U35':
+      return hg >= ag && total <= 3 ? 'WON' : 'LOST';
+    case 'DC_X2_O15':
+      return ag >= hg && total >= 2 ? 'WON' : 'LOST';
+    case 'DC_X2_U35':
+      return ag >= hg && total <= 3 ? 'WON' : 'LOST';
+    case 'DC_12_O15':
+      return hg !== ag && total >= 2 ? 'WON' : 'LOST';
+    case 'DC_12_O25':
+      return hg !== ag && total >= 3 ? 'WON' : 'LOST';
+    case 'DC_1X_GG':
+      return hg >= ag && hg > 0 && ag > 0 ? 'WON' : 'LOST';
+    case 'DC_1X_NG':
+      return hg >= ag && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
+    case 'DC_X2_GG':
+      return ag >= hg && hg > 0 && ag > 0 ? 'WON' : 'LOST';
+    case 'DC_X2_NG':
+      return ag >= hg && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
+    case 'DC_12_GG':
+      return hg !== ag && hg > 0 && ag > 0 ? 'WON' : 'LOST';
+    case 'DC_12_NG':
+      return hg !== ag && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
+    case 'EH_H_M1':
+    case 'AH_H_M15':
+      return hg - 1 > ag ? 'WON' : 'LOST';
+    case 'EH_D_M1':
+      return hg - 1 === ag ? 'WON' : 'LOST';
+    case 'EH_A_P1':
+    case 'AH_A_P05':
+      return ag >= hg ? 'WON' : 'LOST';
+    case 'EH_H_P1':
+      return hg + 1 > ag ? 'WON' : 'LOST';
+    case 'EH_D_P1':
+      return hg + 1 === ag ? 'WON' : 'LOST';
+    case 'EH_A_M1':
+    case 'AH_A_M15':
+      return ag - 1 > hg ? 'WON' : 'LOST';
+    case 'AH_A_P15':
+      return ag - hg >= -1 ? 'WON' : 'LOST';
+    case 'AH_H_P15':
+      return hg - ag >= -1 ? 'WON' : 'LOST';
+    case 'GOALS_ODD':
+      return total % 2 === 1 ? 'WON' : 'LOST';
+    case 'GOALS_EVEN':
+      return total % 2 === 0 ? 'WON' : 'LOST';
+    case 'CS_HOME_YES':
+      return ag === 0 ? 'WON' : 'LOST';
+    case 'CS_HOME_NO':
+      return ag > 0 ? 'WON' : 'LOST';
+    case 'CS_AWAY_YES':
+      return hg === 0 ? 'WON' : 'LOST';
+    case 'CS_AWAY_NO':
+      return hg > 0 ? 'WON' : 'LOST';
+    case 'FG_NONE':
+      return total === 0 ? 'WON' : 'LOST';
+    default:
+      return 'PENDING';
   }
 }
 
@@ -495,7 +1345,7 @@ export function generateBestLockSlip(
       }
 
       // Score favors ultra-high probability + upcoming priority + mild EV boost
-      const odds = mkts.odds[market];
+      const odds = mkts.odds[market as CoreSlipMarket] ?? 1.5;
       const ev = (prob / 100) * odds - 1;
       const upcomingBonus = m.status === 'UPCOMING' ? 4 : 0;
       const thresholdBonus = prob >= minProb ? 10 : 0;
@@ -649,4 +1499,72 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
     maxDrawdown: Math.round(maxDrawdown * 10) / 10,
     equityCurve
   };
+}
+
+// Reconstruct chronological ELO rating progression over a team's last N finished matches (K=40)
+export function computeTeamEloHistory(
+  teamName: string,
+  matches: Match[],
+  teams: Team[],
+  limit = 10
+): EloHistoryPoint[] {
+  const teamEntry = teams.find(t => t.name === teamName);
+  const currentElo = teamEntry?.elo ?? 1500;
+  const oppEloLookup = new Map<string, number>();
+  teams.forEach(t => oppEloLookup.set(t.name, t.elo));
+
+  const finished = matches
+    .filter(
+      m =>
+        m.status === 'FINISHED' &&
+        m.realHomeGoals !== null &&
+        m.realAwayGoals !== null &&
+        (m.homeTeam === teamName || m.awayTeam === teamName)
+    )
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  const recent = finished.slice(-limit);
+  if (recent.length === 0) return [];
+
+  // Walk backwards from currentElo using K=40 expected score deltas so the final point lands at currentElo
+  const backwardsPoints: EloHistoryPoint[] = [];
+  let runningEloAfter = currentElo;
+
+  for (let i = recent.length - 1; i >= 0; i--) {
+    const m = recent[i];
+    const isHome = m.homeTeam === teamName;
+    const opponent = isHome ? m.awayTeam : m.homeTeam;
+    const teamGoals = isHome ? m.realHomeGoals! : m.realAwayGoals!;
+    const opponentGoals = isHome ? m.realAwayGoals! : m.realHomeGoals!;
+    const result: 'W' | 'D' | 'L' =
+      teamGoals > opponentGoals ? 'W' : teamGoals === opponentGoals ? 'D' : 'L';
+    const actualScore = result === 'W' ? 1 : result === 'D' ? 0.5 : 0;
+
+    const oppElo = oppEloLookup.get(opponent) ?? 1500;
+    const homeAdv = isHome ? 65 : -65;
+    const expected = 1 / (1 + Math.pow(10, (oppElo - (runningEloAfter + homeAdv)) / 400));
+    const goalDiff = Math.abs(teamGoals - opponentGoals);
+    const marginMult = goalDiff >= 3 ? 1.25 : goalDiff === 2 ? 1.1 : 1;
+    const delta = Math.round(40 * marginMult * (actualScore - expected));
+
+    backwardsPoints.push({
+      matchIndex: i + 1,
+      matchId: m.id,
+      date: m.date,
+      opponent,
+      isHome,
+      teamGoals,
+      opponentGoals,
+      result,
+      elo: Math.round(runningEloAfter),
+      delta,
+    });
+
+    runningEloAfter -= delta;
+  }
+
+  return backwardsPoints.reverse().map((pt, idx) => ({
+    ...pt,
+    matchIndex: idx + 1,
+  }));
 }

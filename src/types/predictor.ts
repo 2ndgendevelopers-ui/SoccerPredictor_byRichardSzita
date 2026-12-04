@@ -157,7 +157,7 @@ export interface SoccerDataSyncResult {
   errors: string[];
 }
 
-export type SlipMarket =
+export type CoreSlipMarket =
   | 'OVER_05'
   | 'UNDER_05'
   | 'OVER_15'
@@ -173,6 +173,44 @@ export type SlipMarket =
   | 'DRAW'
   | 'AWAY_WIN'
   | 'BTTS';
+
+export type SlipMarket = CoreSlipMarket | (string & {});
+
+export type MarketCategory =
+  | 'MAIN'
+  | 'GOALS'
+  | 'COMBOS'
+  | 'HALVES'
+  | 'HANDICAPS'
+  | 'SPECIALS';
+
+export interface MarketSelection {
+  code: SlipMarket;
+  shortLabel: string;
+  label: string;
+  prob: number; // 0.5 - 99.5%
+  odds: number;
+}
+
+export interface FullMarketGroup {
+  id: string;
+  title: string;
+  category: MarketCategory;
+  selections: MarketSelection[];
+}
+
+export interface EloHistoryPoint {
+  matchIndex: number;
+  matchId: string;
+  date: string;
+  opponent: string;
+  isHome: boolean;
+  teamGoals: number;
+  opponentGoals: number;
+  result: 'W' | 'D' | 'L';
+  elo: number;
+  delta: number;
+}
 
 export interface SlipLeg {
   matchId: string;
@@ -245,5 +283,49 @@ export interface TrackerLedger {
   lastUpdated: string;
   picks: TrackedPick[];
   slips: TrackedSlip[];
+}
+
+export type PosterAspectRatio = '16:9' | '9:16' | '1:1';
+
+export interface PosterTeamInfo {
+  id?: number;
+  name: string;
+  shortName: string;
+  tla: string;
+  crest: string;
+  elo?: number;
+}
+
+export interface PosterFixture {
+  id: string;
+  utcDate: string; // ISO 8601 UTC timestamp e.g. 2026-12-05T12:30:00Z
+  dateStr: string; // YYYY-MM-DD
+  status: 'SCHEDULED' | 'TIMED' | 'IN_PLAY' | 'FINISHED';
+  competition: {
+    id?: number;
+    name: string;
+    code: string;
+    emblem: string | null;
+  };
+  matchday?: number;
+  stage?: string;
+  venue?: string;
+  homeTeam: PosterTeamInfo;
+  awayTeam: PosterTeamInfo;
+  homeGoalsPred: number;
+  awayGoalsPred: number;
+  probabilities: {
+    homeWin: number;
+    draw: number;
+    awayWin: number;
+    over25: number;
+    btts: number;
+  };
+  odds?: {
+    home: number;
+    draw: number;
+    away: number;
+  };
+  source: 'football-data.org' | 'espn' | 'internal';
 }
 

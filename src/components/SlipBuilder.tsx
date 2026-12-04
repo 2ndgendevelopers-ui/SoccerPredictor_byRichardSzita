@@ -10,6 +10,10 @@ import {
   Layers,
   SlidersHorizontal,
   RefreshCw,
+  Send,
+  BookmarkPlus,
+  DollarSign,
+  TrendingUp,
 } from 'lucide-react';
 import type { Match, SlipLeg, SlipMarket, SavedSlip } from '../types/predictor';
 import {
@@ -18,7 +22,7 @@ import {
   evaluateLegResult,
   generateBestLockSlip,
 } from '../utils/predictionEngine';
-import { ClubCrest } from './SportsVisuals';
+import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 
 interface SlipBuilderProps {
   matches: Match[];
@@ -60,7 +64,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   leagues,
   slipLegs,
   onToggleLeg,
+  onRemoveLeg,
+  onClearSlip,
   onReplaceSlip,
+  onTrackSlip,
 }) => {
   const [tier, setTier] = useState<'ULTRA_SAFE' | 'BANKER' | 'BALANCED'>('ULTRA_SAFE');
   const [legCount, setLegCount] = useState<number>(4);
@@ -78,6 +85,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'UPCOMING' | 'SAFE_ONLY'>('ALL');
   const [visibleCount, setVisibleCount] = useState<number>(24);
+
+  const [stake, setStake] = useState<number>(50);
+  const [trackStatus, setTrackStatus] = useState<string | null>(null);
+  const [isSubmittingTrack, setIsSubmittingTrack] = useState<boolean>(false);
 
   const [savedSlips, setSavedSlips] = useState<SavedSlip[]>(() => {
     try {
@@ -147,6 +158,69 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
     });
   };
 
+  const totalOdds = useMemo(() => {
+    if (slipLegs.length === 0) return 1.0;
+    return (
+      Math.round(slipLegs.reduce((acc, l) => acc * Math.max(1.01, l.odds), 1.0) * 100) / 100
+    );
+  }, [slipLegs]);
+
+  const potentialPayout = useMemo(() => {
+    return Math.round(stake * totalOdds * 100) / 100;
+  }, [stake, totalOdds]);
+
+  const combinedProb = useMemo(() => {
+    if (slipLegs.length === 0) return 0;
+    const p = slipLegs.reduce((acc, l) => acc * (l.modelProb / 100), 1.0);
+    return Math.round(p * 1000) / 10;
+  }, [slipLegs]);
+
+  const handleSaveCurrentSlip = () => {
+    if (slipLegs.length === 0) return;
+    const expectedValuePct =
+      Math.round(((combinedProb / 100) * totalOdds - 1) * 1000) / 10;
+    const newSaved: SavedSlip = {
+      id: `slip_${Date.now()}`,
+      createdAt: new Date().toLocaleDateString(undefined, {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }),
+      mode: slipLegs.length > 1 ? 'PARLAY' : 'SINGLES',
+      stake,
+      totalOdds,
+      potentialPayout,
+      expectedValuePct,
+      legs: [...slipLegs],
+    };
+    setSavedSlips(prev => [newSaved, ...prev.slice(0, 19)]);
+    setTrackStatus('Slip saved successfully!');
+    setTimeout(() => setTrackStatus(null), 3000);
+  };
+
+  const handleTrackCurrentSlip = async () => {
+    if (!onTrackSlip || slipLegs.length === 0) return;
+    setIsSubmittingTrack(true);
+    try {
+      const res = await onTrackSlip({
+        mode: slipLegs.length > 1 ? 'PARLAY' : 'SINGLES',
+        stake,
+        totalOdds,
+        potentialPayout,
+        legs: slipLegs,
+      });
+      if (res.added) {
+        setTrackStatus('Successfully synced to Won & Lost Platform!');
+      } else {
+        setTrackStatus(res.error || 'Failed to track slip.');
+      }
+    } finally {
+      setIsSubmittingTrack(false);
+      setTimeout(() => setTrackStatus(null), 4000);
+    }
+  };
+
   const upcomingCount = useMemo(
     () => matches.filter(m => m.status === 'UPCOMING').length,
     [matches]
@@ -190,7 +264,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   const renderSafetyLabel = (safetyTier?: 'ULTRA_LOCK' | 'BANKER' | 'SOLID') => {
     if (safetyTier === 'ULTRA_LOCK') {
       return (
-        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#00B4F0]">
+        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#AEFF00]">
           <Lock className="w-3 h-3" />
           Ultra Lock
         </span>
@@ -199,41 +273,45 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
     if (safetyTier === 'BANKER') {
       return (
         <span className="inline-flex items-center gap-1 text-[11px] font-bold text-white">
-          <ShieldCheck className="w-3 h-3 text-[#00B4F0]" />
+          <ShieldCheck className="w-3 h-3 text-[#AEFF00]" />
           Banker
         </span>
       );
     }
-    return <span className="text-[11px] font-semibold text-[#94A3B8]">Solid</span>;
+    return <span className="text-[11px] font-semibold text-[#8E9587]">Solid</span>;
   };
+
+  const hasSideColumn = slipLegs.length > 0 || savedSlips.length > 0;
 
   return (
     <div className="space-y-6 animate-flat-reveal">
       {/* Lock Slip Engine Control Panel */}
-      <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-5 space-y-4">
+      <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 sm:p-6 space-y-4 shadow-xl">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
-            <h2 className="font-sport text-2xl font-extrabold text-white tracking-wide">
+            <h2 className="font-sport text-2xl font-black text-white tracking-tight">
               Lock Slip Builder
             </h2>
-            <p className="text-xs text-[#94A3B8] mt-0.5">
-              Scans Poisson λ xG, ELO ratings, and Over/Under 0.5–3.5 markets to build the highest-certainty legs.
+            <p className="text-xs text-[#8E9587] mt-0.5">
+              Scans Poisson λ xG, ELO ratings, and Double Chance / O/U markets to construct the highest-certainty parlays.
             </p>
           </div>
 
+          {/* Modern Primary Generator Action Button */}
           <button
             onClick={handleGenerateLockSlip}
-            className="flat-press flex items-center justify-center gap-2 px-5 py-2.5 text-xs font-bold bg-[#00B4F0] hover:bg-[#38BDF8] text-[#05080B] rounded-md cursor-pointer shrink-0"
+            className="group relative px-6 py-3 rounded-2xl font-sport text-xs font-black uppercase tracking-wider text-[#0A0C08] bg-gradient-to-r from-[#AEFF00] via-[#C5FF3D] to-[#9AE600] shadow-[0_0_25px_rgba(174,255,0,0.35)] hover:shadow-[0_0_35px_rgba(174,255,0,0.6)] active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2.5 border border-[#AEFF00]/60 shrink-0 overflow-hidden"
           >
-            <RefreshCw className="w-4 h-4" />
-            Generate Lock Slip ({legCount} Legs)
+            <span className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
+            <RefreshCw className="w-4 h-4 transition-transform group-hover:rotate-180 duration-500" />
+            <span>Generate Lock Slip ({legCount} Legs)</span>
           </button>
         </div>
 
         {/* Configuration Controls */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-[#1A2B3A]">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4 border-t border-[#242D1C]">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#94A3B8] block">
+            <label className="text-xs font-bold text-[#8E9587] block uppercase tracking-wider">
               Certainty Threshold
             </label>
             <div className="grid grid-cols-3 gap-1.5">
@@ -247,10 +325,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                 <button
                   key={item.id}
                   onClick={() => setTier(item.id)}
-                  className={`flat-press py-2 px-2 text-xs font-semibold rounded-md border cursor-pointer ${
+                  className={`py-2 px-2 text-xs font-bold rounded-xl border transition-all duration-150 cursor-pointer ${
                     tier === item.id
-                      ? 'bg-[#00B4F0] text-[#05080B] border-[#00B4F0] font-bold'
-                      : 'bg-[#05080B] text-[#94A3B8] border-[#1A2B3A] hover:text-white'
+                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_15px_rgba(174,255,0,0.25)] font-black'
+                      : 'bg-[#0E120A]/80 text-[#8E9587] border-[#222A1A] hover:text-white hover:border-[#AEFF00]/40'
                   }`}
                 >
                   {item.label}
@@ -260,8 +338,8 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#94A3B8] flex items-center gap-1.5">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#00B4F0]" />
+            <label className="text-xs font-bold text-[#8E9587] flex items-center gap-1.5 uppercase tracking-wider">
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#AEFF00]" />
               Target Legs
             </label>
             <div className="grid grid-cols-6 gap-1.5">
@@ -269,10 +347,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                 <button
                   key={n}
                   onClick={() => setLegCount(n)}
-                  className={`flat-press py-2 text-xs font-mono font-bold rounded-md border cursor-pointer tabular-nums ${
+                  className={`py-2 text-xs font-mono font-bold rounded-xl border cursor-pointer tabular-nums transition-all ${
                     legCount === n
-                      ? 'bg-white text-[#05080B] border-white'
-                      : 'bg-[#05080B] text-[#94A3B8] border-[#1A2B3A] hover:text-white'
+                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.3)]'
+                      : 'bg-[#0E120A]/80 text-[#8E9587] border-[#222A1A] hover:text-white hover:border-[#AEFF00]/30'
                   }`}
                 >
                   {n}
@@ -282,12 +360,14 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#94A3B8]">Fixture Pool &amp; League</label>
+            <label className="text-xs font-bold text-[#8E9587] uppercase tracking-wider">
+              Fixture Pool &amp; League
+            </label>
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={scope}
                 onChange={e => setScope(e.target.value as 'AUTO' | 'UPCOMING' | 'ALL')}
-                className="px-2.5 py-2 text-xs bg-[#05080B] border border-[#1A2B3A] rounded-md text-white focus:outline-none focus:border-[#00B4F0]"
+                className="px-3 py-2 text-xs bg-[#0E120A] border border-[#222A1A] rounded-xl text-white focus:outline-none focus:border-[#AEFF00]"
               >
                 <option value="AUTO">Auto (Upcoming First)</option>
                 <option value="UPCOMING">Upcoming Only ({upcomingCount})</option>
@@ -297,7 +377,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
               <select
                 value={generatorLeague}
                 onChange={e => setGeneratorLeague(e.target.value)}
-                className="px-2.5 py-2 text-xs bg-[#05080B] border border-[#1A2B3A] rounded-md text-white focus:outline-none focus:border-[#00B4F0]"
+                className="px-3 py-2 text-xs bg-[#0E120A] border border-[#222A1A] rounded-xl text-white focus:outline-none focus:border-[#AEFF00]"
               >
                 <option value="ALL">All Leagues</option>
                 {leagues.map(l => (
@@ -312,17 +392,19 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
 
         {/* Market Pool Buttons */}
         <div className="flex flex-wrap items-center gap-1.5 pt-2">
-          <span className="text-xs font-semibold text-[#94A3B8] mr-1">Markets:</span>
+          <span className="text-xs font-bold text-[#8E9587] mr-1 uppercase tracking-wider">
+            Markets:
+          </span>
           {MARKET_GROUPS.map(g => {
             const active = enabledGroups.includes(g.id);
             return (
               <button
                 key={g.id}
                 onClick={() => toggleMarketGroup(g.id)}
-                className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-md border cursor-pointer ${
+                className={`px-3.5 py-1.5 text-xs font-bold rounded-xl border transition-all cursor-pointer ${
                   active
-                    ? 'bg-white text-[#05080B] border-white'
-                    : 'bg-[#05080B] text-[#94A3B8] border-[#1A2B3A] hover:text-white'
+                    ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.25)]'
+                    : 'bg-[#0E120A]/80 text-[#8E9587] border-[#222A1A] hover:text-white hover:border-[#AEFF00]/40'
                 }`}
               >
                 {g.label}
@@ -332,16 +414,17 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
         </div>
       </div>
 
-      {/* Main Workspace */}
+      {/* Main Workspace Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className={`${savedSlips.length > 0 ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}>
-          <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-1.5 grid grid-cols-2 gap-1.5">
+        <div className={`${hasSideColumn ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}>
+          {/* Tab Switcher */}
+          <div className="bg-[#12160E] border border-[#242D1C] rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
             <button
               onClick={() => setLeftTab('LOCKS')}
-              className={`flat-press py-2 px-3 text-xs font-bold rounded-md flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`py-2.5 px-3 text-xs font-black uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                 leftTab === 'LOCKS'
-                  ? 'bg-[#00B4F0] text-[#05080B]'
-                  : 'text-[#94A3B8] hover:text-white'
+                  ? 'bg-[#AEFF00] text-[#0A0C08] shadow-[0_0_15px_rgba(174,255,0,0.3)]'
+                  : 'text-[#8E9587] hover:text-white'
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
@@ -349,10 +432,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
             </button>
             <button
               onClick={() => setLeftTab('FIXTURES')}
-              className={`flat-press py-2 px-3 text-xs font-bold rounded-md flex items-center justify-center gap-1.5 cursor-pointer ${
+              className={`py-2.5 px-3 text-xs font-black uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
                 leftTab === 'FIXTURES'
-                  ? 'bg-[#00B4F0] text-[#05080B]'
-                  : 'text-[#94A3B8] hover:text-white'
+                  ? 'bg-[#AEFF00] text-[#0A0C08] shadow-[0_0_15px_rgba(174,255,0,0.3)]'
+                  : 'text-[#8E9587] hover:text-white'
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
@@ -363,16 +446,16 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
           {leftTab === 'LOCKS' ? (
             <div className="space-y-3">
               {candidatesHitSummary && (
-                <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg px-4 py-2.5 flex items-center justify-between text-xs">
-                  <span className="text-[#94A3B8]">Settled candidate hit rate:</span>
-                  <span className="font-mono font-bold text-[#00B4F0] tabular-nums">
+                <div className="bg-[#12160E] border border-[#242D1C] rounded-2xl px-4 py-3 flex items-center justify-between text-xs">
+                  <span className="text-[#8E9587]">Settled candidate hit rate:</span>
+                  <span className="font-mono font-bold text-[#AEFF00] tabular-nums">
                     {candidatesHitSummary.won}/{candidatesHitSummary.total} Won ({candidatesHitSummary.pct}%)
                   </span>
                 </div>
               )}
 
               {lockGeneration.topCandidates.length === 0 ? (
-                <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-8 text-center text-xs text-[#94A3B8]">
+                <div className="bg-[#12160E] border border-[#242D1C] rounded-3xl p-8 text-center text-xs text-[#8E9587]">
                   No matches found for this filter. Try switching Fixture Pool to &ldquo;Auto&rdquo; or &ldquo;All Leagues&rdquo;.
                 </div>
               ) : (
@@ -385,24 +468,27 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                   return (
                     <div
                       key={`${leg.matchId}_${leg.market}`}
-                      className={`flat-hover-lift bg-[#0E1A24] border rounded-lg p-4 ${
-                        isSelected ? 'border-[#00B4F0]' : 'border-[#1A2B3A]'
+                      className={`flat-hover-lift bg-[#12160E] border rounded-3xl p-5 transition-all ${
+                        isSelected
+                          ? 'border-[#AEFF00] shadow-[0_0_20px_rgba(174,255,0,0.12)]'
+                          : 'border-[#242D1C]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#94A3B8]">
-                            <span className="font-mono font-bold text-[#00B4F0] tabular-nums">
+                          <div className="flex flex-wrap items-center gap-2 text-xs text-[#8E9587]">
+                            <span className="font-mono font-bold text-[#AEFF00] tabular-nums">
                               #{idx + 1}
                             </span>
                             <span aria-hidden="true">·</span>
                             {renderSafetyLabel(leg.safetyTier)}
                             <span aria-hidden="true">·</span>
+                            <LeagueEmblem league={leg.league} size="sm" />
                             <span className="font-semibold text-white">{leg.league}</span>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono tabular-nums">{leg.date}</span>
                             {res === 'WON' && (
-                              <span className="text-emerald-400 font-bold flex items-center gap-1">
+                              <span className="text-[#AEFF00] font-bold flex items-center gap-1">
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Won ({leg.realScore})
                               </span>
                             )}
@@ -421,10 +507,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                             <ClubCrest name={leg.awayTeam} size="sm" variant="away" />
                           </div>
 
-                          <div className="text-xs font-bold text-[#00B4F0]">Pick: {leg.label}</div>
+                          <div className="text-xs font-bold text-[#AEFF00]">Pick: {leg.label}</div>
 
                           {leg.reason && (
-                            <p className="text-xs text-[#94A3B8] leading-relaxed">{leg.reason}</p>
+                            <p className="text-xs text-[#8E9587] leading-relaxed">{leg.reason}</p>
                           )}
                         </div>
 
@@ -433,20 +519,28 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                             <div className="font-sport text-2xl font-extrabold text-white tabular-nums leading-none">
                               {leg.modelProb}%
                             </div>
-                            <div className="text-xs font-mono text-[#00B4F0] tabular-nums mt-0.5">
+                            <div className="text-xs font-mono text-[#AEFF00] tabular-nums mt-0.5">
                               @{leg.odds.toFixed(2)}
                             </div>
                           </div>
 
+                          {/* Modern Action Button for Candidate Card */}
                           <button
                             onClick={() => onToggleLeg(leg)}
-                            className={`flat-press px-3.5 py-1.5 text-xs font-bold rounded-md cursor-pointer border ${
+                            className={`px-4 py-2 text-xs font-black tracking-wider uppercase rounded-xl cursor-pointer border transition-all duration-150 active:scale-95 flex items-center gap-1.5 ${
                               isSelected
-                                ? 'bg-[#00B4F0] text-[#05080B] border-[#00B4F0]'
-                                : 'bg-[#05080B] hover:bg-white hover:text-[#05080B] text-white border-[#1A2B3A]'
+                                ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_15px_rgba(174,255,0,0.3)]'
+                                : 'bg-[#182012] hover:bg-white hover:text-[#0A0C08] text-white border-[#2A3420] hover:border-white shadow-sm'
                             }`}
                           >
-                            {isSelected ? 'In Slip' : 'Add Leg'}
+                            {isSelected ? (
+                              <>
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                                <span>IN SLIP</span>
+                              </>
+                            ) : (
+                              <span>+ ADD LEG</span>
+                            )}
                           </button>
                         </div>
                       </div>
@@ -457,16 +551,16 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
             </div>
           ) : (
             <>
-              <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-4 space-y-3">
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-3xl p-4 space-y-3">
                 <div className="flex flex-col sm:flex-row gap-2.5">
                   <div className="relative flex-1">
-                    <Search className="w-4 h-4 absolute left-3 top-2.5 text-[#94A3B8]" />
+                    <Search className="w-4 h-4 absolute left-3.5 top-2.5 text-[#8E9587]" />
                     <input
                       type="text"
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
                       placeholder="Search fixtures or teams..."
-                      className="w-full pl-9 pr-3 py-2 text-xs bg-[#05080B] border border-[#1A2B3A] rounded-md text-white placeholder-[#64748B] focus:outline-none focus:border-[#00B4F0]"
+                      className="w-full pl-10 pr-3 py-2 text-xs bg-[#0E120A] border border-[#242D1C] rounded-xl text-white placeholder-[#6D7466] focus:outline-none focus:border-[#AEFF00]"
                     />
                   </div>
                   <div className="flex items-center gap-1.5">
@@ -480,10 +574,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                       <button
                         key={f.id}
                         onClick={() => setStatusFilter(f.id)}
-                        className={`flat-press px-3 py-2 text-xs font-semibold rounded-md border cursor-pointer ${
+                        className={`px-3.5 py-2 text-xs font-bold rounded-xl border cursor-pointer transition-all ${
                           statusFilter === f.id
-                            ? 'bg-[#00B4F0] text-[#05080B] border-[#00B4F0]'
-                            : 'bg-[#05080B] text-[#94A3B8] border-[#1A2B3A] hover:text-white'
+                            ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.25)]'
+                            : 'bg-[#0E120A] text-[#8E9587] border-[#242D1C] hover:text-white'
                         }`}
                       >
                         {f.label}
@@ -495,10 +589,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                 <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
                   <button
                     onClick={() => setSelectedLeague('ALL')}
-                    className={`flat-press px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap border cursor-pointer ${
+                    className={`px-3.5 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap border cursor-pointer transition-all ${
                       selectedLeague === 'ALL'
-                        ? 'bg-white text-[#05080B] border-white'
-                        : 'bg-[#05080B] text-[#94A3B8] border-[#1A2B3A]'
+                        ? 'bg-white text-[#0A0C08] border-white'
+                        : 'bg-[#0E120A] text-[#8E9587] border-[#242D1C] hover:text-white'
                     }`}
                   >
                     All Leagues
@@ -507,10 +601,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                     <button
                       key={l.name}
                       onClick={() => setSelectedLeague(l.name)}
-                      className={`flat-press px-3 py-1 text-xs font-semibold rounded-md whitespace-nowrap border cursor-pointer ${
+                      className={`px-3.5 py-1.5 text-xs font-semibold rounded-xl whitespace-nowrap border cursor-pointer transition-all ${
                         selectedLeague === l.name
-                          ? 'bg-white text-[#05080B] border-white'
-                          : 'bg-[#05080B] text-[#94A3B8] border-[#1A2B3A]'
+                          ? 'bg-white text-[#0A0C08] border-white font-bold'
+                          : 'bg-[#0E120A] text-[#8E9587] border-[#242D1C] hover:text-white'
                       }`}
                     >
                       {l.name}
@@ -524,7 +618,12 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                   const activeLeg = slipLegs.find(l => l.matchId === m.id);
                   const mkts = computeMatchMarkets(m);
 
-                  const goalButtons: { market: SlipMarket; short: string; prob: number; odds: number }[] = [
+                  const goalButtons: {
+                    market: SlipMarket;
+                    short: string;
+                    prob: number;
+                    odds: number;
+                  }[] = [
                     { market: 'OVER_05', short: 'O0.5', prob: mkts.over05, odds: mkts.odds.OVER_05 },
                     { market: 'UNDER_05', short: 'U0.5', prob: mkts.under05, odds: mkts.odds.UNDER_05 },
                     { market: 'OVER_15', short: 'O1.5', prob: mkts.over15, odds: mkts.odds.OVER_15 },
@@ -535,7 +634,12 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                     { market: 'UNDER_35', short: 'U3.5', prob: mkts.under35, odds: mkts.odds.UNDER_35 },
                   ];
 
-                  const outcomeButtons: { market: SlipMarket; short: string; prob: number; odds: number }[] = [
+                  const outcomeButtons: {
+                    market: SlipMarket;
+                    short: string;
+                    prob: number;
+                    odds: number;
+                  }[] = [
                     { market: 'DC_1X', short: '1X', prob: mkts.dc1X, odds: mkts.odds.DC_1X },
                     { market: 'DC_X2', short: 'X2', prob: mkts.dcX2, odds: mkts.odds.DC_X2 },
                     { market: 'DC_12', short: '12', prob: mkts.dc12, odds: mkts.odds.DC_12 },
@@ -548,13 +652,14 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                   return (
                     <div
                       key={m.id}
-                      className={`bg-[#0E1A24] border rounded-lg p-3.5 space-y-2.5 ${
-                        activeLeg ? 'border-[#00B4F0]' : 'border-[#1A2B3A]'
+                      className={`bg-[#12160E] border rounded-3xl p-4 space-y-3 transition-all ${
+                        activeLeg ? 'border-[#AEFF00] shadow-[0_0_15px_rgba(174,255,0,0.12)]' : 'border-[#242D1C]'
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#1A2B3A] text-xs text-[#94A3B8]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#242D1C] text-xs text-[#8E9587]">
                         <div className="flex items-center gap-1.5">
-                          <span className="font-semibold text-[#00B4F0]">{m.league}</span>
+                          <LeagueEmblem league={m.league} size="sm" />
+                          <span className="font-semibold text-[#AEFF00]">{m.league}</span>
                           <span aria-hidden="true">·</span>
                           <span className="font-mono tabular-nums">{m.date}</span>
                         </div>
@@ -575,7 +680,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                             {m.homeTeam}
                           </span>
                         </div>
-                        <span className="font-sport text-sm text-[#00B4F0] font-bold">VS</span>
+                        <span className="font-sport text-sm text-[#AEFF00] font-bold">VS</span>
                         <div className="flex items-center gap-2">
                           <span className="font-sport text-lg font-bold text-white">
                             {m.awayTeam}
@@ -584,19 +689,19 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 sm:grid-cols-8 gap-1">
+                      <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
                         {goalButtons.map(btn => {
                           const isSelected = activeLeg?.market === btn.market;
                           return (
                             <button
                               key={btn.market}
                               onClick={() => onToggleLeg(buildLegFromMatch(m, btn.market))}
-                              className={`flat-press p-1.5 rounded-md border text-center cursor-pointer ${
+                              className={`p-1.5 rounded-xl border text-center cursor-pointer transition-all ${
                                 isSelected
-                                  ? 'bg-[#00B4F0] text-[#05080B] border-[#00B4F0]'
+                                  ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-black shadow-[0_0_10px_rgba(174,255,0,0.3)]'
                                   : btn.prob >= 85
-                                  ? 'bg-[#05080B] border-[#00B4F0]/40 text-white hover:border-[#00B4F0]'
-                                  : 'bg-[#05080B] border-[#1A2B3A] text-[#CBD5E1] hover:border-[#00B4F0]'
+                                  ? 'bg-[#0E120A] border-[#AEFF00]/40 text-white hover:border-[#AEFF00]'
+                                  : 'bg-[#0E120A] border-[#222A1A] text-[#C8CEC0] hover:border-[#AEFF00]/50'
                               }`}
                             >
                               <div className="text-[10px] font-bold">{btn.short}</div>
@@ -611,17 +716,17 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                         })}
                       </div>
 
-                      <div className="grid grid-cols-4 sm:grid-cols-7 gap-1">
+                      <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
                         {outcomeButtons.map(btn => {
                           const isSelected = activeLeg?.market === btn.market;
                           return (
                             <button
                               key={btn.market}
                               onClick={() => onToggleLeg(buildLegFromMatch(m, btn.market))}
-                              className={`flat-press p-1.5 rounded-md border text-center cursor-pointer ${
+                              className={`p-1.5 rounded-xl border text-center cursor-pointer transition-all ${
                                 isSelected
-                                  ? 'bg-[#00B4F0] text-[#05080B] border-[#00B4F0]'
-                                  : 'bg-[#05080B] border-[#1A2B3A] text-[#CBD5E1] hover:border-[#00B4F0]'
+                                  ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-black shadow-[0_0_10px_rgba(174,255,0,0.3)]'
+                                  : 'bg-[#0E120A] border-[#222A1A] text-[#C8CEC0] hover:border-[#AEFF00]/50'
                               }`}
                             >
                               <div className="text-[10px] font-bold">{btn.short}</div>
@@ -643,7 +748,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                   <div className="flex justify-center pt-2">
                     <button
                       onClick={() => setVisibleCount(prev => prev + 24)}
-                      className="flat-press px-5 py-2 text-xs font-bold bg-[#0E1A24] hover:bg-white hover:text-[#05080B] text-white rounded-md border border-[#1A2B3A] cursor-pointer"
+                      className="px-6 py-2.5 text-xs font-bold bg-[#141A0E] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white rounded-xl border border-[#26311C] cursor-pointer transition-all"
                     >
                       Load More Fixtures ({filteredMatches.length - visibleCount} remaining)
                     </button>
@@ -654,58 +759,197 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
           )}
         </div>
 
-        {savedSlips.length > 0 && (
+        {/* Right Column: Active Betslip & Saved Slips Panel */}
+        {hasSideColumn && (
           <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-20">
-            <div className="bg-[#0E1A24] border border-[#1A2B3A] rounded-lg p-4 space-y-3">
-              <div className="flex items-center justify-between border-b border-[#1A2B3A] pb-2">
-                <span className="font-sport text-sm font-bold uppercase tracking-wider text-white">
-                  Saved Slips ({savedSlips.length})
-                </span>
-                <button
-                  onClick={() => setSavedSlips([])}
-                  className="text-xs text-[#94A3B8] hover:text-rose-400 cursor-pointer"
-                >
-                  Clear All
-                </button>
-              </div>
+            {/* Active Betslip Drawer */}
+            {slipLegs.length > 0 && (
+              <div className="bg-[#12160E] border-2 border-[#AEFF00]/50 rounded-[28px] p-5 space-y-4 shadow-2xl backdrop-blur-md">
+                <div className="flex items-center justify-between border-b border-[#242D1C] pb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2.5 h-2.5 rounded-full bg-[#AEFF00] animate-pulse" />
+                    <span className="font-sport text-base font-black uppercase tracking-wider text-white">
+                      Active Betslip ({slipLegs.length} Legs)
+                    </span>
+                  </div>
 
-              <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
-                {savedSlips.map(s => (
-                  <div
-                    key={s.id}
-                    className="bg-[#05080B] border border-[#1A2B3A] rounded-md p-2.5 flex items-center justify-between gap-2 text-xs"
+                  <button
+                    onClick={onClearSlip}
+                    className="text-xs text-[#8E9587] hover:text-rose-400 cursor-pointer transition-colors"
                   >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2 font-semibold text-white">
-                        <span>{s.mode}</span>
-                        <span className="text-[#00B4F0] font-mono tabular-nums">
-                          {s.totalOdds.toFixed(2)}x
-                        </span>
-                        <span className="text-[11px] text-[#64748B] font-mono">{s.createdAt}</span>
+                    Clear Slip
+                  </button>
+                </div>
+
+                {/* Selected Legs List */}
+                <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                  {slipLegs.map(leg => (
+                    <div
+                      key={`${leg.matchId}_${leg.market}`}
+                      className="bg-[#0A0D07] border border-[#222A1A] rounded-2xl p-3 flex items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-sport font-bold text-white truncate">
+                          {leg.homeTeam} vs {leg.awayTeam}
+                        </div>
+                        <div className="flex items-center gap-2 text-[11px] text-[#AEFF00] font-mono mt-0.5">
+                          <span className="font-bold">{leg.label}</span>
+                          <span className="text-[#8E9587]">·</span>
+                          <span>{leg.modelProb}%</span>
+                          <span className="text-[#8E9587]">·</span>
+                          <span className="text-white font-bold">@{leg.odds.toFixed(2)}</span>
+                        </div>
                       </div>
-                      <div className="text-[11px] text-[#94A3B8] truncate font-mono tabular-nums">
-                        {s.legs.length} legs · ${s.stake} → ${s.potentialPayout}
-                      </div>
+
+                      <button
+                        onClick={() => onRemoveLeg(leg.matchId)}
+                        title="Remove leg"
+                        className="p-1.5 text-[#6D7466] hover:text-rose-400 hover:bg-rose-500/10 rounded-lg cursor-pointer transition-colors shrink-0"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Betslip Odds & Payout Metrics */}
+                <div className="bg-[#0A0D07] border border-[#242D1C] rounded-2xl p-4 space-y-3">
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div>
+                      <span className="text-[#8E9587] block">Combined Odds</span>
+                      <span className="font-sport text-2xl font-black text-[#AEFF00] tabular-nums">
+                        {totalOdds.toFixed(2)}x
+                      </span>
                     </div>
 
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <button
-                        onClick={() => onReplaceSlip(s.legs)}
-                        className="flat-press px-2.5 py-1 text-xs font-bold bg-[#0E1A24] hover:bg-white hover:text-[#05080B] text-white rounded cursor-pointer border border-[#1A2B3A]"
-                      >
-                        Load
-                      </button>
-                      <button
-                        onClick={() => setSavedSlips(prev => prev.filter(item => item.id !== s.id))}
-                        className="p-1 text-[#64748B] hover:text-rose-400 cursor-pointer"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                    <div>
+                      <span className="text-[#8E9587] block">Win Probability</span>
+                      <span className="font-sport text-2xl font-black text-white tabular-nums">
+                        {combinedProb}%
+                      </span>
                     </div>
                   </div>
-                ))}
+
+                  {/* Stake Input with Quick Chips */}
+                  <div className="pt-2 border-t border-[#222A1A] space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="text-[#8E9587]">Wager Stake ($)</span>
+                      <span className="text-white font-bold font-mono">${stake}</span>
+                    </div>
+
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {[10, 25, 50, 100].map(amt => (
+                        <button
+                          key={amt}
+                          onClick={() => setStake(amt)}
+                          className={`py-1.5 text-xs font-mono font-bold rounded-xl border transition-all cursor-pointer ${
+                            stake === amt
+                              ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00]'
+                              : 'bg-[#12160E] text-[#8E9587] border-[#222A1A] hover:text-white'
+                          }`}
+                        >
+                          ${amt}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Potential Return */}
+                  <div className="flex items-center justify-between pt-2 border-t border-[#222A1A]">
+                    <span className="text-xs font-bold text-white uppercase tracking-wider">
+                      Potential Payout
+                    </span>
+                    <span className="font-sport text-2xl font-black text-[#AEFF00] tabular-nums">
+                      ${potentialPayout.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Feedback Notice */}
+                {trackStatus && (
+                  <div className="p-3 rounded-xl bg-[#141E0F] border border-[#AEFF00]/50 text-xs font-bold text-[#AEFF00] flex items-center gap-2 animate-fade-in">
+                    <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    <span>{trackStatus}</span>
+                  </div>
+                )}
+
+                {/* Modern Action Buttons */}
+                <div className="space-y-2 pt-1">
+                  {/* Track in Won & Lost Platform */}
+                  <button
+                    onClick={handleTrackCurrentSlip}
+                    disabled={isSubmittingTrack}
+                    className="w-full group relative py-3.5 px-4 rounded-2xl font-sport text-xs font-black uppercase tracking-wider text-[#0A0C08] bg-gradient-to-r from-[#AEFF00] via-[#C6FF3D] to-[#9EEB00] shadow-[0_0_25px_rgba(174,255,0,0.35)] hover:shadow-[0_0_35px_rgba(174,255,0,0.55)] active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2 border border-[#AEFF00]/60 overflow-hidden disabled:opacity-50"
+                  >
+                    <Send className="w-4 h-4" />
+                    <span>{isSubmittingTrack ? 'Tracking Slip...' : 'Track in Won & Lost Platform'}</span>
+                  </button>
+
+                  {/* Save Slip Locally */}
+                  <button
+                    onClick={handleSaveCurrentSlip}
+                    className="w-full py-3 px-4 rounded-2xl font-sport text-xs font-bold uppercase tracking-wider text-white bg-[#151A10] hover:bg-[#1E2517] hover:text-[#AEFF00] border border-[#2B3620] hover:border-[#AEFF00]/50 active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2"
+                  >
+                    <BookmarkPlus className="w-4 h-4" />
+                    <span>Lock In &amp; Save Slip</span>
+                  </button>
+                </div>
               </div>
-            </div>
+            )}
+
+            {/* Saved Slips History */}
+            {savedSlips.length > 0 && (
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-3xl p-4 space-y-3">
+                <div className="flex items-center justify-between border-b border-[#242D1C] pb-2">
+                  <span className="font-sport text-sm font-bold uppercase tracking-wider text-white">
+                    Saved Slips ({savedSlips.length})
+                  </span>
+                  <button
+                    onClick={() => setSavedSlips([])}
+                    className="text-xs text-[#8E9587] hover:text-rose-400 cursor-pointer transition-colors"
+                  >
+                    Clear All
+                  </button>
+                </div>
+
+                <div className="space-y-2 max-h-60 overflow-y-auto pr-1">
+                  {savedSlips.map(s => (
+                    <div
+                      key={s.id}
+                      className="bg-[#0A0D07] border border-[#222A1A] rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 font-semibold text-white">
+                          <span>{s.mode}</span>
+                          <span className="text-[#AEFF00] font-mono tabular-nums">
+                            {s.totalOdds.toFixed(2)}x
+                          </span>
+                          <span className="text-[11px] text-[#6D7466] font-mono">{s.createdAt}</span>
+                        </div>
+                        <div className="text-[11px] text-[#8E9587] truncate font-mono tabular-nums">
+                          {s.legs.length} legs · ${s.stake} → ${s.potentialPayout}
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          onClick={() => onReplaceSlip(s.legs)}
+                          className="px-3.5 py-1 text-xs font-bold bg-[#141A0E] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white rounded-xl cursor-pointer border border-[#26311C] transition-all"
+                        >
+                          Load
+                        </button>
+                        <button
+                          onClick={() => setSavedSlips(prev => prev.filter(item => item.id !== s.id))}
+                          className="p-1 text-[#6D7466] hover:text-rose-400 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>

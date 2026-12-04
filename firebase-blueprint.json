@@ -1,0 +1,53 @@
+{
+  "entities": {
+    "User": {
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 255 },
+        "displayName": { "type": "string", "maxLength": 100 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      }
+    },
+    "SavedSlip": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 100 },
+        "legs": { "type": "array", "items": { "type": "object" } },
+        "totalOdds": { "type": "number" },
+        "stake": { "type": "number" },
+        "potentialPayout": { "type": "number" },
+        "status": { "type": "string", "maxLength": 32 },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      }
+    },
+    "LedgerNote": {
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "uid": { "type": "string", "maxLength": 128 },
+        "matchId": { "type": "string", "maxLength": 64 },
+        "status": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      }
+    }
+  },
+  "firestore": {
+    "users/{uid}": {
+      "schema": "User",
+      "description": "User profile document"
+    },
+    "savedSlips/{slipId}": {
+      "schema": "SavedSlip",
+      "description": "Saved bet slips by authenticated users"
+    },
+    "ledgerNotes/{noteId}": {
+      "schema": "LedgerNote",
+      "description": "Won/lost ledger tracking and notes"
+    }
+  }
+}

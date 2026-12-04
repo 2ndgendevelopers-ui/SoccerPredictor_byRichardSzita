@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { Header, type AppTab } from './components/Header';
+import { IntroSplash } from './components/IntroSplash';
 import { MatchExplorer } from './components/MatchExplorer';
 import { SlipBuilder } from './components/SlipBuilder';
 import { PlatformTracker } from './components/PlatformTracker';
@@ -26,6 +27,7 @@ import teamsStatic from './data/teams.json';
 const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
 
 export default function App() {
+  const [showIntro, setShowIntro] = useState<boolean>(true);
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
   const [matches, setMatches] = useState<Match[]>(matchesStatic as Match[]);
   const [teams, setTeams] = useState<Team[]>(teamsStatic as Team[]);
@@ -98,6 +100,8 @@ export default function App() {
     }
   }, []);
 
+  const hasAutoSyncedLiveRef = useRef(false);
+
   useEffect(() => {
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     const todayStr = getTodayIsoDate();
@@ -108,6 +112,14 @@ export default function App() {
         retryTimer = setTimeout(() => {
           void refreshFromServer();
         }, 2500);
+      }
+
+      // Automatically sync live match results & tracker on first website load
+      if (!hasAutoSyncedLiveRef.current) {
+        hasAutoSyncedLiveRef.current = true;
+        setTimeout(() => {
+          void handleSyncLive();
+        }, 500);
       }
     });
 
@@ -268,8 +280,12 @@ export default function App() {
     };
   }, [trackerLedger]);
 
+  if (showIntro) {
+    return <IntroSplash onEnterDashboard={() => setShowIntro(false)} />;
+  }
+
   return (
-    <div className="min-h-screen bg-[#05080B] text-white flex flex-col font-sans">
+    <div className="min-h-screen bg-[#0B0E08] text-white flex flex-col font-sans">
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -318,7 +334,7 @@ export default function App() {
         )}
 
         {activeTab === 'standings' && (
-          <EloLeaderboard teams={teams} leagues={leagues} />
+          <EloLeaderboard teams={teams} leagues={leagues} matches={matches} />
         )}
 
         {activeTab === 'backtest' && (
@@ -338,12 +354,6 @@ export default function App() {
           <ModelArchitecture />
         )}
       </main>
-
-      <footer className="border-t border-[#1A2B3A] bg-[#05080B] py-6 text-center text-xs text-[#64748B]">
-        <div className="max-w-7xl mx-auto px-4">
-          <p>Soccer Predictor · Match Analytics &amp; Forecasting</p>
-        </div>
-      </footer>
     </div>
   );
 }
