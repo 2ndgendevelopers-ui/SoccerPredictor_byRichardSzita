@@ -67,15 +67,19 @@ export default function App() {
     }
   }, [trackerLedger]);
 
+  const dashboardMatches = useMemo(() => {
+    return matches.filter(m => !m.date || !m.date.startsWith('2024'));
+  }, [matches]);
+
   const leagues = useMemo(() => {
     const counts: Record<string, number> = {};
-    matches.forEach(m => {
+    dashboardMatches.forEach(m => {
       counts[m.league] = (counts[m.league] || 0) + 1;
     });
     return Object.entries(counts)
       .map(([name, matchesCount]) => ({ name, matchesCount }))
       .sort((a, b) => b.matchesCount - a.matchesCount);
-  }, [matches]);
+  }, [dashboardMatches]);
 
   const refreshFromServer = useCallback(async () => {
     try {
@@ -313,7 +317,7 @@ export default function App() {
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
-        matchesCount={matches.length}
+        matchesCount={dashboardMatches.length}
         teamsCount={teams.length}
         isLiveSynced={
           Boolean(lastSync) ||
@@ -328,7 +332,7 @@ export default function App() {
         {activeTab === 'matches' &&
           (isMobile ? (
             <MobileMatchDashboard
-              matches={matches}
+              matches={dashboardMatches}
               teams={teams}
               leagues={leagues}
               slipLegs={slipLegs}
@@ -337,7 +341,7 @@ export default function App() {
             />
           ) : (
             <MatchExplorer
-              matches={matches}
+              matches={dashboardMatches}
               teams={teams}
               leagues={leagues}
               slipLegs={slipLegs}
