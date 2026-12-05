@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import path2 from "path";
 import fs2 from "fs";
+import os from "os";
 import { fileURLToPath } from "url";
 
 // src/utils/predictionEngine.ts
@@ -1834,29 +1835,28 @@ function runTimeSplitCalibration(matches, trainSplitPct = 70) {
 
 // src/services/analystBriefService.ts
 import { GoogleGenAI, Type } from "@google/genai";
-var cachedClient = null;
-var cachedKey;
+var analystRoundRobinIndex = 0;
 function getGeminiClient() {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+  const key1 = process.env.GEMINI_API_KEY?.trim();
+  const key2 = process.env.GEMINI_API_KEY_2?.trim();
+  const availableKeys = [key1, key2].filter(Boolean);
+  if (availableKeys.length === 0) {
     const err = new Error(
-      "GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets."
+      "GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add them in Settings > Secrets."
     );
     err.statusCode = 503;
     throw err;
   }
-  if (!cachedClient || cachedKey !== apiKey) {
-    cachedClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          "User-Agent": "aistudio-build"
-        }
+  const apiKey = availableKeys[analystRoundRobinIndex % availableKeys.length];
+  analystRoundRobinIndex++;
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build"
       }
-    });
-    cachedKey = apiKey;
-  }
-  return cachedClient;
+    }
+  });
 }
 async function generateAnalystBrief(input) {
   const ai = getGeminiClient();
@@ -2382,22 +2382,35 @@ async function fetchMatchHistory(leagueKeyOrName, season = "2627", noCache = fal
     if (cached) return cached;
   }
   const url = `https://www.football-data.co.uk/mmz4281/${encodeURIComponent(season)}/${encodeURIComponent(league.MatchHistory)}.csv`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 1e4);
   let csvText = "";
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        "User-Agent": "SoccerPredictor-SoccerData/2.5"
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 1e4);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          "User-Agent": "SoccerPredictor-SoccerData/2.5"
+        }
+      });
+      if (!res.ok) {
+        throw new Error(`Football-Data.co.uk HTTP ${res.status} for ${league.key} (${season})`);
       }
-    });
-    if (!res.ok) {
-      throw new Error(`Football-Data.co.uk HTTP ${res.status} for ${league.key} (${season})`);
+      csvText = await res.text();
+      lastError = void 0;
+      break;
+    } catch (err) {
+      lastError = err;
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    } finally {
+      clearTimeout(timeout);
     }
-    csvText = await res.text();
-  } finally {
-    clearTimeout(timeout);
+  }
+  if (lastError) {
+    throw lastError;
   }
   const cleanedText = csvText.replace(/^\uFEFF/, "");
   const lines = cleanedText.split(/\r?\n/).filter((l) => l.trim().length > 0);
@@ -2517,20 +2530,29 @@ function parseEventsFromResponse(data, leagueDisplayName, leagueKey) {
   return fixtures;
 }
 async function fetchEspnJson(url) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8e3);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { "User-Agent": "SoccerPredictor-SoccerData/2.5" }
-    });
-    if (!res.ok) {
-      throw new Error(`ESPN API HTTP ${res.status}`);
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8e3);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { "User-Agent": "SoccerPredictor-SoccerData/2.5" }
+      });
+      if (!res.ok) {
+        throw new Error(`ESPN API HTTP ${res.status}`);
+      }
+      return await res.json();
+    } catch (err) {
+      lastError = err;
+      if (attempt === 0) {
+        await new Promise((resolve) => setTimeout(resolve, 250));
+      }
+    } finally {
+      clearTimeout(timeout);
     }
-    return await res.json();
-  } finally {
-    clearTimeout(timeout);
   }
+  throw lastError;
 }
 async function fetchEspnUpcomingFixtures(leagueKeyOrName, noCache = false) {
   const league = getLeagueEntry(leagueKeyOrName);
@@ -2618,6 +2640,9 @@ function getFormMultiplier(form) {
   const ppg = pts / form.length;
   return Math.round((0.88 + ppg / 3 * 0.24) * 100) / 100;
 }
+function slugifyIdPart(value) {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "");
+}
 async function syncSoccerData(options) {
   const { leagues, season, noCache = false, seedTeams = [] } = options;
   const targetLeagues = (leagues.length > 0 ? leagues : ["ENG-Premier League", "ESP-La Liga", "ITA-Serie A", "GER-Bundesliga", "FRA-Ligue 1"]).map((l) => getLeagueEntry(l)).filter((x) => Boolean(x));
@@ -2644,7 +2669,12 @@ async function syncSoccerData(options) {
       }
     })
   );
-  allHistory.sort((a, b) => a.date.localeCompare(b.date));
+  allHistory.sort(
+    (a, b) => a.date.localeCompare(b.date) || (a.time || "").localeCompare(b.time || "") || a.leagueKey.localeCompare(b.leagueKey) || a.homeTeam.localeCompare(b.homeTeam) || a.awayTeam.localeCompare(b.awayTeam)
+  );
+  allUpcoming.sort(
+    (a, b) => (a.kickoffIso || a.date).localeCompare(b.kickoffIso || b.date) || a.leagueKey.localeCompare(b.leagueKey) || a.homeTeam.localeCompare(b.homeTeam) || a.awayTeam.localeCompare(b.awayTeam) || a.espnId.localeCompare(b.espnId)
+  );
   const seedMap = /* @__PURE__ */ new Map();
   for (const st of seedTeams) {
     seedMap.set(standardizeTeamName(st.name), st);
@@ -2667,7 +2697,7 @@ async function syncSoccerData(options) {
     return r;
   };
   const finishedMatches = [];
-  allHistory.forEach((rec, idx) => {
+  allHistory.forEach((rec) => {
     const homeTeam = getOrCreateTeam(liveTeamsMap, rec.homeTeam, rec.league, seedMap);
     const awayTeam = getOrCreateTeam(liveTeamsMap, rec.awayTeam, rec.league, seedMap);
     const hRoll = getRolling(homeTeam.name);
@@ -2693,8 +2723,9 @@ async function syncSoccerData(options) {
     const outcomePred = sim.homeWinProb >= sim.awayWinProb && sim.homeWinProb >= sim.drawProb ? 1 : sim.awayWinProb >= sim.homeWinProb && sim.awayWinProb >= sim.drawProb ? 3 : 2;
     const top1 = sim.topScores[0]?.score ?? `${Math.round(sim.expectedHomeGoals)}-${Math.round(sim.expectedAwayGoals)}`;
     const top2 = sim.topScores[1]?.score ?? top1;
+    const deterministicId = `sd_hist_${season}_${slugifyIdPart(rec.leagueKey)}_${rec.date}_${slugifyIdPart(homeTeam.name)}_vs_${slugifyIdPart(awayTeam.name)}`;
     finishedMatches.push({
-      id: `sd_hist_${season}_${idx + 1}`,
+      id: deterministicId,
       date: rec.date,
       league: rec.league,
       homeTeam: homeTeam.name,
@@ -2912,8 +2943,15 @@ function createEmptyLedger(startDate) {
 function outcomeMarketForMatch(m) {
   return m.outcomePred === 1 ? "HOME_WIN" : m.outcomePred === 2 ? "DRAW" : "AWAY_WIN";
 }
+function findMatchingMatch(matchMap, ref) {
+  const byId = matchMap.get(ref.matchId);
+  if (byId && byId.homeTeam === ref.homeTeam && byId.awayTeam === ref.awayTeam && byId.date === ref.date) {
+    return byId;
+  }
+  return matchMap.get(`${ref.date}|${ref.homeTeam}|${ref.awayTeam}`);
+}
 function settleLegAgainstMatches(leg, matchMap) {
-  const m = matchMap.get(leg.matchId) || matchMap.get(`${leg.date}|${leg.homeTeam}|${leg.awayTeam}`);
+  const m = findMatchingMatch(matchMap, leg);
   if (!m) return leg;
   if (m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null) {
     return {
@@ -2967,6 +3005,9 @@ function evaluateSlipSettlement(slip) {
     settledReturn: Math.round(ret * 100) / 100
   };
 }
+function getNaturalPickKey(pick) {
+  return `${pick.date}|${pick.league}|${pick.homeTeam}|${pick.awayTeam}__${pick.category}`;
+}
 function reconcileTrackerLedger(inputLedger, matches) {
   const currentMonday = getCurrentWeekMondayIsoDate();
   const nowIso = (/* @__PURE__ */ new Date()).toISOString();
@@ -2975,12 +3016,18 @@ function reconcileTrackerLedger(inputLedger, matches) {
     matchMap.set(m.id, m);
     matchMap.set(`${m.date}|${m.homeTeam}|${m.awayTeam}`, m);
   }
-  const picksMap = /* @__PURE__ */ new Map();
+  const picksByNaturalKey = /* @__PURE__ */ new Map();
   for (const existing of inputLedger.picks) {
     if (existing.market === "OVER_05" || existing.market === "UNDER_05") {
       continue;
     }
-    picksMap.set(existing.id, { ...existing });
+    if (/^sd_hist_\d+_\d+$/.test(existing.matchId)) {
+      continue;
+    }
+    const nKey = getNaturalPickKey(existing);
+    if (!picksByNaturalKey.has(nKey)) {
+      picksByNaturalKey.set(nKey, { ...existing });
+    }
   }
   let earliestDate = inputLedger.startDate || currentMonday;
   for (const m of matches) {
@@ -2991,8 +3038,9 @@ function reconcileTrackerLedger(inputLedger, matches) {
     if (m.date && m.date < earliestDate) {
       earliestDate = m.date;
     }
+    const lockNaturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__LOCK_PICK`;
     const lockId = `${m.id}__LOCK_PICK`;
-    const existingLock = picksMap.get(lockId);
+    const existingLock = picksByNaturalKey.get(lockNaturalKey);
     if (!existingLock || existingLock.market === "OVER_05" || existingLock.market === "UNDER_05") {
       const generated = generateBestLockSlip([m], {
         tier: "BANKER",
@@ -3001,7 +3049,7 @@ function reconcileTrackerLedger(inputLedger, matches) {
         scope: "ALL"
       });
       const leg = generated.slipLegs[0] ?? buildLegFromMatch(m, "OVER_15");
-      picksMap.set(lockId, {
+      picksByNaturalKey.set(lockNaturalKey, {
         id: lockId,
         matchId: m.id,
         date: m.date,
@@ -3022,12 +3070,21 @@ function reconcileTrackerLedger(inputLedger, matches) {
         realScore: m.realScore,
         createdAt: nowIso
       });
+    } else if (existingLock.matchId !== m.id) {
+      picksByNaturalKey.set(lockNaturalKey, {
+        ...existingLock,
+        id: lockId,
+        matchId: m.id,
+        kickoffIso: existingLock.kickoffIso || m.kickoffIso
+      });
     }
+    const outcomeNaturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__OUTCOME_1X2`;
     const outcomeId = `${m.id}__OUTCOME_1X2`;
-    if (!picksMap.has(outcomeId)) {
+    const existingOutcome = picksByNaturalKey.get(outcomeNaturalKey);
+    if (!existingOutcome) {
       const oMarket = outcomeMarketForMatch(m);
       const leg = buildLegFromMatch(m, oMarket);
-      picksMap.set(outcomeId, {
+      picksByNaturalKey.set(outcomeNaturalKey, {
         id: outcomeId,
         matchId: m.id,
         date: m.date,
@@ -3048,11 +3105,18 @@ function reconcileTrackerLedger(inputLedger, matches) {
         realScore: m.realScore,
         createdAt: nowIso
       });
+    } else if (existingOutcome.matchId !== m.id) {
+      picksByNaturalKey.set(outcomeNaturalKey, {
+        ...existingOutcome,
+        id: outcomeId,
+        matchId: m.id,
+        kickoffIso: existingOutcome.kickoffIso || m.kickoffIso
+      });
     }
   }
   const reconciledPicks = [];
-  for (const pick of picksMap.values()) {
-    const matched = matchMap.get(pick.matchId) || matchMap.get(`${pick.date}|${pick.homeTeam}|${pick.awayTeam}`);
+  for (const pick of picksByNaturalKey.values()) {
+    const matched = findMatchingMatch(matchMap, pick);
     if (matched && matched.status === "FINISHED" && matched.realHomeGoals !== null && matched.realAwayGoals !== null) {
       const syntheticLeg = {
         matchId: pick.matchId,
@@ -3089,7 +3153,7 @@ function reconcileTrackerLedger(inputLedger, matches) {
     }
   }
   reconciledPicks.sort(
-    (a, b) => (b.kickoffIso || b.date).localeCompare(a.kickoffIso || a.date)
+    (a, b) => (b.kickoffIso || b.date).localeCompare(a.kickoffIso || a.date) || a.id.localeCompare(b.id)
   );
   const reconciledSlips = [];
   for (const slip of inputLedger.slips) {
@@ -4542,29 +4606,28 @@ async function getCombinedDuelPhotos(forceRefresh = false) {
 import { GoogleGenAI as GoogleGenAI2, Type as Type2 } from "@google/genai";
 var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
-var cachedAiClient = null;
-var cachedApiKey;
+var roundRobinIndex = 0;
 function getGeminiClient2() {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+  const key1 = process.env.GEMINI_API_KEY?.trim();
+  const key2 = process.env.GEMINI_API_KEY_2?.trim();
+  const availableKeys = [key1, key2].filter(Boolean);
+  if (availableKeys.length === 0) {
     const err = new Error(
-      "GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets."
+      "GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add them in Settings > Secrets."
     );
     err.statusCode = 503;
     throw err;
   }
-  if (!cachedAiClient || cachedApiKey !== apiKey) {
-    cachedAiClient = new GoogleGenAI2({
-      apiKey,
-      httpOptions: {
-        headers: {
-          "User-Agent": "aistudio-build"
-        }
+  const apiKey = availableKeys[roundRobinIndex % availableKeys.length];
+  roundRobinIndex++;
+  return new GoogleGenAI2({
+    apiKey,
+    httpOptions: {
+      headers: {
+        "User-Agent": "aistudio-build"
       }
-    });
-    cachedApiKey = apiKey;
-  }
-  return cachedAiClient;
+    }
+  });
 }
 function normalizeMimeType(mime) {
   const clean = mime.trim().toLowerCase();
@@ -5012,7 +5075,8 @@ function resolveDataFile(filename) {
 }
 var matchesFilePath = resolveDataFile("matches.json");
 var teamsFilePath = resolveDataFile("teams.json");
-var trackerFilePath = process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION ? path2.join("/tmp", "tracker_ledger.json") : path2.join(process.cwd(), "src/data/tracker_ledger.json");
+var trackerDir = path2.join(os.tmpdir(), "soccer-predictor");
+var trackerFilePath = path2.join(trackerDir, "tracker_ledger.json");
 var archiveMatches = [];
 var archiveTeams = [];
 var activeMatches = [];
@@ -5021,6 +5085,7 @@ var teamsMap = /* @__PURE__ */ new Map();
 var trackerLedger = createEmptyLedger();
 function saveTrackerLedger(ledger) {
   try {
+    fs2.mkdirSync(trackerDir, { recursive: true });
     fs2.writeFileSync(trackerFilePath, JSON.stringify(ledger, null, 2), "utf-8");
   } catch (err) {
     console.error("Failed to persist tracker ledger:", err);
@@ -5379,6 +5444,60 @@ app.post("/api/soccerdata/reset", (_req, res) => {
     teams: activeTeams
   });
 });
+var inFlightSyncs = /* @__PURE__ */ new Map();
+async function executeCoalescedSync(options) {
+  const dedupKey = `${[...options.leagues].sort().join(",")}|${options.season}|${options.mergeWithArchive}`;
+  const existingPromise = inFlightSyncs.get(dedupKey);
+  if (existingPromise) {
+    return existingPromise;
+  }
+  const run = (async () => {
+    const syncResult = await syncSoccerData({
+      leagues: options.leagues,
+      season: options.season,
+      noCache: options.noCache,
+      seedTeams: archiveTeams
+    });
+    if (options.mergeWithArchive) {
+      const syncedLeagueNames = new Set(syncResult.matches.map((m) => m.league));
+      const previousLiveRemainder = activeMatches.filter(
+        (m) => !syncedLeagueNames.has(m.league) && m.source?.startsWith("soccerdata:")
+      );
+      const coveredLeagues = /* @__PURE__ */ new Set([
+        ...syncedLeagueNames,
+        ...previousLiveRemainder.map((m) => m.league)
+      ]);
+      const archiveRemainder = archiveMatches.filter((m) => !coveredLeagues.has(m.league));
+      activeMatches = [...syncResult.matches, ...previousLiveRemainder, ...archiveRemainder];
+      const liveTeamNames = new Set(syncResult.teams.map((t) => t.name));
+      const previousTeamsRemainder = activeTeams.filter((t) => !liveTeamNames.has(t.name));
+      const coveredTeamNames = /* @__PURE__ */ new Set([
+        ...liveTeamNames,
+        ...previousTeamsRemainder.map((t) => t.name)
+      ]);
+      const archiveTeamsRemainder = archiveTeams.filter((t) => !coveredTeamNames.has(t.name));
+      activeTeams = [...syncResult.teams, ...previousTeamsRemainder, ...archiveTeamsRemainder].sort(
+        (a, b) => b.elo - a.elo
+      );
+    } else if (syncResult.matches.length > 0) {
+      activeMatches = syncResult.matches;
+      activeTeams = syncResult.teams;
+    }
+    refreshTeamsMap(activeTeams);
+    trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
+    saveTrackerLedger(trackerLedger);
+    return {
+      syncResult,
+      matches: activeMatches,
+      teams: activeTeams,
+      tracker: trackerLedger
+    };
+  })().finally(() => {
+    inFlightSyncs.delete(dedupKey);
+  });
+  inFlightSyncs.set(dedupKey, run);
+  return run;
+}
 app.post("/api/soccerdata/sync", async (req, res) => {
   try {
     const body = req.body || {};
@@ -5386,31 +5505,17 @@ app.post("/api/soccerdata/sync", async (req, res) => {
     const season = typeof body.season === "string" && /^\d{4}$/.test(body.season) ? body.season : "2627";
     const noCache = Boolean(body.noCache);
     const mergeWithArchive = body.mergeWithArchive !== false;
-    const syncResult = await syncSoccerData({
+    const synced = await executeCoalescedSync({
       leagues,
       season,
       noCache,
-      seedTeams: archiveTeams
+      mergeWithArchive
     });
-    if (mergeWithArchive) {
-      const syncedLeagueNames = new Set(syncResult.matches.map((m) => m.league));
-      const archiveRemainder = archiveMatches.filter((m) => !syncedLeagueNames.has(m.league));
-      activeMatches = [...syncResult.matches, ...archiveRemainder];
-      const liveTeamNames = new Set(syncResult.teams.map((t) => t.name));
-      const archiveTeamsRemainder = archiveTeams.filter((t) => !liveTeamNames.has(t.name));
-      activeTeams = [...syncResult.teams, ...archiveTeamsRemainder].sort((a, b) => b.elo - a.elo);
-    } else {
-      activeMatches = syncResult.matches;
-      activeTeams = syncResult.teams;
-    }
-    refreshTeamsMap(activeTeams);
-    trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
-    saveTrackerLedger(trackerLedger);
     return res.json({
-      ...syncResult,
-      matches: activeMatches,
-      teams: activeTeams,
-      tracker: trackerLedger,
+      ...synced.syncResult,
+      matches: synced.matches,
+      teams: synced.teams,
+      tracker: synced.tracker,
       cache: soccerDataCache.getInfo()
     });
   } catch (error) {
@@ -5475,7 +5580,7 @@ app.post("/api/tracker/reset", (_req, res) => {
 });
 async function warmupTodayFixtures() {
   try {
-    const syncResult = await syncSoccerData({
+    const synced = await executeCoalescedSync({
       leagues: [
         "ENG-Premier League",
         "ESP-La Liga",
@@ -5485,19 +5590,10 @@ async function warmupTodayFixtures() {
       ],
       season: "2627",
       noCache: false,
-      seedTeams: archiveTeams
+      mergeWithArchive: true
     });
-    const syncedLeagueNames = new Set(syncResult.matches.map((m) => m.league));
-    const archiveRemainder = archiveMatches.filter((m) => !syncedLeagueNames.has(m.league));
-    activeMatches = [...syncResult.matches, ...archiveRemainder];
-    const liveTeamNames = new Set(syncResult.teams.map((t) => t.name));
-    const archiveTeamsRemainder = archiveTeams.filter((t) => !liveTeamNames.has(t.name));
-    activeTeams = [...syncResult.teams, ...archiveTeamsRemainder].sort((a, b) => b.elo - a.elo);
-    refreshTeamsMap(activeTeams);
-    trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
-    saveTrackerLedger(trackerLedger);
     console.log(
-      `Warm-up sync complete: ${syncResult.matches.filter((m) => m.date >= trackerLedger.startDate).length} matches from ${trackerLedger.startDate} onward.`
+      `Warm-up sync complete: ${synced.syncResult.matches.filter((m) => m.date >= synced.tracker.startDate).length} matches from ${synced.tracker.startDate} onward.`
     );
   } catch (err) {
     console.warn("Background SoccerData warm-up skipped:", err);

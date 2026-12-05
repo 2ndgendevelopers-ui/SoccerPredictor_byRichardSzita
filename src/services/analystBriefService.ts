@@ -5,31 +5,32 @@ import type {
   ThreePillarMatchAnalysis,
 } from '../types/predictor.ts';
 
-let cachedClient: GoogleGenAI | null = null;
-let cachedKey: string | undefined;
+let analystRoundRobinIndex = 0;
 
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+  const key1 = process.env.GEMINI_API_KEY?.trim();
+  const key2 = process.env.GEMINI_API_KEY_2?.trim();
+
+  const availableKeys = [key1, key2].filter(Boolean) as string[];
+  if (availableKeys.length === 0) {
     const err = new Error(
-      'GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets.'
+      'GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add them in Settings > Secrets.'
     ) as Error & { statusCode?: number };
     err.statusCode = 503;
     throw err;
   }
 
-  if (!cachedClient || cachedKey !== apiKey) {
-    cachedClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
+  const apiKey = availableKeys[analystRoundRobinIndex % availableKeys.length];
+  analystRoundRobinIndex++;
+
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
       },
-    });
-    cachedKey = apiKey;
-  }
-  return cachedClient;
+    },
+  });
 }
 
 export interface AnalystBriefInput {

@@ -19,31 +19,32 @@ export interface AnalyzedBetSlip {
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
-let cachedAiClient: GoogleGenAI | null = null;
-let cachedApiKey: string | undefined;
+let roundRobinIndex = 0;
 
 function getGeminiClient(): GoogleGenAI {
-  const apiKey = process.env.GEMINI_API_KEY?.trim();
-  if (!apiKey) {
+  const key1 = process.env.GEMINI_API_KEY?.trim();
+  const key2 = process.env.GEMINI_API_KEY_2?.trim();
+
+  const availableKeys = [key1, key2].filter(Boolean) as string[];
+  if (availableKeys.length === 0) {
     const err = new Error(
-      'GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets.'
+      'GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add them in Settings > Secrets.'
     ) as Error & { statusCode?: number };
     err.statusCode = 503;
     throw err;
   }
 
-  if (!cachedAiClient || cachedApiKey !== apiKey) {
-    cachedAiClient = new GoogleGenAI({
-      apiKey,
-      httpOptions: {
-        headers: {
-          'User-Agent': 'aistudio-build',
-        },
+  const apiKey = availableKeys[roundRobinIndex % availableKeys.length];
+  roundRobinIndex++;
+
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
       },
-    });
-    cachedApiKey = apiKey;
-  }
-  return cachedAiClient;
+    },
+  });
 }
 
 function normalizeMimeType(mime: string): string {
