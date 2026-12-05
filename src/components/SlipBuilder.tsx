@@ -14,6 +14,7 @@ import {
   BookmarkPlus,
   DollarSign,
   TrendingUp,
+  ScanLine,
 } from 'lucide-react';
 import type { Match, SlipLeg, SlipMarket, SavedSlip } from '../types/predictor';
 import {
@@ -39,6 +40,7 @@ interface SlipBuilderProps {
     potentialPayout: number;
     legs: SlipLeg[];
   }) => Promise<{ added: boolean; error?: string; skippedPastCount?: number }>;
+  onOpenAnalyzer?: () => void;
 }
 
 const SAVED_SLIPS_KEY = 'soccer_predictor_saved_slips_v1';
@@ -68,6 +70,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   onClearSlip,
   onReplaceSlip,
   onTrackSlip,
+  onOpenAnalyzer,
 }) => {
   const [tier, setTier] = useState<'ULTRA_SAFE' | 'BANKER' | 'BALANCED'>('ULTRA_SAFE');
   const [legCount, setLegCount] = useState<number>(4);
@@ -297,15 +300,28 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
             </p>
           </div>
 
-          {/* Modern Primary Generator Action Button */}
-          <button
-            onClick={handleGenerateLockSlip}
-            className="group relative px-6 py-3 rounded-2xl font-sport text-xs font-black uppercase tracking-wider text-[#0A0C08] bg-gradient-to-r from-[#AEFF00] via-[#C5FF3D] to-[#9AE600] shadow-[0_0_25px_rgba(174,255,0,0.35)] hover:shadow-[0_0_35px_rgba(174,255,0,0.6)] active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2.5 border border-[#AEFF00]/60 shrink-0 overflow-hidden"
-          >
-            <span className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
-            <RefreshCw className="w-4 h-4 transition-transform group-hover:rotate-180 duration-500" />
-            <span>Generate Lock Slip ({legCount} Legs)</span>
-          </button>
+          {/* Modern Primary Generator Action Buttons */}
+          <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+            {onOpenAnalyzer && (
+              <button
+                type="button"
+                onClick={onOpenAnalyzer}
+                className="px-4 py-3 rounded-2xl font-sport text-xs font-bold uppercase tracking-wider text-white bg-[#151A10] hover:bg-[#1E2517] hover:text-[#AEFF00] border border-[#2B3620] hover:border-[#AEFF00]/50 active:scale-95 transition-all duration-150 cursor-pointer flex items-center justify-center gap-2"
+              >
+                <ScanLine className="w-4 h-4 text-[#AEFF00]" />
+                <span>Analyze Slip Photo</span>
+              </button>
+            )}
+
+            <button
+              onClick={handleGenerateLockSlip}
+              className="group relative px-6 py-3 rounded-2xl font-sport text-xs font-black uppercase tracking-wider text-[#0A0C08] bg-gradient-to-r from-[#AEFF00] via-[#C5FF3D] to-[#9AE600] shadow-[0_0_25px_rgba(174,255,0,0.35)] hover:shadow-[0_0_35px_rgba(174,255,0,0.6)] active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2.5 border border-[#AEFF00]/60 shrink-0 overflow-hidden"
+            >
+              <span className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
+              <RefreshCw className="w-4 h-4 transition-transform group-hover:rotate-180 duration-500" />
+              <span>Generate Lock Slip ({legCount} Legs)</span>
+            </button>
+          </div>
         </div>
 
         {/* Configuration Controls */}

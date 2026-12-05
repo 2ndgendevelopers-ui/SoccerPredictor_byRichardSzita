@@ -1,11 +1,14 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import { X, Search, Check } from 'lucide-react';
-import type { Match, MarketCategory, SlipLeg } from '../types/predictor';
+import { X, Search, Check, BarChart3, Layers } from 'lucide-react';
+import type { Match, MarketCategory, SlipLeg, Team } from '../types/predictor';
 import { computeFullMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
+import { AnalystBreakdownPanel } from './AnalystBreakdownPanel';
 
 interface MatchMarketsModalProps {
   match: Match | null;
+  allMatches?: Match[];
+  teams?: Team[];
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
   onClose: () => void;
@@ -23,15 +26,19 @@ const CATEGORY_TABS: { id: 'ALL' | MarketCategory; label: string }[] = [
 
 export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
   match,
+  allMatches = [],
+  teams = [],
   slipLegs,
   onToggleLeg,
   onClose,
 }) => {
+  const [modalTab, setModalTab] = useState<'MARKETS' | 'ANALYST'>('MARKETS');
   const [category, setCategory] = useState<'ALL' | MarketCategory>('ALL');
   const [marketSearch, setMarketSearch] = useState<string>('');
 
   useEffect(() => {
     if (!match) return;
+    setModalTab('MARKETS');
     setCategory('ALL');
     setMarketSearch('');
   }, [match?.id]);
@@ -134,41 +141,78 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
             </div>
           </div>
 
-          {/* Search & Category Tabs */}
-          <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
-            <div className="relative sm:w-56 shrink-0">
-              <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5 text-[#8E9587]" />
-              <input
-                type="text"
-                value={marketSearch}
-                onChange={e => setMarketSearch(e.target.value)}
-                placeholder="Filter markets..."
-                className="w-full pl-9 pr-3 py-2 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white placeholder-[#6D7466] focus:outline-none focus:border-[#AEFF00]"
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
-              {CATEGORY_TABS.map(tab => (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setCategory(tab.id)}
-                  className={`flat-press px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border cursor-pointer ${
-                    category === tab.id
-                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                      : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
-                  }`}
-                >
-                  {tab.label}
-                </button>
-              ))}
+          {/* Primary Modal Mode Switcher: 31 Markets vs 3-Pillar Analyst Breakdown */}
+          <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
+            <div className="inline-flex items-center gap-1.5 bg-[#0E110B] border border-[#262B20] p-1 rounded-full">
+              <button
+                type="button"
+                onClick={() => setModalTab('MARKETS')}
+                className={`flat-press px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  modalTab === 'MARKETS'
+                    ? 'bg-[#AEFF00] text-[#0A0C08]'
+                    : 'text-[#8E9587] hover:text-white'
+                }`}
+              >
+                <Layers className="w-3.5 h-3.5" />
+                <span>31 Markets</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setModalTab('ANALYST')}
+                className={`flat-press px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
+                  modalTab === 'ANALYST'
+                    ? 'bg-[#AEFF00] text-[#0A0C08]'
+                    : 'text-[#8E9587] hover:text-white'
+                }`}
+              >
+                <BarChart3 className="w-3.5 h-3.5" />
+                <span>3-Pillar Analyst</span>
+              </button>
             </div>
           </div>
+
+          {modalTab === 'MARKETS' && (
+            <div className="flex flex-col sm:flex-row gap-2.5 pt-0.5">
+              <div className="relative sm:w-56 shrink-0">
+                <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5 text-[#8E9587]" />
+                <input
+                  type="text"
+                  value={marketSearch}
+                  onChange={e => setMarketSearch(e.target.value)}
+                  placeholder="Filter markets..."
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white placeholder-[#6D7466] focus:outline-none focus:border-[#AEFF00]"
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none">
+                {CATEGORY_TABS.map(tab => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setCategory(tab.id)}
+                    className={`flat-press px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border cursor-pointer ${
+                      category === tab.id
+                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
+                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        {/* Scrollable 31 Market Groups */}
+        {/* Scrollable Body: Either 31 Markets or 3-Pillar Analyst Breakdown */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
-          {filteredGroups.length === 0 ? (
+          {modalTab === 'ANALYST' ? (
+            <AnalystBreakdownPanel
+              match={match}
+              allMatches={allMatches.length > 0 ? allMatches : [match]}
+              teams={teams}
+            />
+          ) : filteredGroups.length === 0 ? (
             <div className="text-center py-12 text-xs text-[#8E9587]">
               No markets matched &ldquo;{marketSearch}&rdquo;.
             </div>

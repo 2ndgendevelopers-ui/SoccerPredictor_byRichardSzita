@@ -4,12 +4,14 @@ import { IntroSplash } from './components/IntroSplash';
 import { MatchExplorer } from './components/MatchExplorer';
 import { MobileMatchDashboard } from './components/MobileMatchDashboard';
 import { SlipBuilder } from './components/SlipBuilder';
+import { BetSlipAnalyzer } from './components/BetSlipAnalyzer';
 import { PlatformTracker } from './components/PlatformTracker';
 import { EloLeaderboard } from './components/EloLeaderboard';
 import { StrategyBacktester } from './components/StrategyBacktester';
 import { SoccerDataHub } from './components/SoccerDataHub';
 import { ModelArchitecture } from './components/ModelArchitecture';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
+import { testFirestoreConnection } from './services/firebase';
 import type {
   Match,
   Team,
@@ -39,22 +41,29 @@ export default function App() {
   const [isSyncingLive, setIsSyncingLive] = useState<boolean>(false);
 
   const [trackerLedger, setTrackerLedger] = useState<TrackerLedger>(() => {
+    const initialMatches = matchesStatic as Match[];
     try {
       const raw = localStorage.getItem(TRACKER_LOCAL_KEY);
       if (raw) {
-        return reconcileTrackerLedger(JSON.parse(raw) as TrackerLedger, []);
+        return reconcileTrackerLedger(JSON.parse(raw) as TrackerLedger, initialMatches);
       }
     } catch {
       // Ignore storage errors
     }
-    return createEmptyLedger(getTodayIsoDate());
+    return reconcileTrackerLedger(createEmptyLedger(), initialMatches);
   });
 
   useEffect(() => {
     try {
-      localStorage.setItem(TRACKER_LOCAL_KEY, JSON.stringify(trackerLedger));
+      const compactLedger: TrackerLedger = {
+        startDate: trackerLedger.startDate,
+        lastUpdated: trackerLedger.lastUpdated,
+        slips: trackerLedger.slips,
+        picks: trackerLedger.picks.slice(0, 120),
+      };
+      localStorage.setItem(TRACKER_LOCAL_KEY, JSON.stringify(compactLedger));
     } catch {
-      // Ignore storage errors
+      // Ignore storage quota errors
     }
   }, [trackerLedger]);
 
@@ -104,6 +113,10 @@ export default function App() {
   }, []);
 
   const hasAutoSyncedLiveRef = useRef(false);
+
+  useEffect(() => {
+    void testFirestoreConnection();
+  }, []);
 
   useEffect(() => {
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -232,7 +245,7 @@ export default function App() {
       if (!localRes.added) {
         return {
           added: false,
-          error: `Only today's (${trackerLedger.startDate}) and future games can be tracked.`,
+          error: 'Please add at least one valid match selection to record a slip.',
         };
       }
       setTrackerLedger(reconcileTrackerLedger(localRes.ledger, matches));
@@ -278,10 +291,7 @@ export default function App() {
   };
 
   const trackerSummary = useMemo(() => {
-    const start = trackerLedger.startDate || getTodayIsoDate();
-    const lockPicks = trackerLedger.picks.filter(
-      p => p.date >= start && p.category === 'LOCK_PICK'
-    );
+    const lockPicks = trackerLedger.picks.filter(p => p.category === 'LOCK_PICK');
     return {
       won: lockPicks.filter(p => p.result === 'WON').length,
       lost: lockPicks.filter(p => p.result === 'LOST').length,
@@ -314,18 +324,33 @@ export default function App() {
           (isMobile ? (
             <MobileMatchDashboard
               matches={matches}
+              teams={teams}
               leagues={leagues}
               slipLegs={slipLegs}
               onToggleLeg={handleToggleLeg}
+              isSyncing={isSyncingLive}
             />
           ) : (
             <MatchExplorer
               matches={matches}
+              teams={teams}
               leagues={leagues}
               slipLegs={slipLegs}
               onToggleLeg={handleToggleLeg}
+              isSyncing={isSyncingLive}
             />
           ))}
+
+        {activeTab === 'analyzer' && (
+          <BetSlipAnalyzer
+            matches={matches}
+            teams={teams}
+            onImportToSlipBuilder={importedLegs => {
+              setSlipLegs(importedLegs);
+              setActiveTab('slip');
+            }}
+          />
+        )}
 
         {activeTab === 'slip' && (
           <SlipBuilder
@@ -337,6 +362,7 @@ export default function App() {
             onClearSlip={handleClearSlip}
             onReplaceSlip={handleReplaceSlip}
             onTrackSlip={handleTrackSlip}
+            onOpenAnalyzer={() => setActiveTab('analyzer')}
           />
         )}
 

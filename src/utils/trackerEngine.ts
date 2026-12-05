@@ -116,10 +116,6 @@ export function reconcileTrackerLedger(
   matches: Match[]
 ): TrackerLedger {
   const currentMonday = getCurrentWeekMondayIsoDate();
-  const startDate =
-    inputLedger.startDate && inputLedger.startDate <= currentMonday
-      ? inputLedger.startDate
-      : currentMonday;
   const nowIso = new Date().toISOString();
 
   // Index matches by id and natural key for reliable score matching across syncs
@@ -129,16 +125,23 @@ export function reconcileTrackerLedger(
     matchMap.set(`${m.date}|${m.homeTeam}|${m.awayTeam}`, m);
   }
 
-  // Keep only picks from startDate onward (strictly exclude passed games before startDate)
+  // Preserve all historical and active picks (Won, Lost, and Pending)
   const picksMap = new Map<string, TrackedPick>();
   for (const existing of inputLedger.picks) {
-    if (existing.date < startDate) continue;
     picksMap.set(existing.id, { ...existing });
   }
 
-  // Add/update picks for all matches on or after startDate
+  // Build / update prediction history for all settled (WON/LOST) and upcoming matches
+  let earliestDate = inputLedger.startDate || currentMonday;
   for (const m of matches) {
-    if (m.date < startDate) continue;
+    const isSettledMatch =
+      m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null;
+    if (!isSettledMatch && m.status !== 'UPCOMING' && m.date < currentMonday) {
+      continue;
+    }
+    if (m.date && m.date < earliestDate) {
+      earliestDate = m.date;
+    }
 
     // 1. Best Lock Pick for this match
     const lockId = `${m.id}__LOCK_PICK`;
@@ -149,8 +152,7 @@ export function reconcileTrackerLedger(
         allowedMarkets: ['OVER_05', 'OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'],
         scope: 'ALL',
       });
-      const leg =
-        generated.slipLegs[0] ?? buildLegFromMatch(m, 'OVER_05');
+      const leg = generated.slipLegs[0] ?? buildLegFromMatch(m, 'OVER_05');
       picksMap.set(lockId, {
         id: lockId,
         matchId: m.id,
@@ -241,6 +243,12 @@ export function reconcileTrackerLedger(
         realScore: syntheticLeg.realScore,
         settledAt: pick.settledAt || nowIso,
       });
+    } else if (
+      pick.realHomeGoals !== null &&
+      pick.realAwayGoals !== null &&
+      pick.result !== 'PENDING'
+    ) {
+      reconciledPicks.push(pick);
     } else {
       reconciledPicks.push({
         ...pick,
@@ -249,17 +257,15 @@ export function reconcileTrackerLedger(
     }
   }
 
-  // Sort chronological by date/kickoff ascending (today first, then future)
+  // Sort reverse-chronological (newest settled games and latest matchdays first)
   reconciledPicks.sort((a, b) =>
-    (a.kickoffIso || a.date).localeCompare(b.kickoffIso || b.date)
+    (b.kickoffIso || b.date).localeCompare(a.kickoffIso || a.date)
   );
 
-  // Reconcile tracked slips (keep only slips where all legs are >= startDate)
+  // Reconcile all tracked slips (preserve full won/lost slip history)
   const reconciledSlips: TrackedSlip[] = [];
   for (const slip of inputLedger.slips) {
-    const validLegs = slip.legs
-      .filter(l => l.date >= startDate)
-      .map(l => settleLegAgainstMatches(l, matchMap));
+    const validLegs = slip.legs.map(l => settleLegAgainstMatches(l, matchMap));
     if (validLegs.length === 0) continue;
 
     const settled = evaluateSlipSettlement({
@@ -277,7 +283,7 @@ export function reconcileTrackerLedger(
   }
 
   return {
-    startDate,
+    startDate: earliestDate,
     lastUpdated: nowIso,
     picks: reconciledPicks,
     slips: reconciledSlips,
@@ -294,12 +300,9 @@ export function addSlipToLedger(
     legs: SlipLeg[];
   }
 ): { ledger: TrackerLedger; added: boolean; skippedPastCount: number } {
-  const startDate = ledger.startDate || getCurrentWeekMondayIsoDate();
-  const validLegs = input.legs.filter(l => l.date >= startDate);
-  const skippedPastCount = input.legs.length - validLegs.length;
-
+  const validLegs = input.legs;
   if (validLegs.length === 0) {
-    return { ledger, added: false, skippedPastCount };
+    return { ledger, added: false, skippedPastCount: 0 };
   }
 
   const settled = evaluateSlipSettlement({
@@ -327,6 +330,6 @@ export function addSlipToLedger(
       slips: [newSlip, ...ledger.slips],
     },
     added: true,
-    skippedPastCount,
+    skippedPastCount: 0,
   };
 }

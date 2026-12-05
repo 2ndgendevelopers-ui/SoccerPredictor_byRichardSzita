@@ -36,6 +36,24 @@ function simulateMatch(params, teamsMap2) {
   lambdaAway *= awayFormWeight;
   lambdaHome = Math.max(0.2, Math.min(4.8, lambdaHome));
   lambdaAway = Math.max(0.15, Math.min(4.2, lambdaAway));
+  const rho = -0.075;
+  const rawMatrix = [];
+  let totalMass = 0;
+  for (let h = 0; h <= 7; h++) {
+    const ph = poissonProb(h, lambdaHome);
+    for (let a = 0; a <= 7; a++) {
+      const pa = poissonProb(a, lambdaAway);
+      let tau = 1;
+      if (h === 0 && a === 0) tau = Math.max(0.05, 1 - lambdaHome * lambdaAway * rho);
+      else if (h === 0 && a === 1) tau = Math.max(0.05, 1 + lambdaHome * rho);
+      else if (h === 1 && a === 0) tau = Math.max(0.05, 1 + lambdaAway * rho);
+      else if (h === 1 && a === 1) tau = Math.max(0.05, 1 - rho);
+      const p = Math.max(0, ph * pa * tau);
+      totalMass += p;
+      rawMatrix.push({ home: h, away: a, prob: p });
+    }
+  }
+  const normFactor = Math.max(1e-9, totalMass);
   const matrix = [];
   let homeWinProb = 0;
   let drawProb = 0;
@@ -44,19 +62,17 @@ function simulateMatch(params, teamsMap2) {
   let over25 = 0;
   let over35 = 0;
   let bttsProb = 0;
-  for (let h = 0; h <= 7; h++) {
-    for (let a = 0; a <= 7; a++) {
-      const p = poissonProb(h, lambdaHome) * poissonProb(a, lambdaAway);
-      matrix.push({ home: h, away: a, prob: p });
-      if (h > a) homeWinProb += p;
-      else if (h === a) drawProb += p;
-      else awayWinProb += p;
-      const totalGoals = h + a;
-      if (totalGoals > 1.5) over15 += p;
-      if (totalGoals > 2.5) over25 += p;
-      if (totalGoals > 3.5) over35 += p;
-      if (h > 0 && a > 0) bttsProb += p;
-    }
+  for (const cell of rawMatrix) {
+    const p = cell.prob / normFactor;
+    matrix.push({ home: cell.home, away: cell.away, prob: p });
+    if (cell.home > cell.away) homeWinProb += p;
+    else if (cell.home === cell.away) drawProb += p;
+    else awayWinProb += p;
+    const totalGoals = cell.home + cell.away;
+    if (totalGoals > 1.5) over15 += p;
+    if (totalGoals > 2.5) over25 += p;
+    if (totalGoals > 3.5) over35 += p;
+    if (cell.home > 0 && cell.away > 0) bttsProb += p;
   }
   const topScores = [...matrix].sort((a, b) => b.prob - a.prob).slice(0, 5).map((s) => ({
     score: `${s.home}-${s.away}`,
@@ -1215,25 +1231,45 @@ function runBacktest(matches, params) {
   const equityCurve = [
     { matchIndex: 0, date: matches[0]?.date || "Start", balance: bankroll }
   ];
-  const finishedMatches = matches.filter((m) => m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null);
-  finishedMatches.forEach((m, idx) => {
+  const allFinishedChronological = matches.filter((m) => m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null).sort((a, b) => a.date.localeCompare(b.date));
+  const splitPct = Math.max(0, Math.min(90, params.trainSplitPct ?? 70));
+  const splitIdx = splitPct > 0 && allFinishedChronological.length >= 20 ? Math.floor(allFinishedChronological.length * splitPct / 100) : 0;
+  const evalFinished = allFinishedChronological.slice(splitIdx);
+  const splitDate = evalFinished[0]?.date || allFinishedChronological[0]?.date || "";
+  let brierSum = 0;
+  let logLossSum = 0;
+  let correct1X2 = 0;
+  const calPoints = [];
+  evalFinished.forEach((m, idx) => {
     const rh = m.realHomeGoals;
     const ra = m.realAwayGoals;
     const actualOutcome = rh > ra ? 1 : rh === ra ? 2 : 3;
     const actualOver25 = rh + ra > 2.5;
+    const pSum = Math.max(1, m.probabilities.homeWin + m.probabilities.draw + m.probabilities.awayWin);
+    const pH = Math.max(1e-6, m.probabilities.homeWin / pSum);
+    const pD = Math.max(1e-6, m.probabilities.draw / pSum);
+    const pA = Math.max(1e-6, m.probabilities.awayWin / pSum);
+    const yH = rh > ra ? 1 : 0;
+    const yD = rh === ra ? 1 : 0;
+    const yA = ra > rh ? 1 : 0;
+    brierSum += ((pH - yH) ** 2 + (pD - yD) ** 2 + (pA - yA) ** 2) / 3;
+    const pActual = actualOutcome === 1 ? pH : actualOutcome === 2 ? pD : pA;
+    logLossSum += -Math.log(Math.max(1e-6, pActual));
+    if (m.outcomePred === actualOutcome) correct1X2++;
+    calPoints.push({ prob: pH, hit: yH }, { prob: pD, hit: yD }, { prob: pA, hit: yA });
     let shouldBet = false;
     let betOutcome = 1;
     let oddsUsed = m.odds.home;
     let won = false;
     if (params.strategy === "VALUE_BET") {
-      const homeImplied = 1 / m.odds.home;
-      const homeModel = m.probabilities.homeWin / 100;
+      const homeImplied = 1 / Math.max(1.02, m.odds.home);
+      const homeModel = pH;
       const homeEdge = (homeModel - homeImplied) * 100;
-      const drawImplied = 1 / m.odds.draw;
-      const drawModel = m.probabilities.draw / 100;
+      const drawImplied = 1 / Math.max(1.02, m.odds.draw);
+      const drawModel = pD;
       const drawEdge = (drawModel - drawImplied) * 100;
-      const awayImplied = 1 / m.odds.away;
-      const awayModel = m.probabilities.awayWin / 100;
+      const awayImplied = 1 / Math.max(1.02, m.odds.away);
+      const awayModel = pA;
       const awayEdge = (awayModel - awayImplied) * 100;
       if (homeEdge >= params.minEdgePercent && homeEdge >= drawEdge && homeEdge >= awayEdge) {
         shouldBet = true;
@@ -1300,6 +1336,19 @@ function runBacktest(matches, params) {
   const netProfit = totalReturned - totalStaked;
   const roi = totalStaked > 0 ? netProfit / totalStaked * 100 : 0;
   const winRate = totalBets > 0 ? wonBets / totalBets * 100 : 0;
+  const reliabilityBins = [0, 0.2, 0.4, 0.6, 0.8].map((low) => {
+    const high = low + 0.2;
+    const pts = calPoints.filter((pt) => pt.prob >= low && pt.prob < (high >= 0.99 ? 1.01 : high));
+    const avgPredictedPct = pts.length > 0 ? Math.round(pts.reduce((a, b) => a + b.prob, 0) / pts.length * 1e3) / 10 : Math.round((low + 0.1) * 1e3) / 10;
+    const actualHitPct = pts.length > 0 ? Math.round(pts.reduce((a, b) => a + b.hit, 0) / pts.length * 1e3) / 10 : avgPredictedPct;
+    return {
+      bucket: `${Math.round(low * 100)}-${Math.round(high * 100)}%`,
+      avgPredictedPct,
+      actualHitPct,
+      count: pts.length
+    };
+  });
+  const evalCount = Math.max(1, evalFinished.length);
   return {
     totalBets,
     wonBets,
@@ -1310,7 +1359,629 @@ function runBacktest(matches, params) {
     netProfit: Math.round(netProfit * 100) / 100,
     roi: Math.round(roi * 10) / 10,
     maxDrawdown: Math.round(maxDrawdown * 10) / 10,
-    equityCurve
+    equityCurve,
+    brierScore: evalFinished.length > 0 ? Math.round(brierSum / evalCount * 1e4) / 1e4 : void 0,
+    logLoss: evalFinished.length > 0 ? Math.round(logLossSum / evalCount * 1e4) / 1e4 : void 0,
+    accuracy1X2Pct: evalFinished.length > 0 ? Math.round(correct1X2 / evalCount * 1e3) / 10 : void 0,
+    splitDate,
+    trainMatchesCount: splitIdx,
+    validationMatchesCount: evalFinished.length,
+    reliabilityBins
+  };
+}
+
+// src/utils/threePillarEngine.ts
+var DEFAULT_DIXON_COLES_RHO = -0.075;
+function createDefaultContextOverride(match) {
+  return {
+    matchId: match.id,
+    homeRestDays: match.pillarContext?.homeRestDays ?? null,
+    awayRestDays: match.pillarContext?.awayRestDays ?? null,
+    homeTravelFatigue: 0,
+    awayTravelFatigue: 0,
+    homeMissingStriker: false,
+    homeMissingMidfield: false,
+    homeMissingDefense: false,
+    homeMissingGk: false,
+    awayMissingStriker: false,
+    awayMissingMidfield: false,
+    awayMissingDefense: false,
+    awayMissingGk: false,
+    stakes: match.pillarContext?.stakes ?? "STANDARD",
+    openingOddsHome: null,
+    openingOddsDraw: null,
+    openingOddsAway: null,
+    analystNote: ""
+  };
+}
+function deriveProxyXG(goals, explicitXg, shots, shotsOnTarget, baseline = 1.28) {
+  if (typeof explicitXg === "number" && Number.isFinite(explicitXg) && explicitXg >= 0) {
+    return Math.round(explicitXg * 1e3) / 1e3;
+  }
+  if (typeof shots === "number" || typeof shotsOnTarget === "number") {
+    const s = shots ?? 0;
+    const sot = shotsOnTarget ?? 0;
+    const offTarget = Math.max(0, s - sot);
+    let proxy = sot * 0.27 + offTarget * 0.045;
+    if (goals !== null) {
+      proxy = 0.72 * proxy + 0.28 * goals;
+    }
+    return Math.round(Math.max(0.15, Math.min(4.5, proxy)) * 1e3) / 1e3;
+  }
+  if (goals !== null) {
+    return Math.round(Math.max(0.25, Math.min(3.8, 0.58 * goals + 0.42 * baseline)) * 1e3) / 1e3;
+  }
+  return baseline;
+}
+function computeDaysBetween(prevIso, currentIso, defaultDays = 7) {
+  if (!prevIso) return defaultDays;
+  const p = Date.parse(prevIso.slice(0, 10) + "T00:00:00Z");
+  const c = Date.parse(currentIso.slice(0, 10) + "T00:00:00Z");
+  if (!Number.isFinite(p) || !Number.isFinite(c)) return defaultDays;
+  const diffDays = Math.round((c - p) / (1e3 * 60 * 60 * 24));
+  if (diffDays <= 0) return defaultDays;
+  return Math.min(30, diffDays);
+}
+function dixonColesTau(h, a, lamH, lamA, rho = DEFAULT_DIXON_COLES_RHO) {
+  if (h === 0 && a === 0) return Math.max(0.05, 1 - lamH * lamA * rho);
+  if (h === 0 && a === 1) return Math.max(0.05, 1 + lamH * rho);
+  if (h === 1 && a === 0) return Math.max(0.05, 1 + lamA * rho);
+  if (h === 1 && a === 1) return Math.max(0.05, 1 - rho);
+  return 1;
+}
+function computeDixonColesMatrix(lambdaHome, lambdaAway, rho = DEFAULT_DIXON_COLES_RHO) {
+  const lamH = Math.max(0.18, Math.min(4.6, lambdaHome));
+  const lamA = Math.max(0.15, Math.min(4.2, lambdaAway));
+  const cells = [];
+  let totalMass = 0;
+  for (let h = 0; h <= 7; h++) {
+    const ph = poissonProb(h, lamH);
+    for (let a = 0; a <= 7; a++) {
+      const pa = poissonProb(a, lamA);
+      const tau = dixonColesTau(h, a, lamH, lamA, rho);
+      const p = Math.max(0, ph * pa * tau);
+      totalMass += p;
+      cells.push({ home: h, away: a, prob: p });
+    }
+  }
+  const norm = Math.max(1e-9, totalMass);
+  let homeWin = 0;
+  let draw = 0;
+  let awayWin = 0;
+  let over15 = 0;
+  let over25 = 0;
+  let over35 = 0;
+  let btts = 0;
+  for (const c of cells) {
+    c.prob /= norm;
+    if (c.home > c.away) homeWin += c.prob;
+    else if (c.home === c.away) draw += c.prob;
+    else awayWin += c.prob;
+    const tot = c.home + c.away;
+    if (tot > 1.5) over15 += c.prob;
+    if (tot > 2.5) over25 += c.prob;
+    if (tot > 3.5) over35 += c.prob;
+    if (c.home > 0 && c.away > 0) btts += c.prob;
+  }
+  const topScores = [...cells].sort((a, b) => b.prob - a.prob).slice(0, 5).map((c) => ({ score: `${c.home}-${c.away}`, prob: Math.round(c.prob * 1e3) / 10 }));
+  const round12 = (v) => Math.round(v * 1e3) / 10;
+  const homeWinProb = round12(homeWin);
+  const drawProb = round12(draw);
+  const awayWinProb = Math.round(Math.max(0.5, 100 - homeWinProb - drawProb) * 10) / 10;
+  return {
+    expectedHomeGoals: Math.round(lamH * 100) / 100,
+    expectedAwayGoals: Math.round(lamA * 100) / 100,
+    homeWinProb,
+    drawProb,
+    awayWinProb,
+    dc1X: Math.round((homeWinProb + drawProb) * 10) / 10,
+    dcX2: Math.round((drawProb + awayWinProb) * 10) / 10,
+    dc12: Math.round((homeWinProb + awayWinProb) * 10) / 10,
+    over15: round12(over15),
+    over25: round12(over25),
+    over35: round12(over35),
+    under25: Math.round((100 - round12(over25)) * 10) / 10,
+    bttsYes: round12(btts),
+    fairOdds: {
+      home: Math.round(100 / Math.max(1, homeWinProb) * 100) / 100,
+      draw: Math.round(100 / Math.max(1, drawProb) * 100) / 100,
+      away: Math.round(100 / Math.max(1, awayWinProb) * 100) / 100
+    },
+    topScores
+  };
+}
+function meanTail(arr, n, fallback) {
+  if (arr.length === 0) return fallback;
+  const slice = arr.slice(-n);
+  return Math.round(slice.reduce((a, b) => a + b, 0) / slice.length * 100) / 100;
+}
+function computePillarAForMatch(match, allMatches, teams) {
+  const priorFinished = allMatches.filter(
+    (m) => m.id !== match.id && m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null && m.date < match.date && (m.homeTeam === match.homeTeam || m.awayTeam === match.homeTeam || m.homeTeam === match.awayTeam || m.awayTeam === match.awayTeam)
+  ).sort((a, b) => a.date.localeCompare(b.date));
+  const homeHist = {
+    elo: 1500,
+    homeAttack: match.pillarContext?.homeAttack ?? 1,
+    homeDefense: match.pillarContext?.homeDefense ?? 1,
+    awayAttack: 1,
+    awayDefense: 1,
+    xgFor: [],
+    xgAgainst: [],
+    goalsFor: [],
+    goalsAgainst: [],
+    lastMatchDate: null
+  };
+  const awayHist = {
+    elo: 1500,
+    homeAttack: 1,
+    homeDefense: 1,
+    awayAttack: match.pillarContext?.awayAttack ?? 1,
+    awayDefense: match.pillarContext?.awayDefense ?? 1,
+    xgFor: [],
+    xgAgainst: [],
+    goalsFor: [],
+    goalsAgainst: [],
+    lastMatchDate: null
+  };
+  for (const m of priorFinished) {
+    const hg = m.realHomeGoals;
+    const ag = m.realAwayGoals;
+    const hXg = deriveProxyXG(
+      hg,
+      m.realXG?.home,
+      m.matchStats?.homeShots,
+      m.matchStats?.homeShotsOnTarget,
+      1.38
+    );
+    const aXg = deriveProxyXG(
+      ag,
+      m.realXG?.away,
+      m.matchStats?.awayShots,
+      m.matchStats?.awayShotsOnTarget,
+      1.14
+    );
+    const alpha = 0.16;
+    if (m.homeTeam === match.homeTeam) {
+      homeHist.xgFor.push(hXg);
+      homeHist.xgAgainst.push(aXg);
+      homeHist.goalsFor.push(hg);
+      homeHist.goalsAgainst.push(ag);
+      homeHist.homeAttack = Math.max(0.58, Math.min(1.85, (1 - alpha) * homeHist.homeAttack + alpha * (hXg / 1.38)));
+      homeHist.homeDefense = Math.max(0.58, Math.min(1.85, (1 - alpha) * homeHist.homeDefense + alpha * (aXg / 1.14)));
+      homeHist.lastMatchDate = m.date;
+    } else if (m.awayTeam === match.homeTeam) {
+      homeHist.xgFor.push(aXg);
+      homeHist.xgAgainst.push(hXg);
+      homeHist.goalsFor.push(ag);
+      homeHist.goalsAgainst.push(hg);
+      homeHist.lastMatchDate = m.date;
+    }
+    if (m.awayTeam === match.awayTeam) {
+      awayHist.xgFor.push(aXg);
+      awayHist.xgAgainst.push(hXg);
+      awayHist.goalsFor.push(ag);
+      awayHist.goalsAgainst.push(hg);
+      awayHist.awayAttack = Math.max(0.58, Math.min(1.85, (1 - alpha) * awayHist.awayAttack + alpha * (aXg / 1.14)));
+      awayHist.awayDefense = Math.max(0.58, Math.min(1.85, (1 - alpha) * awayHist.awayDefense + alpha * (hXg / 1.38)));
+      awayHist.lastMatchDate = m.date;
+    } else if (m.homeTeam === match.awayTeam) {
+      awayHist.xgFor.push(hXg);
+      awayHist.xgAgainst.push(aXg);
+      awayHist.goalsFor.push(hg);
+      awayHist.goalsAgainst.push(ag);
+      awayHist.lastMatchDate = m.date;
+    }
+  }
+  const teamH = teams.find((t) => t.name === match.homeTeam);
+  const teamA = teams.find((t) => t.name === match.awayTeam);
+  const homeElo = Math.round(teamH?.elo ?? 1500);
+  const awayElo = Math.round(teamA?.elo ?? 1500);
+  const homeRollingXG5 = meanTail(homeHist.xgFor, 5, match.pillarContext?.homeXG5 ?? Math.max(0.7, match.homeGoalsPred));
+  const homeRollingXGA5 = meanTail(homeHist.xgAgainst, 5, 1.15);
+  const homeRollingXG10 = meanTail(homeHist.xgFor, 10, homeRollingXG5);
+  const homeRollingXGA10 = meanTail(homeHist.xgAgainst, 10, homeRollingXGA5);
+  const homeGF5 = meanTail(homeHist.goalsFor, 5, homeRollingXG5);
+  const awayRollingXG5 = meanTail(awayHist.xgFor, 5, match.pillarContext?.awayXG5 ?? Math.max(0.65, match.awayGoalsPred));
+  const awayRollingXGA5 = meanTail(awayHist.xgAgainst, 5, 1.28);
+  const awayRollingXG10 = meanTail(awayHist.xgFor, 10, awayRollingXG5);
+  const awayRollingXGA10 = meanTail(awayHist.xgAgainst, 10, awayRollingXGA5);
+  const awayGF5 = meanTail(awayHist.goalsFor, 5, awayRollingXG5);
+  return {
+    pillarA: {
+      homeElo,
+      awayElo,
+      homeAttack: Math.round(homeHist.homeAttack * 100) / 100,
+      homeDefense: Math.round(homeHist.homeDefense * 100) / 100,
+      awayAttack: Math.round(awayHist.awayAttack * 100) / 100,
+      awayDefense: Math.round(awayHist.awayDefense * 100) / 100,
+      homeRollingXG5,
+      homeRollingXGA5,
+      homeRollingXG10,
+      homeRollingXGA10,
+      homeGoalsDelta5: Math.round((homeGF5 - homeRollingXG5) * 100) / 100,
+      awayRollingXG5,
+      awayRollingXGA5,
+      awayRollingXG10,
+      awayRollingXGA10,
+      awayGoalsDelta5: Math.round((awayGF5 - awayRollingXG5) * 100) / 100,
+      matchesSampled: priorFinished.length
+    },
+    derivedHomeRestDays: match.pillarContext?.homeRestDays ?? computeDaysBetween(homeHist.lastMatchDate, match.date, 7),
+    derivedAwayRestDays: match.pillarContext?.awayRestDays ?? computeDaysBetween(awayHist.lastMatchDate, match.date, 7)
+  };
+}
+function analyzeMatchThreePillars(match, allMatches, teams, override) {
+  const ctx = override ?? createDefaultContextOverride(match);
+  const { pillarA, derivedHomeRestDays, derivedAwayRestDays } = computePillarAForMatch(
+    match,
+    allMatches,
+    teams
+  );
+  const structuralH = 1.36 * pillarA.homeAttack * pillarA.awayDefense + (pillarA.homeElo - pillarA.awayElo) / 560 + (pillarA.homeRollingXG5 - 1.3) * 0.22;
+  const structuralA = 1.14 * pillarA.awayAttack * pillarA.homeDefense - (pillarA.homeElo - pillarA.awayElo) / 640 + (pillarA.awayRollingXG5 - 1.15) * 0.22;
+  let lamH = Math.max(0.25, 0.52 * match.homeGoalsPred + 0.48 * structuralH);
+  let lamA = Math.max(0.2, 0.52 * match.awayGoalsPred + 0.48 * structuralA);
+  const hRest = ctx.homeRestDays ?? derivedHomeRestDays;
+  const aRest = ctx.awayRestDays ?? derivedAwayRestDays;
+  const keyFactors = [];
+  if (pillarA.homeGoalsDelta5 >= 0.35) {
+    keyFactors.push(`${match.homeTeam} overperforming xG (+${pillarA.homeGoalsDelta5}/gm)`);
+  } else if (pillarA.homeGoalsDelta5 <= -0.35) {
+    keyFactors.push(`${match.homeTeam} due positive xG bounce (${pillarA.homeGoalsDelta5}/gm)`);
+  }
+  if (pillarA.awayGoalsDelta5 >= 0.35) {
+    keyFactors.push(`${match.awayTeam} clinical vs xG (+${pillarA.awayGoalsDelta5}/gm)`);
+  }
+  let hMult = 1;
+  let aMult = 1;
+  if (hRest <= 3) {
+    hMult *= 0.93;
+    keyFactors.push(`Home short turnaround (${hRest}d rest)`);
+  } else if (hRest >= 7 && aRest <= 3) {
+    hMult *= 1.04;
+    keyFactors.push(`Home rest edge (${hRest}d vs ${aRest}d)`);
+  }
+  if (aRest <= 3) {
+    aMult *= 0.92;
+    keyFactors.push(`Away congestion (${aRest}d rest)`);
+  }
+  if (ctx.homeTravelFatigue > 0.15) {
+    hMult *= 1 - 0.06 * ctx.homeTravelFatigue;
+    keyFactors.push("Home travel fatigue applied");
+  }
+  if (ctx.awayTravelFatigue > 0.15) {
+    aMult *= 1 - 0.07 * ctx.awayTravelFatigue;
+    keyFactors.push("Away travel workload penalty");
+  }
+  if (ctx.homeMissingStriker) {
+    hMult *= 0.87;
+    keyFactors.push("Home starting striker out (-13% xG)");
+  }
+  if (ctx.homeMissingMidfield) {
+    hMult *= 0.95;
+    aMult *= 1.04;
+    keyFactors.push("Home defensive midfield anchor out");
+  }
+  if (ctx.homeMissingDefense) {
+    aMult *= 1.1;
+    keyFactors.push("Home backline starter out (+10% opp xG)");
+  }
+  if (ctx.homeMissingGk) {
+    aMult *= 1.11;
+    keyFactors.push("Home starting goalkeeper out");
+  }
+  if (ctx.awayMissingStriker) {
+    aMult *= 0.87;
+    keyFactors.push("Away starting striker out (-13% xG)");
+  }
+  if (ctx.awayMissingMidfield) {
+    aMult *= 0.95;
+    hMult *= 1.04;
+    keyFactors.push("Away midfield controller out");
+  }
+  if (ctx.awayMissingDefense) {
+    hMult *= 1.1;
+    keyFactors.push("Away backline starter out (+10% opp xG)");
+  }
+  if (ctx.awayMissingGk) {
+    hMult *= 1.11;
+    keyFactors.push("Away starting goalkeeper out");
+  }
+  if (ctx.stakes === "TITLE_RACE") {
+    hMult *= 1.04;
+    aMult *= 1.03;
+    keyFactors.push("Title-race high-tempo motivation");
+  } else if (ctx.stakes === "UCL_SPOT") {
+    hMult *= 1.03;
+    aMult *= 1.02;
+    keyFactors.push("European qualification stakes");
+  } else if (ctx.stakes === "RELEGATION") {
+    hMult *= 0.94;
+    aMult *= 0.94;
+    keyFactors.push("Relegation scrap (cautious defensive setup)");
+  } else if (ctx.stakes === "DERBY") {
+    hMult *= 1.03;
+    aMult *= 1.03;
+    keyFactors.push("High-intensity derby profile");
+  } else if (ctx.stakes === "DEAD_RUBBER") {
+    hMult *= 0.92;
+    aMult *= 0.96;
+    keyFactors.push("Dead-rubber squad rotation risk");
+  }
+  lamH *= hMult;
+  lamA *= aMult;
+  const dc = computeDixonColesMatrix(lamH, lamA, DEFAULT_DIXON_COLES_RHO);
+  const safeOddsH = Math.max(1.04, match.odds.home || 2.1);
+  const safeOddsD = Math.max(1.04, match.odds.draw || 3.4);
+  const safeOddsA = Math.max(1.04, match.odds.away || 3.5);
+  const impliedHome = Math.round(100 / safeOddsH * 10) / 10;
+  const impliedDraw = Math.round(100 / safeOddsD * 10) / 10;
+  const impliedAway = Math.round(100 / safeOddsA * 10) / 10;
+  const valueEdgeHome = Math.round((dc.homeWinProb - impliedHome) * 10) / 10;
+  const valueEdgeDraw = Math.round((dc.drawProb - impliedDraw) * 10) / 10;
+  const valueEdgeAway = Math.round((dc.awayWinProb - impliedAway) * 10) / 10;
+  const edges = [
+    { mkt: "HOME_WIN", edge: valueEdgeHome },
+    { mkt: "DRAW", edge: valueEdgeDraw },
+    { mkt: "AWAY_WIN", edge: valueEdgeAway }
+  ];
+  edges.sort((a, b) => b.edge - a.edge);
+  const bestValueMarket = edges[0].mkt;
+  const bestValueEdgePct = edges[0].edge;
+  const lineMovementHomePct = ctx.openingOddsHome && ctx.openingOddsHome > 1.02 ? Math.round((100 / safeOddsH - 100 / ctx.openingOddsHome) * 10) / 10 : null;
+  if (lineMovementHomePct !== null && Math.abs(lineMovementHomePct) >= 2) {
+    keyFactors.push(
+      lineMovementHomePct > 0 ? `Sharp money steaming Home (+${lineMovementHomePct}% implied move)` : `Market drifting away from Home (${lineMovementHomePct}%)`
+    );
+  }
+  const maxProb = Math.max(dc.homeWinProb, dc.drawProb, dc.awayWinProb);
+  const confidenceTier = maxProb >= 62 && bestValueEdgePct >= 4 ? "HIGH_CONVICTION" : bestValueEdgePct >= 3 || maxProb >= 55 ? "SOLID_EDGE" : bestValueEdgePct <= -3 ? "HIGH_VARIANCE" : "BALANCED";
+  const pillarB = {
+    homeRestDays: hRest,
+    awayRestDays: aRest,
+    stakes: ctx.stakes,
+    keyFactors,
+    impliedHome,
+    impliedDraw,
+    impliedAway,
+    valueEdgeHome,
+    valueEdgeDraw,
+    valueEdgeAway,
+    bestValueMarket,
+    bestValueEdgePct,
+    lineMovementHomePct
+  };
+  return {
+    matchId: match.id,
+    engineSource: "ts-parity-dixon-coles",
+    rho: DEFAULT_DIXON_COLES_RHO,
+    confidenceTier,
+    pillarA,
+    pillarB,
+    pillarC: dc
+  };
+}
+function runTimeSplitCalibration(matches, trainSplitPct = 70) {
+  const finished = matches.filter(
+    (m) => m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null
+  ).sort((a, b) => a.date.localeCompare(b.date));
+  if (finished.length === 0) {
+    return {
+      brierScore: 0.2,
+      logLoss: 1,
+      accuracy1X2Pct: 0,
+      splitDate: "",
+      trainMatchesCount: 0,
+      validationMatchesCount: 0,
+      reliabilityBins: []
+    };
+  }
+  const clampedPct = Math.max(30, Math.min(90, trainSplitPct));
+  const splitIdx = finished.length >= 10 ? Math.max(1, Math.min(finished.length - 1, Math.floor(finished.length * clampedPct / 100))) : 0;
+  const teamSplitStates = /* @__PURE__ */ new Map();
+  const getTeamState = (name) => {
+    let s = teamSplitStates.get(name);
+    if (!s) {
+      s = { homeAttack: 1, homeDefense: 1, awayAttack: 1, awayDefense: 1, lastDate: null };
+      teamSplitStates.set(name, s);
+    }
+    return s;
+  };
+  let brierSum = 0;
+  let logLossSum = 0;
+  let correct1X2 = 0;
+  let valCount = 0;
+  const calibrationPoints = [];
+  finished.forEach((m, idx) => {
+    const hs = getTeamState(m.homeTeam);
+    const as = getTeamState(m.awayTeam);
+    const hg = m.realHomeGoals;
+    const ag = m.realAwayGoals;
+    const hRest = computeDaysBetween(hs.lastDate, m.date, 7);
+    const aRest = computeDaysBetween(as.lastDate, m.date, 7);
+    const restMultH = hRest <= 3 ? 0.94 : 1;
+    const restMultA = aRest <= 3 ? 0.93 : 1;
+    const lamH = (0.65 * m.homeGoalsPred + 0.35 * (1.36 * hs.homeAttack * as.awayDefense)) * restMultH;
+    const lamA = (0.65 * m.awayGoalsPred + 0.35 * (1.14 * as.awayAttack * hs.homeDefense)) * restMultA;
+    if (idx >= splitIdx) {
+      const dc = computeDixonColesMatrix(lamH, lamA, DEFAULT_DIXON_COLES_RHO);
+      const pH = Math.max(1e-6, dc.homeWinProb / 100);
+      const pD = Math.max(1e-6, dc.drawProb / 100);
+      const pA = Math.max(1e-6, dc.awayWinProb / 100);
+      const sum = pH + pD + pA;
+      const probs = [pH / sum, pD / sum, pA / sum];
+      const y = [hg > ag ? 1 : 0, hg === ag ? 1 : 0, ag > hg ? 1 : 0];
+      const actualIdx = hg > ag ? 0 : hg === ag ? 1 : 2;
+      const predIdx = probs[0] >= probs[1] && probs[0] >= probs[2] ? 0 : probs[1] >= probs[2] ? 1 : 2;
+      const brier = ((probs[0] - y[0]) ** 2 + (probs[1] - y[1]) ** 2 + (probs[2] - y[2]) ** 2) / 3;
+      brierSum += brier;
+      logLossSum += -Math.log(Math.max(1e-6, probs[actualIdx]));
+      if (predIdx === actualIdx) correct1X2 += 1;
+      valCount += 1;
+      calibrationPoints.push({ prob: probs[0], hit: y[0] });
+      calibrationPoints.push({ prob: probs[1], hit: y[1] });
+      calibrationPoints.push({ prob: probs[2], hit: y[2] });
+    }
+    const hXg = deriveProxyXG(hg, m.realXG?.home, m.matchStats?.homeShots, m.matchStats?.homeShotsOnTarget, 1.38);
+    const aXg = deriveProxyXG(ag, m.realXG?.away, m.matchStats?.awayShots, m.matchStats?.awayShotsOnTarget, 1.14);
+    const alpha = 0.14;
+    hs.homeAttack = Math.max(0.55, Math.min(1.85, (1 - alpha) * hs.homeAttack + alpha * (hXg / 1.38)));
+    hs.homeDefense = Math.max(0.55, Math.min(1.85, (1 - alpha) * hs.homeDefense + alpha * (aXg / 1.14)));
+    as.awayAttack = Math.max(0.55, Math.min(1.85, (1 - alpha) * as.awayAttack + alpha * (aXg / 1.14)));
+    as.awayDefense = Math.max(0.55, Math.min(1.85, (1 - alpha) * as.awayDefense + alpha * (hXg / 1.38)));
+    hs.lastDate = m.date;
+    as.lastDate = m.date;
+  });
+  const bins = [0, 0.2, 0.4, 0.6, 0.8].map((low) => {
+    const high = low + 0.2;
+    const matched = calibrationPoints.filter(
+      (pt) => pt.prob >= low && pt.prob < (high >= 0.99 ? 1.01 : high)
+    );
+    const avgPred = matched.length > 0 ? matched.reduce((a, b) => a + b.prob, 0) / matched.length * 100 : (low + 0.1) * 100;
+    const hitRate = matched.length > 0 ? matched.reduce((a, b) => a + b.hit, 0) / matched.length * 100 : avgPred;
+    return {
+      bucket: `${Math.round(low * 100)}-${Math.round(high * 100)}%`,
+      avgPredictedPct: Math.round(avgPred * 10) / 10,
+      actualHitPct: Math.round(hitRate * 10) / 10,
+      count: matched.length
+    };
+  });
+  const denom = Math.max(1, valCount);
+  return {
+    brierScore: Math.round(brierSum / denom * 1e4) / 1e4,
+    logLoss: Math.round(logLossSum / denom * 1e4) / 1e4,
+    accuracy1X2Pct: Math.round(correct1X2 / denom * 1e3) / 10,
+    splitDate: finished[splitIdx]?.date || finished[finished.length - 1].date,
+    trainMatchesCount: splitIdx,
+    validationMatchesCount: valCount,
+    reliabilityBins: bins
+  };
+}
+
+// src/services/analystBriefService.ts
+import { GoogleGenAI, Type } from "@google/genai";
+var cachedClient = null;
+var cachedKey;
+function getGeminiClient() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    const err = new Error(
+      "GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets."
+    );
+    err.statusCode = 503;
+    throw err;
+  }
+  if (!cachedClient || cachedKey !== apiKey) {
+    cachedClient = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build"
+        }
+      }
+    });
+    cachedKey = apiKey;
+  }
+  return cachedClient;
+}
+async function generateAnalystBrief(input) {
+  const ai = getGeminiClient();
+  const { match, analysis, override } = input;
+  const prompt = `You are a senior quantitative football analyst writing an institutional-grade pre-match dossier.
+Synthesize ALL THREE analytical pillars below into a sharp, concise analyst brief.
+
+FIXTURE:
+- Match: ${match.homeTeam} (Home) vs ${match.awayTeam} (Away)
+- League & Date: ${match.league} on ${match.date}
+- Closing/Live 1X2 Odds: Home ${match.odds?.home ?? "N/A"} | Draw ${match.odds?.draw ?? "N/A"} | Away ${match.odds?.away ?? "N/A"}
+
+PILLAR A (Underlying Quality & Regression):
+- Dynamic Elo: ${match.homeTeam} ${analysis.pillarA.homeElo} vs ${match.awayTeam} ${analysis.pillarA.awayElo}
+- Home Split (Att/Def): ${analysis.pillarA.homeAttack} / ${analysis.pillarA.homeDefense}
+- Away Split (Att/Def): ${analysis.pillarA.awayAttack} / ${analysis.pillarA.awayDefense}
+- Rolling 5-Game xG/xGA: Home ${analysis.pillarA.homeRollingXG5} xG / ${analysis.pillarA.homeRollingXGA5} xGA (Goals - xG delta: ${analysis.pillarA.homeGoalsDelta5}) | Away ${analysis.pillarA.awayRollingXG5} xG / ${analysis.pillarA.awayRollingXGA5} xGA (Goals - xG delta: ${analysis.pillarA.awayGoalsDelta5})
+- Rolling 10-Game xG: Home ${analysis.pillarA.homeRollingXG10} vs Away ${analysis.pillarA.awayRollingXG10}
+
+PILLAR B (Pre-Match Context & Market Value Edge):
+- Rest Days: Home ${analysis.pillarB.homeRestDays}d vs Away ${analysis.pillarB.awayRestDays}d
+- Stakes: ${analysis.pillarB.stakes}
+- Value Edge vs Implied Odds: Home ${analysis.pillarB.valueEdgeHome}% | Draw ${analysis.pillarB.valueEdgeDraw}% | Away ${analysis.pillarB.valueEdgeAway}%
+- Best Value Side: ${analysis.pillarB.bestValueMarket} (${analysis.pillarB.bestValueEdgePct}%)
+- Line Movement (Home): ${analysis.pillarB.lineMovementHomePct !== null ? `${analysis.pillarB.lineMovementHomePct}%` : "No opening line"}
+- Active Context Flags: ${analysis.pillarB.keyFactors.join("; ") || "Standard baseline"}
+- Analyst Note: ${override?.analystNote || "None"}
+
+PILLAR C (Dixon-Coles Bivariate Poisson Output, rho=${analysis.rho}):
+- Expected Goals: ${analysis.pillarC.expectedHomeGoals} \u2013 ${analysis.pillarC.expectedAwayGoals}
+- 1X2 Probabilities: Home ${analysis.pillarC.homeWinProb}% | Draw ${analysis.pillarC.drawProb}% | Away ${analysis.pillarC.awayWinProb}%
+- Double Chance: 1X ${analysis.pillarC.dc1X}% | X2 ${analysis.pillarC.dcX2}% | 12 ${analysis.pillarC.dc12}%
+- Totals / BTTS: Over 1.5 ${analysis.pillarC.over15}% | Over 2.5 ${analysis.pillarC.over25}% | BTTS ${analysis.pillarC.bttsYes}%
+- Top Dixon-Coles Scorelines: ${analysis.pillarC.topScores.map((s) => `${s.score} (${s.prob}%)`).join(", ")}
+
+INSTRUCTIONS:
+- Return ONLY valid JSON matching the schema.
+- "verdict":
+  - "STRONG_VALUE" if bestValueEdgePct >= 5 and probability & context align strongly.
+  - "PLAYABLE_EDGE" if bestValueEdgePct >= 2.5 or a safer derivative market (Double Chance / O1.5 / U3.5) offers strong edge.
+  - "FAIR_LINE" if probabilities closely match bookmaker odds with minimal mispricing.
+  - "PASS_RISK" if high variance, key injuries, or negative value edge dominate.
+- Keep "headline" punchy (under 14 words).
+- Provide 3 crisp "keyDrivers" citing actual xG, rest, split ratings, or value-edge numbers from above.
+- Provide 2 concrete "riskWarnings" (e.g., xG regression, schedule fatigue, variance, or draw compression).
+- Specify the sharpest single "recommendedMarket" (e.g., "Double Chance 1X", "Over 2.5 Goals", "Home Win (1)", or "Pass / No Bet").`;
+  const response = await ai.models.generateContent({
+    model: "gemini-4-hydrogen",
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          headline: { type: Type.STRING },
+          verdict: {
+            type: Type.STRING,
+            enum: ["STRONG_VALUE", "PLAYABLE_EDGE", "FAIR_LINE", "PASS_RISK"]
+          },
+          confidenceLabel: { type: Type.STRING },
+          keyDrivers: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING }
+          },
+          riskWarnings: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING }
+          },
+          recommendedMarket: { type: Type.STRING }
+        },
+        required: [
+          "headline",
+          "verdict",
+          "confidenceLabel",
+          "keyDrivers",
+          "riskWarnings",
+          "recommendedMarket"
+        ]
+      }
+    }
+  });
+  const jsonText = (response.text ?? "{}").trim();
+  let parsed = {};
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    const cleaned = jsonText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    parsed = JSON.parse(cleaned);
+  }
+  const rawVerdict = typeof parsed.verdict === "string" ? parsed.verdict.toUpperCase() : "";
+  const verdict = rawVerdict === "STRONG_VALUE" || rawVerdict === "PLAYABLE_EDGE" || rawVerdict === "FAIR_LINE" || rawVerdict === "PASS_RISK" ? rawVerdict : analysis.pillarB.bestValueEdgePct >= 4 ? "PLAYABLE_EDGE" : "FAIR_LINE";
+  return {
+    headline: typeof parsed.headline === "string" && parsed.headline.trim() ? parsed.headline.trim() : `${match.homeTeam} vs ${match.awayTeam}: 3-Pillar Dixon-Coles Breakdown`,
+    verdict,
+    confidenceLabel: typeof parsed.confidenceLabel === "string" && parsed.confidenceLabel.trim() ? parsed.confidenceLabel.trim() : analysis.confidenceTier.replace("_", " "),
+    keyDrivers: Array.isArray(parsed.keyDrivers) ? parsed.keyDrivers.filter((d) => typeof d === "string").slice(0, 4) : analysis.pillarB.keyFactors.slice(0, 3),
+    riskWarnings: Array.isArray(parsed.riskWarnings) ? parsed.riskWarnings.filter((w) => typeof w === "string").slice(0, 3) : ["Monitor confirmed starting lineups 60 minutes before kickoff."],
+    recommendedMarket: typeof parsed.recommendedMarket === "string" && parsed.recommendedMarket.trim() ? parsed.recommendedMarket.trim() : analysis.pillarB.bestValueMarket,
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString()
   };
 }
 
@@ -2005,18 +2676,42 @@ async function syncSoccerData(options) {
     seedMap.set(standardizeTeamName(st.name), st);
   }
   const liveTeamsMap = /* @__PURE__ */ new Map();
+  const rollingMap = /* @__PURE__ */ new Map();
+  const getRolling = (name) => {
+    let r = rollingMap.get(name);
+    if (!r) {
+      r = {
+        homeAttack: 1,
+        homeDefense: 1,
+        awayAttack: 1,
+        awayDefense: 1,
+        xgHistory: [],
+        lastDate: null
+      };
+      rollingMap.set(name, r);
+    }
+    return r;
+  };
   const finishedMatches = [];
   allHistory.forEach((rec, idx) => {
     const homeTeam = getOrCreateTeam(liveTeamsMap, rec.homeTeam, rec.league, seedMap);
     const awayTeam = getOrCreateTeam(liveTeamsMap, rec.awayTeam, rec.league, seedMap);
+    const hRoll = getRolling(homeTeam.name);
+    const aRoll = getRolling(awayTeam.name);
+    const hRestDays = computeDaysBetween(hRoll.lastDate, rec.date, 7);
+    const aRestDays = computeDaysBetween(aRoll.lastDate, rec.date, 7);
+    const hXG5 = hRoll.xgHistory.length > 0 ? Math.round(hRoll.xgHistory.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, hRoll.xgHistory.length) * 100) / 100 : 1.35;
+    const aXG5 = aRoll.xgHistory.length > 0 ? Math.round(aRoll.xgHistory.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, aRoll.xgHistory.length) * 100) / 100 : 1.15;
+    const restAdvHome = hRestDays <= 3 ? 0.94 : 1;
+    const restAdvAway = aRestDays <= 3 ? 0.93 : 1;
     const sim = simulateMatch(
       {
         homeTeam: homeTeam.name,
         awayTeam: awayTeam.name,
         homeElo: homeTeam.elo,
         awayElo: awayTeam.elo,
-        homeFormWeight: getFormMultiplier(homeTeam.form),
-        awayFormWeight: getFormMultiplier(awayTeam.form),
+        homeFormWeight: getFormMultiplier(homeTeam.form) * (0.7 + 0.3 * hRoll.homeAttack * aRoll.awayDefense) * restAdvHome,
+        awayFormWeight: getFormMultiplier(awayTeam.form) * (0.7 + 0.3 * aRoll.awayAttack * hRoll.homeDefense) * restAdvAway,
         homeAdvantage: 0.35
       },
       liveTeamsMap
@@ -2064,8 +2759,30 @@ async function syncSoccerData(options) {
         awayWin: sim.awayWinProb,
         over25: sim.overUnder.over25,
         btts: sim.btts.yes
+      },
+      pillarContext: {
+        homeRestDays: hRestDays,
+        awayRestDays: aRestDays,
+        homeXG5: hXG5,
+        awayXG5: aXG5,
+        homeAttack: Math.round(hRoll.homeAttack * 100) / 100,
+        homeDefense: Math.round(hRoll.homeDefense * 100) / 100,
+        awayAttack: Math.round(aRoll.awayAttack * 100) / 100,
+        awayDefense: Math.round(aRoll.awayDefense * 100) / 100,
+        stakes: "STANDARD"
       }
     });
+    const matchHomeXG = deriveProxyXG(rec.homeGoals, rec.homeXG, rec.homeShots, rec.homeShotsOnTarget, 1.38);
+    const matchAwayXG = deriveProxyXG(rec.awayGoals, rec.awayXG, rec.awayShots, rec.awayShotsOnTarget, 1.14);
+    const alpha = 0.14;
+    hRoll.homeAttack = Math.max(0.55, Math.min(1.85, (1 - alpha) * hRoll.homeAttack + alpha * (matchHomeXG / 1.38)));
+    hRoll.homeDefense = Math.max(0.55, Math.min(1.85, (1 - alpha) * hRoll.homeDefense + alpha * (matchAwayXG / 1.14)));
+    aRoll.awayAttack = Math.max(0.55, Math.min(1.85, (1 - alpha) * aRoll.awayAttack + alpha * (matchAwayXG / 1.14)));
+    aRoll.awayDefense = Math.max(0.55, Math.min(1.85, (1 - alpha) * aRoll.awayDefense + alpha * (matchHomeXG / 1.38)));
+    hRoll.xgHistory.push(matchHomeXG);
+    aRoll.xgHistory.push(matchAwayXG);
+    hRoll.lastDate = rec.date;
+    aRoll.lastDate = rec.date;
     homeTeam.matches += 1;
     awayTeam.matches += 1;
     homeTeam.goalsFor += rec.homeGoals;
@@ -2113,14 +2830,20 @@ async function syncSoccerData(options) {
     if (isFinished && seenFinishedKeys.has(dedupKey)) {
       return;
     }
+    const hRoll = getRolling(homeTeam.name);
+    const aRoll = getRolling(awayTeam.name);
+    const hRestDays = computeDaysBetween(hRoll.lastDate, fix.date, 7);
+    const aRestDays = computeDaysBetween(aRoll.lastDate, fix.date, 7);
+    const hXG5 = hRoll.xgHistory.length > 0 ? Math.round(hRoll.xgHistory.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, hRoll.xgHistory.length) * 100) / 100 : 1.35;
+    const aXG5 = aRoll.xgHistory.length > 0 ? Math.round(aRoll.xgHistory.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, aRoll.xgHistory.length) * 100) / 100 : 1.15;
     const sim = simulateMatch(
       {
         homeTeam: homeTeam.name,
         awayTeam: awayTeam.name,
         homeElo: homeTeam.elo,
         awayElo: awayTeam.elo,
-        homeFormWeight: getFormMultiplier(homeTeam.form),
-        awayFormWeight: getFormMultiplier(awayTeam.form),
+        homeFormWeight: getFormMultiplier(homeTeam.form) * (0.7 + 0.3 * hRoll.homeAttack * aRoll.awayDefense) * (hRestDays <= 3 ? 0.94 : 1),
+        awayFormWeight: getFormMultiplier(awayTeam.form) * (0.7 + 0.3 * aRoll.awayAttack * hRoll.homeDefense) * (aRestDays <= 3 ? 0.93 : 1),
         homeAdvantage: 0.35
       },
       liveTeamsMap
@@ -2161,6 +2884,17 @@ async function syncSoccerData(options) {
         awayWin: sim.awayWinProb,
         over25: sim.overUnder.over25,
         btts: sim.btts.yes
+      },
+      pillarContext: {
+        homeRestDays: hRestDays,
+        awayRestDays: aRestDays,
+        homeXG5: hXG5,
+        awayXG5: aXG5,
+        homeAttack: Math.round(hRoll.homeAttack * 100) / 100,
+        homeDefense: Math.round(hRoll.homeDefense * 100) / 100,
+        awayAttack: Math.round(aRoll.awayAttack * 100) / 100,
+        awayDefense: Math.round(aRoll.awayDefense * 100) / 100,
+        stakes: "STANDARD"
       }
     });
   });
@@ -2261,7 +2995,6 @@ function evaluateSlipSettlement(slip) {
 }
 function reconcileTrackerLedger(inputLedger, matches) {
   const currentMonday = getCurrentWeekMondayIsoDate();
-  const startDate = inputLedger.startDate && inputLedger.startDate <= currentMonday ? inputLedger.startDate : currentMonday;
   const nowIso = (/* @__PURE__ */ new Date()).toISOString();
   const matchMap = /* @__PURE__ */ new Map();
   for (const m of matches) {
@@ -2270,11 +3003,17 @@ function reconcileTrackerLedger(inputLedger, matches) {
   }
   const picksMap = /* @__PURE__ */ new Map();
   for (const existing of inputLedger.picks) {
-    if (existing.date < startDate) continue;
     picksMap.set(existing.id, { ...existing });
   }
+  let earliestDate = inputLedger.startDate || currentMonday;
   for (const m of matches) {
-    if (m.date < startDate) continue;
+    const isSettledMatch = m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null;
+    if (!isSettledMatch && m.status !== "UPCOMING" && m.date < currentMonday) {
+      continue;
+    }
+    if (m.date && m.date < earliestDate) {
+      earliestDate = m.date;
+    }
     const lockId = `${m.id}__LOCK_PICK`;
     if (!picksMap.has(lockId)) {
       const generated = generateBestLockSlip([m], {
@@ -2362,6 +3101,8 @@ function reconcileTrackerLedger(inputLedger, matches) {
         realScore: syntheticLeg.realScore,
         settledAt: pick.settledAt || nowIso
       });
+    } else if (pick.realHomeGoals !== null && pick.realAwayGoals !== null && pick.result !== "PENDING") {
+      reconciledPicks.push(pick);
     } else {
       reconciledPicks.push({
         ...pick,
@@ -2370,11 +3111,11 @@ function reconcileTrackerLedger(inputLedger, matches) {
     }
   }
   reconciledPicks.sort(
-    (a, b) => (a.kickoffIso || a.date).localeCompare(b.kickoffIso || b.date)
+    (a, b) => (b.kickoffIso || b.date).localeCompare(a.kickoffIso || a.date)
   );
   const reconciledSlips = [];
   for (const slip of inputLedger.slips) {
-    const validLegs = slip.legs.filter((l) => l.date >= startDate).map((l) => settleLegAgainstMatches(l, matchMap));
+    const validLegs = slip.legs.map((l) => settleLegAgainstMatches(l, matchMap));
     if (validLegs.length === 0) continue;
     const settled = evaluateSlipSettlement({
       mode: slip.mode,
@@ -2389,18 +3130,16 @@ function reconcileTrackerLedger(inputLedger, matches) {
     });
   }
   return {
-    startDate,
+    startDate: earliestDate,
     lastUpdated: nowIso,
     picks: reconciledPicks,
     slips: reconciledSlips
   };
 }
 function addSlipToLedger(ledger, input) {
-  const startDate = ledger.startDate || getCurrentWeekMondayIsoDate();
-  const validLegs = input.legs.filter((l) => l.date >= startDate);
-  const skippedPastCount = input.legs.length - validLegs.length;
+  const validLegs = input.legs;
   if (validLegs.length === 0) {
-    return { ledger, added: false, skippedPastCount };
+    return { ledger, added: false, skippedPastCount: 0 };
   }
   const settled = evaluateSlipSettlement({
     mode: input.mode,
@@ -2425,7 +3164,7 @@ function addSlipToLedger(ledger, input) {
       slips: [newSlip, ...ledger.slips]
     },
     added: true,
-    skippedPastCount
+    skippedPastCount: 0
   };
 }
 
@@ -3821,6 +4560,385 @@ async function getCombinedDuelPhotos(forceRefresh = false) {
   };
 }
 
+// src/services/betSlipAnalyzerService.ts
+import { GoogleGenAI as GoogleGenAI2, Type as Type2 } from "@google/genai";
+var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
+var cachedAiClient = null;
+var cachedApiKey;
+function getGeminiClient2() {
+  const apiKey = process.env.GEMINI_API_KEY?.trim();
+  if (!apiKey) {
+    const err = new Error(
+      "GEMINI_API_KEY is not configured on the server. Add it in Settings > Secrets."
+    );
+    err.statusCode = 503;
+    throw err;
+  }
+  if (!cachedAiClient || cachedApiKey !== apiKey) {
+    cachedAiClient = new GoogleGenAI2({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build"
+        }
+      }
+    });
+    cachedApiKey = apiKey;
+  }
+  return cachedAiClient;
+}
+function normalizeMimeType(mime) {
+  const clean = mime.trim().toLowerCase();
+  if (clean === "image/jpg") return "image/jpeg";
+  return clean;
+}
+function matchesImageMagicBytes(buf, mimeType) {
+  if (buf.length < 12) return false;
+  if (mimeType === "image/png") {
+    return buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71 && buf[4] === 13 && buf[5] === 10 && buf[6] === 26 && buf[7] === 10;
+  }
+  if (mimeType === "image/jpeg") {
+    return buf[0] === 255 && buf[1] === 216 && buf[2] === 255;
+  }
+  if (mimeType === "image/webp") {
+    return buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP";
+  }
+  return false;
+}
+function validateAndDecodeBase64Image(input) {
+  if (typeof input.imageBase64 !== "string" || !input.imageBase64.trim()) {
+    const err = new Error("Missing base64 image upload.");
+    err.statusCode = 400;
+    throw err;
+  }
+  let raw = input.imageBase64.trim();
+  let detectedMime = typeof input.mimeType === "string" ? normalizeMimeType(input.mimeType) : "";
+  const dataUriMatch = raw.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/s);
+  if (dataUriMatch) {
+    detectedMime = normalizeMimeType(dataUriMatch[1]);
+    raw = dataUriMatch[2].trim();
+  }
+  if (!ALLOWED_MIME_TYPES.has(detectedMime)) {
+    const err = new Error(
+      "Unsupported image format. Only PNG, JPG/JPEG, and WEBP images are allowed."
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanBase64 = raw.replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 !== 0) {
+    const err = new Error("Invalid base64 image encoding.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const estimatedBytes = Math.floor(cleanBase64.length * 3 / 4);
+  if (estimatedBytes > MAX_IMAGE_BYTES + 4) {
+    const err = new Error("Image exceeds the maximum allowed size of 5MB.");
+    err.statusCode = 413;
+    throw err;
+  }
+  const buffer = Buffer.from(cleanBase64, "base64");
+  if (buffer.length === 0) {
+    const err = new Error("Uploaded image is empty.");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (buffer.length > MAX_IMAGE_BYTES) {
+    const err = new Error("Image exceeds the maximum allowed size of 5MB.");
+    err.statusCode = 413;
+    throw err;
+  }
+  if (!matchesImageMagicBytes(buffer, detectedMime)) {
+    const err = new Error(
+      "Uploaded file bytes do not match a valid PNG, JPG, or WEBP image."
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+  return {
+    mimeType: detectedMime,
+    data: cleanBase64,
+    byteLength: buffer.length
+  };
+}
+function normalizeNumberOrNull(val) {
+  if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+    return Math.round(val * 1e3) / 1e3;
+  }
+  if (typeof val === "string") {
+    const parsed = parseFloat(val.replace(/[^\d.]/g, ""));
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.round(parsed * 1e3) / 1e3;
+    }
+  }
+  return null;
+}
+function normalizeSlipResult(raw) {
+  const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const rawType = typeof obj.slip_type === "string" ? obj.slip_type.toLowerCase().trim() : "";
+  const slip_type = rawType === "single" || rawType === "accumulator" || rawType === "system" ? rawType : Array.isArray(obj.legs) && obj.legs.length > 1 ? "accumulator" : "single";
+  const legsInput = Array.isArray(obj.legs) ? obj.legs : [];
+  const legs = legsInput.filter((item) => Boolean(item && typeof item === "object")).map((item) => {
+    const conf = typeof item.confidence === "string" && item.confidence.toLowerCase().trim() === "low" ? "low" : "high";
+    return {
+      home_team: typeof item.home_team === "string" ? item.home_team.trim() : "Unknown Home",
+      away_team: typeof item.away_team === "string" ? item.away_team.trim() : "Unknown Away",
+      market: typeof item.market === "string" ? item.market.trim() : "Match Result",
+      selection: typeof item.selection === "string" ? item.selection.trim() : "",
+      odds: normalizeNumberOrNull(item.odds),
+      confidence: conf
+    };
+  });
+  return {
+    slip_type,
+    total_odds: normalizeNumberOrNull(obj.total_odds),
+    legs
+  };
+}
+var SLIP_EXTRACTION_PROMPT = `You are a precision sportsbook bet slip OCR and structured data extraction engine.
+Examine the uploaded bet slip screenshot or photo carefully and extract every single bet leg visible on the ticket.
+
+Rules:
+- Return ONLY valid JSON matching the exact schema with no extra prose, markdown, or explanation.
+- "slip_type": classify strictly as "single" (1 leg), "accumulator" (multiple legs combined / parlay / multi), or "system" (system / round-robin / permutation bet).
+- "total_odds": decimal total odds if shown on the slip (convert fractional/American odds if needed, or null if not visible).
+- "legs": array containing every bet leg on the slip in order:
+  - "home_team": home / first team name exactly as written (clean club name without score noise). If an outright/non-team event, put the participant/event name.
+  - "away_team": away / second team name (or empty string "" if single competitor/outright).
+  - "market": betting market name (e.g. "1X2", "Match Result", "Double Chance", "Over/Under 2.5", "Both Teams To Score", "Asian Handicap", "Draw No Bet", "Total Goals").
+  - "selection": exact pick chosen on the ticket (e.g. "Home", "Draw", "Away", "1X", "Over 2.5", "Yes", "Arsenal").
+  - "odds": decimal odds for that leg as a number, or null if not shown/illegible.
+  - "confidence": "high" if team names, market, selection, and odds are clearly legible; "low" if cropped, blurry, obscured, or uncertain.
+- If the image does not contain any betting legs, return { "slip_type": "single", "total_odds": null, "legs": [] }.`;
+async function analyzeBetSlipImage(input) {
+  const { mimeType, data } = validateAndDecodeBase64Image(input);
+  const ai = getGeminiClient2();
+  const imagePart = {
+    inlineData: {
+      mimeType,
+      data
+    }
+  };
+  const textPart = {
+    text: SLIP_EXTRACTION_PROMPT
+  };
+  const response = await ai.models.generateContent({
+    model: "gemini-4-hydrogen",
+    contents: { parts: [imagePart, textPart] },
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type2.OBJECT,
+        properties: {
+          slip_type: {
+            type: Type2.STRING,
+            description: "One of: single, accumulator, system",
+            enum: ["single", "accumulator", "system"]
+          },
+          total_odds: {
+            type: Type2.NUMBER,
+            description: "Total decimal odds of the bet slip, or null if unavailable",
+            nullable: true
+          },
+          legs: {
+            type: Type2.ARRAY,
+            description: "Every extracted bet leg on the slip",
+            items: {
+              type: Type2.OBJECT,
+              properties: {
+                home_team: { type: Type2.STRING },
+                away_team: { type: Type2.STRING },
+                market: { type: Type2.STRING },
+                selection: { type: Type2.STRING },
+                odds: { type: Type2.NUMBER, nullable: true },
+                confidence: {
+                  type: Type2.STRING,
+                  enum: ["high", "low"]
+                }
+              },
+              required: ["home_team", "away_team", "market", "selection", "confidence"]
+            }
+          }
+        },
+        required: ["slip_type", "legs"]
+      }
+    }
+  });
+  const jsonText = (response.text ?? "").trim();
+  if (!jsonText) {
+    throw new Error("Vision model returned an empty response.");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    const cleaned = jsonText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    parsed = JSON.parse(cleaned);
+  }
+  return normalizeSlipResult(parsed);
+}
+function clampProb(val, fallback = 52) {
+  if (typeof val === "number" && Number.isFinite(val)) {
+    return Math.round(Math.max(5, Math.min(95, val)) * 10) / 10;
+  }
+  return fallback;
+}
+async function evaluateMissingLegsWithGemini(rawLegs) {
+  if (!Array.isArray(rawLegs) || rawLegs.length === 0 || rawLegs.length > 30) {
+    const err = new Error("Between 1 and 30 unmatched legs are required for AI evaluation.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const legs = rawLegs.map((item, idx) => {
+    const obj = item && typeof item === "object" ? item : {};
+    return {
+      legIndex: typeof obj.legIndex === "number" && Number.isInteger(obj.legIndex) ? obj.legIndex : idx,
+      home_team: typeof obj.home_team === "string" ? obj.home_team.trim().slice(0, 100) : "",
+      away_team: typeof obj.away_team === "string" ? obj.away_team.trim().slice(0, 100) : "",
+      market: typeof obj.market === "string" ? obj.market.trim().slice(0, 80) : "Match Result",
+      selection: typeof obj.selection === "string" ? obj.selection.trim().slice(0, 80) : "",
+      odds: normalizeNumberOrNull(obj.odds)
+    };
+  });
+  if (legs.some((l) => !l.home_team)) {
+    const err = new Error("Each unmatched leg must include a home team or fixture name.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const ai = getGeminiClient2();
+  const prompt = `You are collaborating with a quantitative ML football predictor to analyze ONLY the bet slip legs whose fixtures are NOT covered in the ML database.
+
+Evaluate each unmatched leg below objectively using realistic football strength, home/away advantage, competition context, and bookmaker implied probability (if odds are provided):
+${JSON.stringify(legs, null, 2)}
+
+Instructions for each leg:
+- Preserve the exact "legIndex" from the input.
+- "estimated_win_prob": realistic percentage probability (5 to 95) that the user's chosen "selection" wins.
+- "is_high_chance": true ONLY if the pick has a strong probability of winning (estimated_win_prob >= 64) and aligns with the expected match dynamic; false otherwise.
+- "verdict":
+  - "PASS" if estimated_win_prob >= 64 and the pick is solid/safe.
+  - "RISKY" if probability is moderate/low (below 64%) or carries elevated upset/variance risk.
+  - "CONTRADICTS" if the pick goes against the stronger side or likely match profile.
+- "reasoning": 1 concise tactical sentence explaining the evaluation.
+- "model_top_pick": the most likely primary outcome for this match (market, selection, estimated_prob).
+- "better_alternative":
+  - If verdict is "PASS", set "better_alternative" to null.
+  - If verdict is "RISKY" or "CONTRADICTS", suggest either:
+    - action: "SWAP" with a materially safer market & selection for this same fixture (e.g. Double Chance 1X/X2, Over 1.5 Goals, Under 3.5 Goals, or the favored outcome) and realistic estimated_prob & estimated_odds, OR
+    - action: "REMOVE" if the match is too volatile even on safer markets.
+Return ONLY valid JSON matching the schema.`;
+  const response = await ai.models.generateContent({
+    model: "gemini-4-hydrogen",
+    contents: prompt,
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type2.ARRAY,
+        items: {
+          type: Type2.OBJECT,
+          properties: {
+            legIndex: { type: Type2.INTEGER },
+            home_team: { type: Type2.STRING },
+            away_team: { type: Type2.STRING },
+            estimated_win_prob: { type: Type2.NUMBER },
+            is_high_chance: { type: Type2.BOOLEAN },
+            verdict: {
+              type: Type2.STRING,
+              enum: ["PASS", "RISKY", "CONTRADICTS"]
+            },
+            reasoning: { type: Type2.STRING },
+            model_top_pick: {
+              type: Type2.OBJECT,
+              nullable: true,
+              properties: {
+                market: { type: Type2.STRING },
+                selection: { type: Type2.STRING },
+                estimated_prob: { type: Type2.NUMBER }
+              },
+              required: ["market", "selection", "estimated_prob"]
+            },
+            better_alternative: {
+              type: Type2.OBJECT,
+              nullable: true,
+              properties: {
+                action: { type: Type2.STRING, enum: ["SWAP", "REMOVE"] },
+                market: { type: Type2.STRING },
+                selection: { type: Type2.STRING },
+                estimated_prob: { type: Type2.NUMBER },
+                estimated_odds: { type: Type2.NUMBER, nullable: true },
+                rationale: { type: Type2.STRING }
+              },
+              required: ["action", "market", "selection", "estimated_prob", "rationale"]
+            }
+          },
+          required: [
+            "legIndex",
+            "home_team",
+            "away_team",
+            "estimated_win_prob",
+            "is_high_chance",
+            "verdict",
+            "reasoning"
+          ]
+        }
+      }
+    }
+  });
+  const jsonText = (response.text ?? "[]").trim();
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    const cleaned = jsonText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    parsed = JSON.parse(cleaned);
+  }
+  const arr = Array.isArray(parsed) ? parsed : [];
+  const byIndex = /* @__PURE__ */ new Map();
+  for (const item of arr) {
+    if (item && typeof item === "object") {
+      const obj = item;
+      if (typeof obj.legIndex === "number") {
+        byIndex.set(obj.legIndex, obj);
+      }
+    }
+  }
+  return legs.map((inputLeg) => {
+    const raw = byIndex.get(inputLeg.legIndex) || {};
+    const impliedFallback = inputLeg.odds && inputLeg.odds > 1.01 ? Math.round(Math.min(88, Math.max(15, 0.94 / inputLeg.odds * 100)) * 10) / 10 : 52;
+    const estProb = clampProb(raw.estimated_win_prob, impliedFallback);
+    const verdictRaw = typeof raw.verdict === "string" ? raw.verdict.toUpperCase() : "";
+    const verdict = verdictRaw === "PASS" || verdictRaw === "RISKY" || verdictRaw === "CONTRADICTS" ? verdictRaw : estProb >= 64 ? "PASS" : "RISKY";
+    const isHighChance = typeof raw.is_high_chance === "boolean" ? raw.is_high_chance : verdict === "PASS";
+    const topRaw = raw.model_top_pick && typeof raw.model_top_pick === "object" ? raw.model_top_pick : null;
+    const model_top_pick = topRaw ? {
+      market: typeof topRaw.market === "string" ? topRaw.market.trim() : "1X2",
+      selection: typeof topRaw.selection === "string" ? topRaw.selection.trim() : "",
+      estimated_prob: clampProb(topRaw.estimated_prob, 55)
+    } : null;
+    const altRaw = raw.better_alternative && typeof raw.better_alternative === "object" ? raw.better_alternative : null;
+    const better_alternative = altRaw && verdict !== "PASS" ? {
+      action: altRaw.action === "REMOVE" ? "REMOVE" : "SWAP",
+      market: typeof altRaw.market === "string" && altRaw.market.trim() ? altRaw.market.trim() : "Double Chance",
+      selection: typeof altRaw.selection === "string" ? altRaw.selection.trim() : "Safer option",
+      estimated_prob: clampProb(altRaw.estimated_prob, Math.min(85, estProb + 18)),
+      estimated_odds: normalizeNumberOrNull(altRaw.estimated_odds),
+      rationale: typeof altRaw.rationale === "string" && altRaw.rationale.trim() ? altRaw.rationale.trim() : "Improves win probability and lowers slip variance."
+    } : null;
+    return {
+      legIndex: inputLeg.legIndex,
+      home_team: inputLeg.home_team,
+      away_team: inputLeg.away_team,
+      estimated_win_prob: estProb,
+      is_high_chance: isHighChance,
+      verdict,
+      reasoning: typeof raw.reasoning === "string" && raw.reasoning.trim() ? raw.reasoning.trim() : "Evaluated from fixture context and implied market probability.",
+      model_top_pick,
+      better_alternative
+    };
+  });
+}
+
 // server.ts
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path2.dirname(__filename);
@@ -3839,7 +4957,70 @@ app.use((_req, res, next) => {
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   next();
 });
+app.post(
+  "/api/bet-slip/analyze",
+  express.json({ limit: "8mb" }),
+  async (req, res) => {
+    try {
+      const body = req.body;
+      if (!body || typeof body !== "object" || Array.isArray(body)) {
+        return res.status(400).json({ error: "Invalid request payload." });
+      }
+      const result = await analyzeBetSlipImage({
+        imageBase64: body.imageBase64,
+        mimeType: body.mimeType
+      });
+      return res.json(result);
+    } catch (error) {
+      const errObj = error;
+      const status = typeof errObj?.statusCode === "number" ? errObj.statusCode : typeof errObj?.status === "number" ? errObj.status : 500;
+      const safeStatus = status >= 400 && status < 600 ? status : 500;
+      console.error("Bet slip analysis failed:", errObj?.message || error);
+      if (safeStatus === 400 || safeStatus === 413 || safeStatus === 503) {
+        return res.status(safeStatus).json({ error: errObj?.message || "Unable to process bet slip image." });
+      }
+      if (safeStatus === 429) {
+        return res.status(429).json({ error: "Vision analysis rate limit reached. Please wait a moment and try again." });
+      }
+      return res.status(500).json({ error: "Failed to analyze bet slip image." });
+    }
+  }
+);
+app.use((err, req, res, next) => {
+  if (err && typeof err === "object") {
+    const e = err;
+    if (e.type === "entity.too.large" || e.status === 413) {
+      return res.status(413).json({ error: "Upload exceeds the maximum allowed payload size (5MB image)." });
+    }
+    if (e.status === 400 && req.path.startsWith("/api/")) {
+      return res.status(400).json({ error: "Malformed JSON payload." });
+    }
+  }
+  return next(err);
+});
 app.use(express.json({ limit: "512kb" }));
+app.post("/api/bet-slip/optimize-missing", async (req, res) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ error: "Invalid request payload." });
+    }
+    const assessments = await evaluateMissingLegsWithGemini(body.legs);
+    return res.json({ assessments });
+  } catch (error) {
+    const errObj = error;
+    const status = typeof errObj?.statusCode === "number" ? errObj.statusCode : typeof errObj?.status === "number" ? errObj.status : 500;
+    const safeStatus = status >= 400 && status < 600 ? status : 500;
+    console.error("Missing-leg Gemini evaluation failed:", errObj?.message || error);
+    if (safeStatus === 400 || safeStatus === 503) {
+      return res.status(safeStatus).json({ error: errObj?.message || "Unable to evaluate missing fixtures." });
+    }
+    if (safeStatus === 429) {
+      return res.status(429).json({ error: "AI rate limit reached. Please wait a moment and try again." });
+    }
+    return res.status(500).json({ error: "Failed to evaluate missing fixtures with AI." });
+  }
+});
 function resolveDataFile(filename) {
   const candidates = [
     path2.join(__dirname, "src/data", filename),
@@ -3885,18 +5066,70 @@ try {
   }
   if (fs2.existsSync(trackerFilePath)) {
     const rawLedger = JSON.parse(fs2.readFileSync(trackerFilePath, "utf-8"));
-    const currentMonday = getCurrentWeekMondayIsoDate();
-    if (!rawLedger.startDate || rawLedger.startDate > currentMonday) {
-      rawLedger.startDate = currentMonday;
-    }
     trackerLedger = reconcileTrackerLedger(rawLedger, activeMatches);
     saveTrackerLedger(trackerLedger);
   } else {
-    trackerLedger = reconcileTrackerLedger(createEmptyLedger(getCurrentWeekMondayIsoDate()), activeMatches);
+    trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
     saveTrackerLedger(trackerLedger);
   }
 } catch (err) {
   console.error("Failed to load initial match data:", err);
+}
+async function forwardToPythonML(endpoint, payload) {
+  const baseUrl = process.env.PYTHON_ML_API_URL?.trim().replace(/\/+$/, "");
+  if (!baseUrl) return null;
+  const headers = {
+    "Content-Type": "application/json"
+  };
+  const secret = process.env.PYTHON_ML_SECRET?.trim();
+  if (secret) {
+    headers["X-ML-Secret"] = secret;
+  }
+  try {
+    const res = await fetch(`${baseUrl}${endpoint}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(6e3)
+    });
+    if (!res.ok) return null;
+    return await res.json();
+  } catch (err) {
+    console.warn(`FastAPI ML proxy (${endpoint}) unavailable, using TS parity fallback:`, err);
+    return null;
+  }
+}
+function toPythonMatchRecord(m) {
+  return {
+    id: m.id,
+    date: m.date,
+    league: m.league,
+    homeTeam: m.homeTeam,
+    awayTeam: m.awayTeam,
+    status: m.status,
+    realHomeGoals: m.realHomeGoals,
+    realAwayGoals: m.realAwayGoals,
+    realXG: m.realXG,
+    matchStats: m.matchStats,
+    odds: m.odds
+  };
+}
+function toPythonContext(override) {
+  return {
+    home_rest_days: override.homeRestDays ?? null,
+    away_rest_days: override.awayRestDays ?? null,
+    home_travel_fatigue: override.homeTravelFatigue ?? 0,
+    away_travel_fatigue: override.awayTravelFatigue ?? 0,
+    home_missing_striker: Boolean(override.homeMissingStriker),
+    home_missing_midfield: Boolean(override.homeMissingMidfield),
+    home_missing_defense: Boolean(override.homeMissingDefense),
+    home_missing_gk: Boolean(override.homeMissingGk),
+    away_missing_striker: Boolean(override.awayMissingStriker),
+    away_missing_midfield: Boolean(override.awayMissingMidfield),
+    away_missing_defense: Boolean(override.awayMissingDefense),
+    away_missing_gk: Boolean(override.awayMissingGk),
+    stakes: override.stakes || "STANDARD"
+  };
 }
 app.get("/api/health", (_req, res) => {
   res.json({
@@ -3904,6 +5137,7 @@ app.get("/api/health", (_req, res) => {
     timestamp: (/* @__PURE__ */ new Date()).toISOString(),
     matchesCount: activeMatches.length,
     teamsCount: activeTeams.length,
+    mlGateway: process.env.PYTHON_ML_API_URL?.trim() ? "python-fastapi" : "ts-parity-dixon-coles",
     cache: soccerDataCache.getInfo()
   });
 });
@@ -3990,7 +5224,74 @@ app.post("/api/predict", (req, res) => {
     return res.status(500).json({ error: "Simulation failed" });
   }
 });
-app.post("/api/backtest", (req, res) => {
+app.post("/api/analyst/analyze-match", async (req, res) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ error: "Invalid match analysis payload." });
+    }
+    const matchId = typeof body.matchId === "string" ? body.matchId : body.match?.id;
+    const targetMatch = (matchId ? activeMatches.find((m) => m.id === matchId) : void 0) || (body.match && typeof body.match.homeTeam === "string" && typeof body.match.awayTeam === "string" ? body.match : void 0);
+    if (!targetMatch) {
+      return res.status(404).json({ error: "Match not found for 3-pillar analysis." });
+    }
+    const override = body.override ?? createDefaultContextOverride(targetMatch);
+    const baseline = analyzeMatchThreePillars(targetMatch, activeMatches, activeTeams, override);
+    const pyRes = await forwardToPythonML("/analyze-match", {
+      match: toPythonMatchRecord(targetMatch),
+      history: activeMatches.filter((m) => m.status === "FINISHED" && m.date < targetMatch.date).slice(-400).map(toPythonMatchRecord),
+      context: toPythonContext(override),
+      rho: baseline.rho
+    });
+    if (pyRes && pyRes.pillarC) {
+      return res.json({
+        ...baseline,
+        engineSource: "python-fastapi",
+        pillarA: { ...baseline.pillarA, ...pyRes.pillarA || {} },
+        pillarB: { ...baseline.pillarB, ...pyRes.pillarB || {} },
+        pillarC: { ...baseline.pillarC, ...pyRes.pillarC || {} }
+      });
+    }
+    return res.json(baseline);
+  } catch (error) {
+    console.error("3-Pillar match analysis failed:", error);
+    return res.status(500).json({ error: "Failed to analyze match across 3 pillars." });
+  }
+});
+app.post("/api/analyst/brief", async (req, res) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== "object" || !body.match || typeof body.match.homeTeam !== "string" || typeof body.match.awayTeam !== "string" || !body.analysis || !body.analysis.pillarA || !body.analysis.pillarB || !body.analysis.pillarC) {
+      return res.status(400).json({ error: "Valid match and 3-pillar analysis payload required." });
+    }
+    const brief = await generateAnalystBrief({
+      match: {
+        id: body.match.id,
+        homeTeam: body.match.homeTeam,
+        awayTeam: body.match.awayTeam,
+        league: body.match.league || "League Fixture",
+        date: body.match.date || (/* @__PURE__ */ new Date()).toISOString().slice(0, 10),
+        odds: body.match.odds
+      },
+      analysis: body.analysis,
+      override: body.override ?? null
+    });
+    return res.json(brief);
+  } catch (error) {
+    const errObj = error;
+    const status = typeof errObj?.statusCode === "number" ? errObj.statusCode : typeof errObj?.status === "number" ? errObj.status : 500;
+    const safeStatus = status >= 400 && status < 600 ? status : 500;
+    console.error("Gemini analyst brief failed:", errObj?.message || error);
+    if (safeStatus === 400 || safeStatus === 503) {
+      return res.status(safeStatus).json({ error: errObj?.message || "Unable to generate analyst brief." });
+    }
+    if (safeStatus === 429) {
+      return res.status(429).json({ error: "AI rate limit reached. Please wait a moment and try again." });
+    }
+    return res.status(500).json({ error: "Failed to generate AI analyst brief." });
+  }
+});
+app.post("/api/backtest", async (req, res) => {
   try {
     const body = req.body;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
@@ -3998,10 +5299,65 @@ app.post("/api/backtest", (req, res) => {
     }
     const params = body;
     const result = runBacktest(activeMatches, params);
+    const pyValidation = await forwardToPythonML("/backtest/time-split", {
+      matches: activeMatches.filter((m) => m.status === "FINISHED").slice(-800).map(toPythonMatchRecord),
+      strategy: params.strategy || "VALUE_BET",
+      minEdgePercent: params.minEdgePercent ?? 5,
+      betSize: params.betSize ?? 50,
+      initialBankroll: params.initialBankroll ?? 2e3
+    });
+    if (pyValidation && typeof pyValidation.brierScore === "number") {
+      return res.json({
+        ...result,
+        brierScore: pyValidation.brierScore,
+        logLoss: pyValidation.logLoss ?? result.logLoss,
+        accuracy1X2Pct: pyValidation.accuracy1X2Pct ?? result.accuracy1X2Pct,
+        splitDate: pyValidation.splitDate ?? result.splitDate,
+        trainMatchesCount: pyValidation.trainMatchesCount ?? result.trainMatchesCount,
+        validationMatchesCount: pyValidation.validationMatchesCount ?? result.validationMatchesCount,
+        reliabilityBins: Array.isArray(pyValidation.reliabilityBins) && pyValidation.reliabilityBins.length > 0 ? pyValidation.reliabilityBins : result.reliabilityBins
+      });
+    }
     return res.json(result);
   } catch (error) {
     console.error("Backtest failed:", error);
     return res.status(500).json({ error: "Backtest failed" });
+  }
+});
+app.post("/api/calibrate/nightly", async (req, res) => {
+  try {
+    const body = req.body || {};
+    const trainSplitPct = typeof body.trainSplitPct === "number" && Number.isFinite(body.trainSplitPct) ? Math.max(30, Math.min(90, body.trainSplitPct)) : 70;
+    const finished = activeMatches.filter(
+      (m) => m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null
+    );
+    const tsCalibration = runTimeSplitCalibration(activeMatches, trainSplitPct);
+    const pyCal = await forwardToPythonML("/calibrate/nightly", finished.slice(-900).map(toPythonMatchRecord));
+    if (pyCal && typeof pyCal.brierScore === "number") {
+      return res.json({
+        calibratedAt: (/* @__PURE__ */ new Date()).toISOString(),
+        engineSource: "python-fastapi",
+        rho: pyCal.tunedRho ?? -0.075,
+        totalFinishedMatches: finished.length,
+        brierScore: pyCal.brierScore,
+        logLoss: pyCal.logLoss ?? tsCalibration.logLoss,
+        accuracy1X2Pct: pyCal.accuracy1X2Pct ?? tsCalibration.accuracy1X2Pct,
+        splitDate: pyCal.splitDate ?? tsCalibration.splitDate,
+        trainMatchesCount: pyCal.trainMatchesCount ?? tsCalibration.trainMatchesCount,
+        validationMatchesCount: pyCal.validationMatchesCount ?? tsCalibration.validationMatchesCount,
+        reliabilityBins: Array.isArray(pyCal.reliabilityBins) && pyCal.reliabilityBins.length > 0 ? pyCal.reliabilityBins : tsCalibration.reliabilityBins
+      });
+    }
+    return res.json({
+      calibratedAt: (/* @__PURE__ */ new Date()).toISOString(),
+      engineSource: "ts-parity-dixon-coles",
+      rho: -0.075,
+      totalFinishedMatches: finished.length,
+      ...tsCalibration
+    });
+  } catch (error) {
+    console.error("Nightly calibration failed:", error);
+    return res.status(500).json({ error: "Nightly calibration failed." });
   }
 });
 app.get("/api/soccerdata/config", (_req, res) => {
@@ -4084,11 +5440,7 @@ app.post("/api/soccerdata/sync", async (req, res) => {
     return res.status(500).json({ error: "SoccerData sync failed" });
   }
 });
-app.get("/api/tracker", (req, res) => {
-  const currentMonday = getCurrentWeekMondayIsoDate();
-  if (!trackerLedger.startDate || trackerLedger.startDate > currentMonday) {
-    trackerLedger.startDate = currentMonday;
-  }
+app.get("/api/tracker", (_req, res) => {
   trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
@@ -4117,7 +5469,7 @@ app.post("/api/tracker/slip", (req, res) => {
   });
   if (!added) {
     return res.status(400).json({
-      error: `Only today's (${trackerLedger.startDate}) and future games can be added to Won & Lost tracking.`
+      error: "At least one valid match selection is required to record a slip."
     });
   }
   trackerLedger = reconcileTrackerLedger(ledger, activeMatches);
@@ -4138,9 +5490,8 @@ app.delete("/api/tracker/slip/:id", (req, res) => {
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
 });
-app.post("/api/tracker/reset", (req, res) => {
-  const currentMonday = getCurrentWeekMondayIsoDate();
-  trackerLedger = reconcileTrackerLedger(createEmptyLedger(currentMonday), activeMatches);
+app.post("/api/tracker/reset", (_req, res) => {
+  trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
 });

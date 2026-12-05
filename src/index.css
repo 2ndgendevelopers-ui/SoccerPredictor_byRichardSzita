@@ -118,6 +118,26 @@
   }
 }
 
+@keyframes skeletonShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    #161a12 20%,
+    #22291b 50%,
+    #161a12 80%
+  );
+  background-size: 200% 100%;
+  animation: skeletonShimmer 1.5s ease-in-out infinite;
+}
+
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
@@ -130,7 +150,8 @@
   .animate-flat-reveal,
   .animate-cursor-blink,
   .loader,
-  .loader-lime {
+  .loader-lime,
+  .skeleton-shimmer {
     animation: none !important;
   }
   .flat-press,

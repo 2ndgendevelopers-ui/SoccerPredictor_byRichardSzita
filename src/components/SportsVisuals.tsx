@@ -8,6 +8,7 @@ import {
   PLAYER_DUEL_PHOTOS,
   type PlayerDuelPhoto,
 } from '../utils/teamMedia';
+import { DuelShowcaseSkeleton } from './SkeletonLoaders';
 
 export const MASCOT_ICON_SRC =
   '/assets/aistudio/Mascot_App_Icon_by_Dmitri_Litvinov_on_Dribbble_656e9a19.jpeg';
@@ -50,6 +51,7 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
   onLight = false,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const crestUrl = getTeamCrestUrl(name);
   const code = getTeamShortCode(name).slice(0, 3);
 
@@ -69,19 +71,28 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
   if (crestUrl && !imgFailed) {
     return (
       <div
-        className={`${dims} ${pad} rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden select-none ${
+        className={`${dims} ${pad} relative rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden select-none ${
           onLight
             ? 'bg-white/95 border border-black/10 shadow-sm'
             : 'bg-[#1F241A] border border-white/10'
         }`}
       >
+        {!imgLoaded && (
+          <span
+            className="absolute inset-0 rounded-full skeleton-shimmer"
+            aria-hidden="true"
+          />
+        )}
         <img
           src={crestUrl}
           alt={`${name} crest`}
           loading="eager"
           referrerPolicy="no-referrer"
+          onLoad={() => setImgLoaded(true)}
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-contain"
+          className={`relative z-10 w-full h-full object-contain transition-opacity duration-200 ${
+            imgLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
         />
       </div>
     );
@@ -110,6 +121,7 @@ interface LeagueEmblemProps {
 
 export const LeagueEmblem: React.FC<LeagueEmblemProps> = ({ league, size = 'sm' }) => {
   const [imgFailed, setImgFailed] = useState(false);
+  const [imgLoaded, setImgLoaded] = useState(false);
   const logoUrl = getLeagueLogoUrl(league);
   const dims = size === 'md' ? 'w-7 h-7 p-1' : 'w-5 h-5 p-0.5';
 
@@ -122,14 +134,20 @@ export const LeagueEmblem: React.FC<LeagueEmblemProps> = ({ league, size = 'sm' 
   }
 
   return (
-    <span className={`${dims} rounded-full bg-white inline-flex items-center justify-center overflow-hidden shrink-0`}>
+    <span className={`${dims} relative rounded-full bg-white inline-flex items-center justify-center overflow-hidden shrink-0`}>
+      {!imgLoaded && (
+        <span className="absolute inset-0 rounded-full skeleton-shimmer" aria-hidden="true" />
+      )}
       <img
         src={logoUrl}
         alt={league}
         loading="eager"
         referrerPolicy="no-referrer"
+        onLoad={() => setImgLoaded(true)}
         onError={() => setImgFailed(true)}
-        className="w-full h-full object-contain"
+        className={`relative z-10 w-full h-full object-contain transition-opacity duration-200 ${
+          imgLoaded ? 'opacity-100' : 'opacity-0'
+        }`}
       />
     </span>
   );
@@ -155,6 +173,7 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
   const [photoIdx, setPhotoIdx] = useState<number>(0);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [imgErrorMap, setImgErrorMap] = useState<Record<string, boolean>>({});
+  const [imgLoadedMap, setImgLoadedMap] = useState<Record<string, boolean>>({});
 
   const fetchLivePhotos = useCallback(async (forceRefresh = false) => {
     setIsRefreshing(true);
@@ -205,6 +224,7 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
 
   const currentPhoto = photos[photoIdx % photos.length] || PLAYER_DUEL_PHOTOS[0];
   const photoBroken = imgErrorMap[currentPhoto.id];
+  const photoLoaded = Boolean(imgLoadedMap[currentPhoto.id]);
 
   return (
     <div
@@ -212,6 +232,9 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
         variant === 'mobile' ? 'min-h-[420px]' : 'min-h-[430px] lg:min-h-[460px]'
       }`}
     >
+      {/* Skeleton loader until active duel image finishes decoding */}
+      {!photoBroken && !photoLoaded && <DuelShowcaseSkeleton />}
+
       {/* Background Player Duelling Photography (Live API + Google Curated Pool) */}
       {!photoBroken ? (
         <img
@@ -220,11 +243,14 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
           alt={`${match.homeTeam} vs ${match.awayTeam} - ${currentPhoto.caption}`}
           loading="eager"
           referrerPolicy="no-referrer"
+          onLoad={() => setImgLoadedMap(prev => ({ ...prev, [currentPhoto.id]: true }))}
           onError={() => {
             setImgErrorMap(prev => ({ ...prev, [currentPhoto.id]: true }));
             setPhotoIdx(prev => (prev + 1) % photos.length);
           }}
-          className="absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500"
+          className={`absolute inset-0 w-full h-full object-cover object-center transition-opacity duration-500 ${
+            photoLoaded ? 'opacity-100' : 'opacity-0'
+          }`}
         />
       ) : (
         <div className="absolute inset-0 bg-gradient-to-br from-[#1C2611] via-[#0F140B] to-[#0A0C08]" />

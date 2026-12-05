@@ -45,6 +45,126 @@ export interface Match {
     over25: number;
     btts: number;
   };
+  pillarContext?: {
+    homeRestDays?: number;
+    awayRestDays?: number;
+    homeXG5?: number;
+    awayXG5?: number;
+    homeAttack?: number;
+    homeDefense?: number;
+    awayAttack?: number;
+    awayDefense?: number;
+    stakes?: MatchStakes;
+  };
+}
+
+export type MatchStakes =
+  | 'STANDARD'
+  | 'TITLE_RACE'
+  | 'UCL_SPOT'
+  | 'RELEGATION'
+  | 'DERBY'
+  | 'DEAD_RUBBER';
+
+export interface AnalystContextOverride {
+  matchId: string;
+  homeRestDays?: number | null;
+  awayRestDays?: number | null;
+  homeTravelFatigue: number; // 0..1
+  awayTravelFatigue: number; // 0..1
+  homeMissingStriker: boolean;
+  homeMissingMidfield: boolean;
+  homeMissingDefense: boolean;
+  homeMissingGk: boolean;
+  awayMissingStriker: boolean;
+  awayMissingMidfield: boolean;
+  awayMissingDefense: boolean;
+  awayMissingGk: boolean;
+  stakes: MatchStakes;
+  openingOddsHome?: number | null;
+  openingOddsDraw?: number | null;
+  openingOddsAway?: number | null;
+  analystNote?: string;
+  updatedAt?: string;
+}
+
+export interface PillarAFeatures {
+  homeElo: number;
+  awayElo: number;
+  homeAttack: number;
+  homeDefense: number;
+  awayAttack: number;
+  awayDefense: number;
+  homeRollingXG5: number;
+  homeRollingXGA5: number;
+  homeRollingXG10: number;
+  homeRollingXGA10: number;
+  homeGoalsDelta5: number; // goalsFor - xG (positive = clinical/lucky regression risk)
+  awayRollingXG5: number;
+  awayRollingXGA5: number;
+  awayRollingXG10: number;
+  awayRollingXGA10: number;
+  awayGoalsDelta5: number;
+  matchesSampled: number;
+}
+
+export interface PillarBContext {
+  homeRestDays: number;
+  awayRestDays: number;
+  stakes: MatchStakes;
+  keyFactors: string[];
+  impliedHome: number;
+  impliedDraw: number;
+  impliedAway: number;
+  valueEdgeHome: number;
+  valueEdgeDraw: number;
+  valueEdgeAway: number;
+  bestValueMarket: 'HOME_WIN' | 'DRAW' | 'AWAY_WIN';
+  bestValueEdgePct: number;
+  lineMovementHomePct: number | null;
+}
+
+export interface ThreePillarMatchAnalysis {
+  matchId: string;
+  engineSource: 'python-fastapi' | 'ts-parity-dixon-coles';
+  rho: number;
+  confidenceTier: 'HIGH_CONVICTION' | 'SOLID_EDGE' | 'BALANCED' | 'HIGH_VARIANCE';
+  pillarA: PillarAFeatures;
+  pillarB: PillarBContext;
+  pillarC: {
+    expectedHomeGoals: number;
+    expectedAwayGoals: number;
+    homeWinProb: number;
+    drawProb: number;
+    awayWinProb: number;
+    dc1X: number;
+    dcX2: number;
+    dc12: number;
+    over15: number;
+    over25: number;
+    over35: number;
+    under25: number;
+    bttsYes: number;
+    fairOdds: { home: number; draw: number; away: number };
+    topScores: { score: string; prob: number }[];
+  };
+}
+
+export interface GeminiAnalystBrief {
+  headline: string;
+  verdict: 'STRONG_VALUE' | 'PLAYABLE_EDGE' | 'FAIR_LINE' | 'PASS_RISK';
+  confidenceLabel: string;
+  keyDrivers: string[];
+  riskWarnings: string[];
+  recommendedMarket: string;
+  generatedAt: string;
+}
+
+export interface ReliabilityBin {
+  bucket: string;
+  avgPredictedPct: number;
+  actualHitPct: number;
+  count: number;
 }
 
 export interface Team {
@@ -109,6 +229,7 @@ export interface BacktestParams {
   minEdgePercent: number; // e.g. 5% edge
   betSize: number; // Flat stake $
   initialBankroll: number;
+  trainSplitPct?: number; // e.g. 70% chronological split
 }
 
 export interface BacktestResult {
@@ -122,6 +243,13 @@ export interface BacktestResult {
   roi: number;
   maxDrawdown: number;
   equityCurve: { matchIndex: number; date: string; balance: number }[];
+  brierScore?: number;
+  logLoss?: number;
+  accuracy1X2Pct?: number;
+  splitDate?: string;
+  trainMatchesCount?: number;
+  validationMatchesCount?: number;
+  reliabilityBins?: ReliabilityBin[];
 }
 
 export interface LeagueConfigEntry {
@@ -329,3 +457,40 @@ export interface PosterFixture {
   source: 'football-data.org' | 'espn' | 'internal';
 }
 
+export interface AnalyzedBetLeg {
+  home_team: string;
+  away_team: string;
+  market: string;
+  selection: string;
+  odds: number | null;
+  confidence: 'high' | 'low';
+}
+
+export interface AnalyzedBetSlip {
+  slip_type: 'single' | 'accumulator' | 'system';
+  total_odds: number | null;
+  legs: AnalyzedBetLeg[];
+}
+
+export interface GeminiMissingLegAssessment {
+  legIndex: number;
+  home_team: string;
+  away_team: string;
+  estimated_win_prob: number;
+  is_high_chance: boolean;
+  verdict: 'PASS' | 'RISKY' | 'CONTRADICTS';
+  reasoning: string;
+  model_top_pick: {
+    market: string;
+    selection: string;
+    estimated_prob: number;
+  } | null;
+  better_alternative: {
+    action: 'SWAP' | 'REMOVE';
+    market: string;
+    selection: string;
+    estimated_prob: number;
+    estimated_odds: number | null;
+    rationale: string;
+  } | null;
+}

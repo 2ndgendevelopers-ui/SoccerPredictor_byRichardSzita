@@ -11,6 +11,7 @@ import {
   Plus,
   Search,
   RotateCcw,
+  Activity,
 } from 'lucide-react';
 import type {
   LeagueConfigEntry,
@@ -20,7 +21,7 @@ import type {
   Team,
 } from '../types/predictor';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
-import { ModernLoader } from './ModernLoader';
+import { DataHubSkeleton } from './SkeletonLoaders';
 
 interface SoccerDataHubProps {
   matches: Match[];
@@ -46,6 +47,18 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
   const [season, setSeason] = useState<string>('2627');
   const [noCache, setNoCache] = useState<boolean>(false);
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
+  const [isCalibrating, setIsCalibrating] = useState<boolean>(false);
+  const [nightlyCal, setNightlyCal] = useState<{
+    calibratedAt: string;
+    engineSource: string;
+    rho: number;
+    splitDate: string;
+    brierScore: number;
+    logLoss: number;
+    accuracy1X2Pct: number;
+    trainMatchesCount: number;
+    validationMatchesCount: number;
+  } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [teamMappings, setTeamMappings] = useState<Record<string, string[]>>({});
@@ -116,6 +129,33 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
       setErrorMsg(err instanceof Error ? err.message : 'Sync error');
     } finally {
       setIsSyncing(false);
+    }
+  };
+
+  const handleRunNightlyCalibration = async () => {
+    setIsCalibrating(true);
+    setErrorMsg(null);
+    try {
+      const res = await fetch('/api/calibrate/nightly', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ trainSplitPct: 70 }),
+      });
+      const rawText = await res.text();
+      let data: any = null;
+      try {
+        data = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data) {
+        throw new Error(data?.error || `Calibration failed (${res.status})`);
+      }
+      setNightlyCal(data);
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Nightly calibration error');
+    } finally {
+      setIsCalibrating(false);
     }
   };
 
@@ -214,6 +254,16 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
             </button>
 
             <button
+              type="button"
+              onClick={handleRunNightlyCalibration}
+              disabled={isCalibrating}
+              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-[#0E110B] hover:border-[#AEFF00] text-[#AEFF00] border border-[#AEFF00]/40 rounded-full cursor-pointer disabled:opacity-60"
+            >
+              <Activity className={`w-3.5 h-3.5 ${isCalibrating ? 'animate-pulse' : ''}`} />
+              {isCalibrating ? 'Calibrating...' : 'Run Nightly Calibration'}
+            </button>
+
+            <button
               onClick={handleReset}
               className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0E110B] hover:bg-white hover:text-[#0A0C08] text-white border border-[#262B20] rounded-full cursor-pointer"
             >
@@ -266,17 +316,41 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
           </div>
         )}
 
-        {isSyncing && (
-          <ModernLoader
-            title="Synchronizing SoccerData Repository"
-            subtitle="Fetching live fixtures, CSV results, updating Poisson λ ratings, and rebuilding cache..."
-            messages={[
-              'FETCHING GITHUB / FOOTBALL-DATA FEEDS...',
-              'PARSING CSV FIXTURES & RESULTS...',
-              'RECALCULATING CLUB ELO POWER RATINGS...',
-              'COMMITTING SYNCED MATCH ARCHIVE...',
-            ]}
-          />
+        {(isSyncing || isCalibrating) && <DataHubSkeleton />}
+
+        {nightlyCal && !isCalibrating && (
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-3 border-t border-[#262B20] text-xs font-mono tabular-nums">
+            <div className="bg-[#0E110B] p-3.5 rounded-2xl border border-[#AEFF00]/40">
+              <span className="text-[11px] text-[#8E9587] font-sans block">Calibration Engine</span>
+              <span className="text-xs font-bold text-[#AEFF00]">
+                {nightlyCal.engineSource === 'python-fastapi' ? 'Python FastAPI' : 'TS Parity'} (ρ={nightlyCal.rho})
+              </span>
+            </div>
+            <div className="bg-[#0E110B] p-3.5 rounded-2xl border border-[#262B20]">
+              <span className="text-[11px] text-[#8E9587] font-sans block">Brier Score</span>
+              <span className="font-sport text-xl font-extrabold text-[#AEFF00]">
+                {nightlyCal.brierScore.toFixed(4)}
+              </span>
+            </div>
+            <div className="bg-[#0E110B] p-3.5 rounded-2xl border border-[#262B20]">
+              <span className="text-[11px] text-[#8E9587] font-sans block">Log Loss</span>
+              <span className="font-sport text-xl font-extrabold text-white">
+                {nightlyCal.logLoss.toFixed(4)}
+              </span>
+            </div>
+            <div className="bg-[#0E110B] p-3.5 rounded-2xl border border-[#262B20]">
+              <span className="text-[11px] text-[#8E9587] font-sans block">Val 1X2 Acc</span>
+              <span className="font-sport text-xl font-extrabold text-white">
+                {nightlyCal.accuracy1X2Pct}%
+              </span>
+            </div>
+            <div className="bg-[#0E110B] p-3.5 rounded-2xl border border-[#262B20]">
+              <span className="text-[11px] text-[#8E9587] font-sans block">Cutoff Split</span>
+              <span className="text-xs font-bold text-white block mt-0.5">
+                {nightlyCal.splitDate} ({nightlyCal.trainMatchesCount}→{nightlyCal.validationMatchesCount})
+              </span>
+            </div>
+          </div>
         )}
 
         {lastSync && (

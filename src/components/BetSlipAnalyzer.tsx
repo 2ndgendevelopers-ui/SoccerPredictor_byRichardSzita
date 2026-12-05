@@ -1,0 +1,1736 @@
+import React, { useState, useRef, useMemo } from 'react';
+import {
+  Upload,
+  ScanLine,
+  CheckCircle2,
+  AlertTriangle,
+  Sparkles,
+  Copy,
+  Check,
+  Trash2,
+  ArrowRight,
+  ArrowLeft,
+  ChevronDown,
+  ChevronUp,
+  ImageIcon,
+  ShieldAlert,
+  ShieldCheck,
+  Plus,
+  Wand2,
+  SlidersHorizontal,
+  Smartphone,
+  Cpu,
+} from 'lucide-react';
+import type {
+  AnalyzedBetLeg,
+  AnalyzedBetSlip,
+  GeminiMissingLegAssessment,
+  Match,
+  SlipLeg,
+  Team,
+} from '../types/predictor';
+import {
+  buildSlipOptimizationReport,
+  findPredictorMatchForLeg,
+} from '../utils/slipOptimizer';
+import { buildLegFromMatch } from '../utils/predictionEngine';
+import { ClubCrest } from './SportsVisuals';
+import { SkeletonBlock } from './SkeletonLoaders';
+
+interface BetSlipAnalyzerProps {
+  matches: Match[];
+  teams: Team[];
+  onImportToSlipBuilder: (legs: SlipLeg[]) => void;
+}
+
+type AnalyzerStep = 'UPLOAD' | 'CONFIRM' | 'REPORT';
+
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+const MARKET_PRESETS = [
+  '1X2',
+  'Double Chance',
+  'Over/Under 1.5',
+  'Over/Under 2.5',
+  'Over/Under 3.5',
+  'Both Teams To Score',
+];
+
+function formatBytes(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
+  matches,
+  teams,
+  onImportToSlipBuilder,
+}) => {
+  const [step, setStep] = useState<AnalyzerStep>('UPLOAD');
+  const [selectedFile, setSelectedFile] = useState<{
+    name: string;
+    mimeType: string;
+    size: number;
+    dataUrl: string;
+  } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+  const [isAnalyzingImage, setIsAnalyzingImage] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [editableSlip, setEditableSlip] = useState<AnalyzedBetSlip | null>(null);
+  const [geminiAssessments, setGeminiAssessments] = useState<
+    Map<number, GeminiMissingLegAssessment>
+  >(() => new Map());
+  const [isEvaluatingMissing, setIsEvaluatingMissing] = useState(false);
+  const [geminiError, setGeminiError] = useState<string | null>(null);
+
+  const [showRawJson, setShowRawJson] = useState(false);
+  const [copiedJson, setCopiedJson] = useState(false);
+  const [copiedOptimized, setCopiedOptimized] = useState(false);
+
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const teamsMap = useMemo(() => {
+    const map = new Map<string, Team>();
+    teams.forEach(t => map.set(t.name, t));
+    return map;
+  }, [teams]);
+
+  const sortedTeamNames = useMemo(
+    () => Array.from(new Set(teams.map(t => t.name))).sort(),
+    [teams]
+  );
+
+  const readImageFile = (file: File) => {
+    setErrorMsg(null);
+
+    const normalizedType = file.type === 'image/jpg' ? 'image/jpeg' : file.type;
+    if (!ALLOWED_TYPES.has(normalizedType)) {
+      setErrorMsg('Please upload a PNG, JPG/JPEG, or WEBP image of your bet slip.');
+      return;
+    }
+
+    if (file.size > MAX_FILE_BYTES) {
+      setErrorMsg(`Image size (${formatBytes(file.size)}) exceeds the 5MB upload limit.`);
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        setSelectedFile({
+          name: file.name || 'bet-slip-screenshot.png',
+          mimeType: normalizedType,
+          size: file.size,
+          dataUrl: reader.result,
+        });
+      }
+    };
+    reader.onerror = () => {
+      setErrorMsg('Unable to read the selected image file.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleFileInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) readImageFile(file);
+  };
+
+  const handleDrop = (e: React.DragEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    setIsDragging(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) readImageFile(file);
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const items = Array.from(e.clipboardData.items);
+    const imgItem = items.find(i => i.type.startsWith('image/'));
+    const file = imgItem?.getAsFile();
+    if (file) {
+      readImageFile(file);
+      if (step !== 'UPLOAD') setStep('UPLOAD');
+    }
+  };
+
+  const handleResetAll = () => {
+    setSelectedFile(null);
+    setEditableSlip(null);
+    setGeminiAssessments(new Map());
+    setGeminiError(null);
+    setErrorMsg(null);
+    setShowRawJson(false);
+    setStep('UPLOAD');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  };
+
+  const handleAnalyzeUpload = async () => {
+    if (!selectedFile) return;
+    setIsAnalyzingImage(true);
+    setErrorMsg(null);
+    setGeminiAssessments(new Map());
+    setGeminiError(null);
+
+    try {
+      const res = await fetch('/api/bet-slip/analyze', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          imageBase64: selectedFile.dataUrl,
+          mimeType: selectedFile.mimeType,
+        }),
+      });
+
+      const rawText = await res.text();
+      let payload: unknown = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      if (!res.ok) {
+        const errPayload = payload as { error?: string } | null;
+        throw new Error(errPayload?.error || `Analysis failed (HTTP ${res.status}).`);
+      }
+
+      if (
+        !payload ||
+        typeof payload !== 'object' ||
+        !Array.isArray((payload as AnalyzedBetSlip).legs)
+      ) {
+        throw new Error('Unexpected response format from slip analyzer.');
+      }
+
+      setEditableSlip(payload as AnalyzedBetSlip);
+      setStep('CONFIRM');
+    } catch (err: unknown) {
+      setErrorMsg(err instanceof Error ? err.message : 'Unable to analyze bet slip image.');
+    } finally {
+      setIsAnalyzingImage(false);
+    }
+  };
+
+  const handleStartManualSlip = () => {
+    setErrorMsg(null);
+    setGeminiAssessments(new Map());
+    setGeminiError(null);
+    setEditableSlip({
+      slip_type: 'accumulator',
+      total_odds: null,
+      legs: [
+        {
+          home_team: '',
+          away_team: '',
+          market: '1X2',
+          selection: 'Home',
+          odds: null,
+          confidence: 'high',
+        },
+      ],
+    });
+    setStep('CONFIRM');
+  };
+
+  const updateLegField = <K extends keyof AnalyzedBetLeg>(
+    index: number,
+    field: K,
+    value: AnalyzedBetLeg[K]
+  ) => {
+    setEditableSlip(prev => {
+      if (!prev) return prev;
+      const nextLegs = prev.legs.map((l, i) =>
+        i === index ? { ...l, [field]: value } : l
+      );
+      return {
+        ...prev,
+        slip_type:
+          nextLegs.length <= 1
+            ? 'single'
+            : prev.slip_type === 'single'
+            ? 'accumulator'
+            : prev.slip_type,
+        legs: nextLegs,
+      };
+    });
+    if (field !== 'confidence') {
+      setGeminiAssessments(prev => {
+        if (!prev.has(index)) return prev;
+        const copy = new Map(prev);
+        copy.delete(index);
+        return copy;
+      });
+    }
+  };
+
+  const removeLegAt = (index: number) => {
+    setEditableSlip(prev => {
+      if (!prev) return prev;
+      const nextLegs = prev.legs.filter((_, i) => i !== index);
+      return {
+        ...prev,
+        slip_type: nextLegs.length <= 1 ? 'single' : prev.slip_type,
+        legs: nextLegs,
+      };
+    });
+    // Re-index Gemini assessment keys after removal
+    setGeminiAssessments(prev => {
+      const next = new Map<number, GeminiMissingLegAssessment>();
+      for (const [k, v] of prev.entries()) {
+        if (k < index) next.set(k, v);
+        else if (k > index) next.set(k - 1, { ...v, legIndex: k - 1 });
+      }
+      return next;
+    });
+  };
+
+  const addEmptyLeg = () => {
+    setEditableSlip(prev => {
+      const base: AnalyzedBetSlip = prev ?? {
+        slip_type: 'single',
+        total_odds: null,
+        legs: [],
+      };
+      const nextLegs: AnalyzedBetLeg[] = [
+        ...base.legs,
+        {
+          home_team: '',
+          away_team: '',
+          market: '1X2',
+          selection: 'Home',
+          odds: null,
+          confidence: 'high',
+        },
+      ];
+      return {
+        ...base,
+        slip_type: nextLegs.length > 1 ? 'accumulator' : 'single',
+        legs: nextLegs,
+      };
+    });
+  };
+
+  /**
+   * Step 2 -> Step 3:
+   * 1. Predictor ML evaluates every game available in matches/teams locally.
+   * 2. ONLY legs missing from Predictor ML are sent to Gemini (/api/bet-slip/optimize-missing).
+   */
+  const handleRunHybridOptimization = async () => {
+    if (!editableSlip || editableSlip.legs.length === 0) return;
+
+    setGeminiError(null);
+    setStep('REPORT');
+
+    const missingLegsPayload: Array<{
+      legIndex: number;
+      home_team: string;
+      away_team: string;
+      market: string;
+      selection: string;
+      odds: number | null;
+    }> = [];
+
+    editableSlip.legs.forEach((leg, idx) => {
+      const mlCheck = findPredictorMatchForLeg(leg, matches, teams);
+      if (!mlCheck.coveredByML && !geminiAssessments.has(idx)) {
+        missingLegsPayload.push({
+          legIndex: idx,
+          home_team: leg.home_team,
+          away_team: leg.away_team,
+          market: leg.market,
+          selection: leg.selection,
+          odds: leg.odds,
+        });
+      }
+    });
+
+    if (missingLegsPayload.length === 0) {
+      return; // All legs covered by Predictor ML (or already evaluated)
+    }
+
+    setIsEvaluatingMissing(true);
+    try {
+      const res = await fetch('/api/bet-slip/optimize-missing', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ legs: missingLegsPayload }),
+      });
+
+      const rawText = await res.text();
+      let payload: unknown = null;
+      try {
+        payload = rawText ? JSON.parse(rawText) : null;
+      } catch {
+        payload = null;
+      }
+
+      if (!res.ok) {
+        const errPayload = payload as { error?: string } | null;
+        throw new Error(
+          errPayload?.error || `AI evaluation failed for unmatched games (HTTP ${res.status}).`
+        );
+      }
+
+      const data = payload as { assessments?: GeminiMissingLegAssessment[] } | null;
+      if (data && Array.isArray(data.assessments)) {
+        setGeminiAssessments(prev => {
+          const next = new Map(prev);
+          for (const a of data.assessments!) {
+            next.set(a.legIndex, a);
+          }
+          return next;
+        });
+      }
+    } catch (err: unknown) {
+      setGeminiError(
+        err instanceof Error
+          ? err.message
+          : 'Unable to evaluate off-archive fixtures with Gemini AI.'
+      );
+    } finally {
+      setIsEvaluatingMissing(false);
+    }
+  };
+
+  // Compute unified optimization report combining Predictor ML + Gemini AI assessments
+  const report = useMemo(() => {
+    if (!editableSlip) return null;
+    return buildSlipOptimizationReport(
+      editableSlip,
+      matches,
+      teams,
+      teamsMap,
+      geminiAssessments
+    );
+  }, [editableSlip, matches, teams, teamsMap, geminiAssessments]);
+
+  const applyRecommendedSwap = (legIndex: number) => {
+    if (!report) return;
+    const item = report.legAnalyses[legIndex];
+    if (!item?.recommendedAction) return;
+
+    if (item.recommendedAction.type === 'REMOVE') {
+      removeLegAt(legIndex);
+      return;
+    }
+
+    const act = item.recommendedAction;
+    setEditableSlip(prev => {
+      if (!prev) return prev;
+      const nextLegs = prev.legs.map((l, i) =>
+        i === legIndex
+          ? {
+              ...l,
+              market: act.marketName,
+              selection: act.selection,
+              odds: act.odds,
+              confidence: 'high' as const,
+            }
+          : l
+      );
+      return {
+        ...prev,
+        total_odds: null,
+        legs: nextLegs,
+      };
+    });
+
+    // If this leg was evaluated by Gemini, update its cached assessment so UI reflects the applied pass
+    if (geminiAssessments.has(legIndex)) {
+      setGeminiAssessments(prev => {
+        const next = new Map(prev);
+        const existing = next.get(legIndex);
+        if (existing) {
+          next.set(legIndex, {
+            ...existing,
+            estimated_win_prob: act.prob,
+            is_high_chance: act.prob >= 64,
+            verdict: act.prob >= 64 ? 'PASS' : 'RISKY',
+            reasoning: `Applied safer option (${act.marketName}: ${act.selection}).`,
+            better_alternative: null,
+          });
+        }
+        return next;
+      });
+    }
+  };
+
+  const applyAllRecommendations = () => {
+    if (!report) return;
+
+    const updatedGemini = new Map<number, GeminiMissingLegAssessment>();
+    let newIndex = 0;
+
+    for (const item of report.legAnalyses) {
+      if (item.recommendedAction?.type === 'REMOVE') continue;
+
+      if (item.analysisSource === 'GEMINI_AI') {
+        const prevGem = geminiAssessments.get(item.index);
+        if (prevGem) {
+          if (item.recommendedAction?.type === 'SWAP') {
+            const act = item.recommendedAction;
+            updatedGemini.set(newIndex, {
+              ...prevGem,
+              legIndex: newIndex,
+              estimated_win_prob: act.prob,
+              is_high_chance: act.prob >= 64,
+              verdict: act.prob >= 64 ? 'PASS' : 'RISKY',
+              reasoning: `Applied recommended upgrade (${act.marketName}: ${act.selection}).`,
+              better_alternative: null,
+            });
+          } else {
+            updatedGemini.set(newIndex, { ...prevGem, legIndex: newIndex });
+          }
+        }
+      }
+      newIndex++;
+    }
+
+    setGeminiAssessments(updatedGemini);
+    setEditableSlip(prev => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        slip_type: report.optimizedLegs.length <= 1 ? 'single' : prev.slip_type,
+        total_odds: report.optimizedOdds,
+        legs: report.optimizedLegs,
+      };
+    });
+  };
+
+  const handleCopyOptimizedSummary = async () => {
+    if (!report) return;
+    try {
+      await navigator.clipboard.writeText(report.optimizedSummaryText);
+      setCopiedOptimized(true);
+      setTimeout(() => setCopiedOptimized(false), 2500);
+    } catch {
+      // Clipboard fallback ignored
+    }
+  };
+
+  const handleCopyJson = async () => {
+    if (!editableSlip) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(editableSlip, null, 2));
+      setCopiedJson(true);
+      setTimeout(() => setCopiedJson(false), 2000);
+    } catch {
+      // Clipboard fallback ignored
+    }
+  };
+
+  const handleLoadIntoSlipBuilder = (useOptimized: boolean) => {
+    if (!report) return;
+    if (!useOptimized) {
+      const legs = report.legAnalyses
+        .map(a => a.importableLeg)
+        .filter((l): l is SlipLeg => Boolean(l));
+      if (legs.length > 0) onImportToSlipBuilder(legs);
+      return;
+    }
+
+    const builtLegs: SlipLeg[] = [];
+    for (const item of report.legAnalyses) {
+      if (item.recommendedAction?.type === 'REMOVE') continue;
+      if (item.matchedMatch) {
+        if (item.recommendedAction?.type === 'SWAP' && item.recommendedAction.targetMarket) {
+          builtLegs.push(
+            buildLegFromMatch(item.matchedMatch, item.recommendedAction.targetMarket)
+          );
+        } else if (item.importableLeg) {
+          builtLegs.push(item.importableLeg);
+        }
+      }
+    }
+    if (builtLegs.length > 0) {
+      onImportToSlipBuilder(builtLegs);
+    }
+  };
+
+  const lowConfidenceCount = useMemo(
+    () => editableSlip?.legs.filter(l => l.confidence === 'low').length ?? 0,
+    [editableSlip]
+  );
+
+  const importableCurrentCount = useMemo(
+    () => report?.legAnalyses.filter(a => a.importableLeg !== null).length ?? 0,
+    [report]
+  );
+
+  const mlConfirmCoverage = useMemo(() => {
+    if (!editableSlip) return { ml: 0, missing: 0 };
+    let ml = 0;
+    let missing = 0;
+    for (const leg of editableSlip.legs) {
+      if (findPredictorMatchForLeg(leg, matches, teams).coveredByML) ml++;
+      else missing++;
+    }
+    return { ml, missing };
+  }, [editableSlip, matches, teams]);
+
+  const steps: { id: AnalyzerStep; num: string; label: string; enabled: boolean }[] = [
+    { id: 'UPLOAD', num: '01', label: 'Upload Slip', enabled: true },
+    { id: 'CONFIRM', num: '02', label: 'Confirm & Edit', enabled: Boolean(editableSlip) },
+    {
+      id: 'REPORT',
+      num: '03',
+      label: 'Optimization Report',
+      enabled: Boolean(editableSlip && editableSlip.legs.length > 0),
+    },
+  ];
+
+  return (
+    <div className="space-y-6 animate-flat-reveal" onPaste={handlePaste}>
+      <datalist id="predictor-team-names">
+        {sortedTeamNames.map(name => (
+          <option key={name} value={name} />
+        ))}
+      </datalist>
+
+      {/* Top Header & Step Indicator */}
+      <section className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 sm:p-6 space-y-5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h1 className="font-sport text-2xl sm:text-3xl font-black text-white tracking-tight">
+              Bet Slip Analyzer &amp; Optimizer
+            </h1>
+            <p className="text-xs sm:text-sm text-[#8E9587] max-w-2xl">
+              Analyzes matched fixtures directly with our Poisson &amp; ELO Predictor ML, and brings in Gemini AI only for off-archive games to give a clear pass or build a stronger ticket.
+            </p>
+          </div>
+
+          {selectedFile || editableSlip ? (
+            <button
+              type="button"
+              onClick={handleResetAll}
+              className="px-4 py-2.5 rounded-xl bg-[#0B0E08] hover:bg-[#1A2014] border border-[#262B20] text-xs font-bold text-[#C8CEC0] hover:text-white flex items-center gap-2 cursor-pointer self-start lg:self-auto shrink-0"
+            >
+              <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+              <span>Start Over</span>
+            </button>
+          ) : null}
+        </div>
+
+        {/* Interactive 3-Step Bar */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#242D1C]">
+          {steps.map(s => {
+            const active = step === s.id;
+            return (
+              <button
+                key={s.id}
+                type="button"
+                disabled={!s.enabled}
+                onClick={() => {
+                  if (!s.enabled) return;
+                  if (s.id === 'REPORT') void handleRunHybridOptimization();
+                  else setStep(s.id);
+                }}
+                className={`min-h-[44px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-colors ${
+                  active
+                    ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold cursor-pointer'
+                    : s.enabled
+                    ? 'bg-[#0B0E08] text-white border-[#262B20] hover:border-[#AEFF00]/60 cursor-pointer'
+                    : 'bg-[#0B0E08]/60 text-[#6D7466] border-[#1D2218] cursor-not-allowed'
+                }`}
+              >
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    className={`font-mono text-xs font-extrabold tabular-nums ${
+                      active ? 'text-[#0A0C08]' : 'text-[#AEFF00]'
+                    }`}
+                  >
+                    {s.num}
+                  </span>
+                  <span className="text-xs sm:text-sm font-bold truncate">{s.label}</span>
+                </div>
+                {s.id === 'CONFIRM' && lowConfidenceCount > 0 && (
+                  <span
+                    className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                      active
+                        ? 'bg-[#0A0C08] text-amber-300'
+                        : 'bg-amber-500/20 text-amber-300'
+                    }`}
+                  >
+                    {lowConfidenceCount} review
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* ==================== STEP 1: UPLOAD SCREEN ==================== */}
+      {step === 'UPLOAD' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 sm:p-6 space-y-4">
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              onChange={handleFileInput}
+              className="hidden"
+            />
+
+            {!selectedFile ? (
+              <div
+                onDragOver={e => {
+                  e.preventDefault();
+                  setIsDragging(true);
+                }}
+                onDragLeave={() => setIsDragging(false)}
+                onDrop={handleDrop}
+                className={`rounded-3xl border-2 border-dashed p-7 sm:p-10 text-center transition-colors flex flex-col items-center justify-center gap-4 min-h-[320px] ${
+                  isDragging
+                    ? 'border-[#AEFF00] bg-[#182012]'
+                    : 'border-[#2B3620] bg-[#0B0E08] hover:border-[#AEFF00]/60'
+                }`}
+              >
+                <div className="w-16 h-16 rounded-2xl bg-[#151A10] border border-[#2B3620] flex items-center justify-center text-[#AEFF00]">
+                  <Upload className="w-7 h-7" />
+                </div>
+
+                <div className="space-y-1.5 max-w-md">
+                  <h2 className="font-sport text-lg sm:text-xl font-bold text-white">
+                    Upload or Drag Your Bet Slip Screenshot
+                  </h2>
+                  <p className="text-xs text-[#8E9587] leading-relaxed">
+                    Drop an image here, paste with Ctrl+V, or tap the upload button below. Supports PNG, JPG, and WEBP up to 5MB.
+                  </p>
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto pt-1">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="flat-press min-h-[46px] px-6 py-3 rounded-2xl bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                  >
+                    <Smartphone className="w-4 h-4" />
+                    <span>Upload Mobile Screenshot</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleStartManualSlip}
+                    className="min-h-[46px] px-5 py-3 rounded-2xl bg-[#151A10] hover:bg-[#1E2517] border border-[#2B3620] text-xs font-bold text-white cursor-pointer"
+                  >
+                    Enter Legs Manually
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-2 text-xs text-[#8E9587]">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ImageIcon className="w-4 h-4 text-[#AEFF00] shrink-0" />
+                    <span className="font-semibold text-white truncate">{selectedFile.name}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono tabular-nums shrink-0">
+                      {formatBytes(selectedFile.size)}
+                    </span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isAnalyzingImage}
+                    className="text-xs font-bold text-[#AEFF00] hover:underline cursor-pointer shrink-0"
+                  >
+                    Replace Photo
+                  </button>
+                </div>
+
+                <div className="rounded-2xl bg-[#0B0E08] border border-[#222A1A] overflow-hidden flex items-center justify-center p-3">
+                  <img
+                    src={selectedFile.dataUrl}
+                    alt="Uploaded bet slip preview"
+                    className="max-h-[420px] w-auto object-contain rounded-xl"
+                  />
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    disabled={isAnalyzingImage}
+                    className="min-h-[46px] px-5 py-3 rounded-2xl bg-[#151A10] hover:bg-[#1E2517] border border-[#2B3620] text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                  >
+                    Choose Different Screenshot
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleAnalyzeUpload}
+                    disabled={isAnalyzingImage}
+                    className="flex-1 flat-press min-h-[46px] px-6 py-3 rounded-2xl bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                  >
+                    <ScanLine className={`w-4 h-4 ${isAnalyzingImage ? 'animate-pulse' : ''}`} />
+                    <span>{isAnalyzingImage ? 'Extracting Bet Legs...' : 'Extract Bet Legs'}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {errorMsg && (
+              <div
+                role="alert"
+                className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-300 flex items-start gap-2.5"
+              >
+                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 space-y-4">
+            {isAnalyzingImage ? (
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 space-y-4" aria-busy="true">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#AEFF00]">
+                  <ScanLine className="w-4 h-4 animate-pulse" />
+                  <span>Scanning ticket legs &amp; odds...</span>
+                </div>
+                <div className="space-y-3">
+                  {Array.from({ length: 3 }).map((_, i) => (
+                    <div key={i} className="bg-[#0B0E08] border border-[#222A1A] rounded-2xl p-4 space-y-2.5">
+                      <SkeletonBlock className="w-44 h-4 rounded-full" />
+                      <SkeletonBlock className="w-60 h-3.5 rounded-full" />
+                      <SkeletonBlock className="w-28 h-3 rounded-full" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-6 space-y-4">
+                <div className="w-11 h-11 rounded-2xl bg-[#151A10] border border-[#2B3620] flex items-center justify-center text-[#AEFF00]">
+                  <Cpu className="w-5 h-5" />
+                </div>
+                <h3 className="font-sport text-lg font-bold text-white">
+                  Predictor ML + Gemini Hand-in-Hand
+                </h3>
+                <ol className="space-y-3 text-xs text-[#C8CEC0] leading-relaxed">
+                  <li>
+                    <strong className="text-white">1. Predictor ML First:</strong> Every fixture covered in our Poisson xG &amp; ELO database is scored strictly by our quantitative model.
+                  </li>
+                  <li>
+                    <strong className="text-white">2. Gemini for Off-Archive Games Only:</strong> Any cup or external league matches missing from the predictor are analyzed by Gemini AI to fill the gap.
+                  </li>
+                  <li>
+                    <strong className="text-white">3. Clear Pass or Better Slip:</strong> If both conclude your ticket has a high chance of winning, you get a Clear Pass. Otherwise, they work together to build a stronger replacement slip.
+                  </li>
+                </ol>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== STEP 2: CONFIRM & EDIT LEGS ==================== */}
+      {step === 'CONFIRM' && editableSlip && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Sticky Screenshot Reference & Slip Metadata */}
+          <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-20">
+            {selectedFile && (
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-4 space-y-3">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-sport font-bold text-white">Uploaded Slip Reference</span>
+                  <button
+                    type="button"
+                    onClick={() => setStep('UPLOAD')}
+                    className="text-[#AEFF00] font-semibold hover:underline cursor-pointer"
+                  >
+                    Change Image
+                  </button>
+                </div>
+                <div className="rounded-2xl bg-[#0B0E08] border border-[#222A1A] p-2 flex items-center justify-center">
+                  <img
+                    src={selectedFile.dataUrl}
+                    alt="Uploaded bet slip"
+                    className="max-h-[300px] w-auto object-contain rounded-xl"
+                  />
+                </div>
+              </div>
+            )}
+
+            <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 space-y-4">
+              <h3 className="font-sport text-sm font-bold uppercase tracking-wider text-white">
+                Ticket &amp; Engine Coverage
+              </h3>
+
+              {/* Engine Routing Preview */}
+              <div className="rounded-2xl bg-[#0B0E08] border border-[#222A1A] p-3.5 space-y-1.5 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="text-[#8E9587]">Predictor ML Ready:</span>
+                  <span className="font-mono font-bold text-[#AEFF00] tabular-nums">
+                    {mlConfirmCoverage.ml} {mlConfirmCoverage.ml === 1 ? 'leg' : 'legs'}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#8E9587]">Gemini Fallback Needed:</span>
+                  <span className="font-mono font-bold text-white tabular-nums">
+                    {mlConfirmCoverage.missing}{' '}
+                    {mlConfirmCoverage.missing === 1 ? 'leg' : 'legs'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-3 text-xs">
+                <div className="space-y-1.5">
+                  <label className="text-[#8E9587] font-semibold block">Slip Type</label>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['single', 'accumulator', 'system'] as const).map(t => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() =>
+                          setEditableSlip(prev => (prev ? { ...prev, slip_type: t } : prev))
+                        }
+                        className={`py-2 px-2 rounded-xl border capitalize font-bold cursor-pointer ${
+                          editableSlip.slip_type === t
+                            ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00]'
+                            : 'bg-[#0B0E08] text-[#8E9587] border-[#262B20] hover:text-white'
+                        }`}
+                      >
+                        {t}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="text-[#8E9587] font-semibold block">
+                    Total Ticket Odds (optional)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    value={editableSlip.total_odds ?? ''}
+                    onChange={e => {
+                      const val = e.target.value ? parseFloat(e.target.value) : null;
+                      setEditableSlip(prev =>
+                        prev
+                          ? {
+                              ...prev,
+                              total_odds: val !== null && Number.isFinite(val) ? val : null,
+                            }
+                          : prev
+                      );
+                    }}
+                    placeholder="Auto from legs"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0E08] border border-[#262B20] text-white font-mono text-xs focus:outline-none focus:border-[#AEFF00]"
+                  />
+                </div>
+              </div>
+
+              {lowConfidenceCount > 0 && (
+                <div className="rounded-2xl bg-amber-400/10 border border-amber-400/50 p-3 text-xs text-amber-200 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                  <span>
+                    {lowConfidenceCount}{' '}
+                    {lowConfidenceCount === 1 ? 'leg is' : 'legs are'} marked low confidence and highlighted in yellow. Please verify team names and selections.
+                  </span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                disabled={editableSlip.legs.length === 0}
+                onClick={handleRunHybridOptimization}
+                className="w-full flat-press min-h-[48px] px-5 py-3.5 rounded-2xl bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+              >
+                <Wand2 className="w-4 h-4" />
+                <span>Analyze &amp; Optimize Slip ({editableSlip.legs.length})</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Right Editable Leg Cards */}
+          <div className="lg:col-span-8 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-sport text-xl font-bold text-white">
+                  Confirm Extracted Legs ({editableSlip.legs.length})
+                </h2>
+                <p className="text-xs text-[#8E9587]">
+                  Edit any misread team names or picks. Matched clubs route to Predictor ML; unmatched fixtures automatically use Gemini AI.
+                </p>
+              </div>
+
+              <button
+                type="button"
+                onClick={addEmptyLeg}
+                className="px-4 py-2.5 rounded-xl bg-[#151A10] hover:bg-[#1E2517] border border-[#2B3620] text-xs font-bold text-[#AEFF00] flex items-center gap-1.5 cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Leg</span>
+              </button>
+            </div>
+
+            {editableSlip.legs.length === 0 ? (
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-8 text-center space-y-3">
+                <ShieldAlert className="w-8 h-8 text-amber-400 mx-auto" />
+                <h3 className="font-sport text-base font-bold text-white">
+                  No Legs in This Slip Yet
+                </h3>
+                <p className="text-xs text-[#8E9587] max-w-md mx-auto">
+                  The uploaded image returned zero selections, or all legs were removed. Upload a clearer screenshot or add a leg manually.
+                </p>
+                <div className="flex justify-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setStep('UPLOAD')}
+                    className="px-4 py-2.5 rounded-xl bg-[#151A10] border border-[#2B3620] text-xs font-bold text-white cursor-pointer"
+                  >
+                    Upload Another Image
+                  </button>
+                  <button
+                    type="button"
+                    onClick={addEmptyLeg}
+                    className="px-4 py-2.5 rounded-xl bg-[#AEFF00] text-[#0A0C08] text-xs font-black cursor-pointer"
+                  >
+                    + Add Leg Manually
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-3.5">
+                {editableSlip.legs.map((leg, idx) => {
+                  const isLow = leg.confidence === 'low';
+                  const mlCheck = findPredictorMatchForLeg(leg, matches, teams);
+
+                  return (
+                    <div
+                      key={idx}
+                      className={`rounded-3xl p-4 sm:p-5 space-y-4 border transition-colors ${
+                        isLow
+                          ? 'bg-amber-500/[0.08] border-amber-400/80 shadow-[0_0_20px_rgba(251,191,36,0.12)]'
+                          : 'bg-[#12160E] border-[#242D1C]'
+                      }`}
+                    >
+                      {/* Top Card Bar */}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs">
+                          <span className="font-mono font-extrabold text-[#AEFF00] tabular-nums">
+                            Leg {idx + 1}
+                          </span>
+                          <span aria-hidden="true" className="text-[#6D7466]">
+                            ·
+                          </span>
+                          {mlCheck.coveredByML ? (
+                            <span className="text-[#AEFF00] font-semibold">
+                              Predictor ML:{' '}
+                              {mlCheck.matchedMatch
+                                ? `${mlCheck.matchedMatch.homeTeam} vs ${mlCheck.matchedMatch.awayTeam}`
+                                : `${mlCheck.homeMatchedTeam?.name} vs ${mlCheck.awayMatchedTeam?.name}`}
+                            </span>
+                          ) : (
+                            <span className="text-[#C8CEC0] font-semibold">
+                              Off-Archive Game → Gemini AI Fallback
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {isLow ? (
+                            <button
+                              type="button"
+                              onClick={() => updateLegField(idx, 'confidence', 'high')}
+                              className="px-3 py-1 rounded-full bg-amber-400 text-[#0A0C08] font-mono text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                              title="Click after verifying this leg's details"
+                            >
+                              <AlertTriangle className="w-3.5 h-3.5" />
+                              <span>Low Confidence · Mark Verified</span>
+                            </button>
+                          ) : (
+                            <span className="text-[#AEFF00] font-mono text-[11px] font-bold flex items-center gap-1">
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>Verified</span>
+                            </span>
+                          )}
+
+                          <button
+                            type="button"
+                            onClick={() => removeLegAt(idx)}
+                            aria-label={`Remove leg ${idx + 1}`}
+                            className="p-1.5 rounded-lg text-[#8E9587] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+
+                      {/* Editable Fields */}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-[#8E9587] font-semibold block">
+                            Home Team
+                          </label>
+                          <input
+                            type="text"
+                            list="predictor-team-names"
+                            value={leg.home_team}
+                            onChange={e => updateLegField(idx, 'home_team', e.target.value)}
+                            placeholder="e.g. Arsenal"
+                            className={`w-full px-3.5 py-2.5 rounded-xl bg-[#0B0E08] border text-white text-xs focus:outline-none ${
+                              isLow
+                                ? 'border-amber-400/60 focus:border-amber-300'
+                                : 'border-[#262B20] focus:border-[#AEFF00]'
+                            }`}
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[11px] text-[#8E9587] font-semibold block">
+                            Away Team
+                          </label>
+                          <input
+                            type="text"
+                            list="predictor-team-names"
+                            value={leg.away_team}
+                            onChange={e => updateLegField(idx, 'away_team', e.target.value)}
+                            placeholder="e.g. Chelsea"
+                            className={`w-full px-3.5 py-2.5 rounded-xl bg-[#0B0E08] border text-white text-xs focus:outline-none ${
+                              isLow
+                                ? 'border-amber-400/60 focus:border-amber-300'
+                                : 'border-[#262B20] focus:border-[#AEFF00]'
+                            }`}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
+                        <div className="sm:col-span-5 space-y-1">
+                          <label className="text-[11px] text-[#8E9587] font-semibold block">
+                            Market
+                          </label>
+                          <input
+                            type="text"
+                            list={`market-presets-${idx}`}
+                            value={leg.market}
+                            onChange={e => updateLegField(idx, 'market', e.target.value)}
+                            placeholder="e.g. 1X2, Double Chance, Over 2.5"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0E08] border border-[#262B20] text-white text-xs focus:outline-none focus:border-[#AEFF00]"
+                          />
+                          <datalist id={`market-presets-${idx}`}>
+                            {MARKET_PRESETS.map(m => (
+                              <option key={m} value={m} />
+                            ))}
+                          </datalist>
+                        </div>
+
+                        <div className="sm:col-span-4 space-y-1">
+                          <label className="text-[11px] text-[#8E9587] font-semibold block">
+                            Selection / Pick
+                          </label>
+                          <input
+                            type="text"
+                            value={leg.selection}
+                            onChange={e => updateLegField(idx, 'selection', e.target.value)}
+                            placeholder="e.g. Home, 1X, Over 1.5"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0E08] border border-[#262B20] text-[#AEFF00] font-bold text-xs focus:outline-none focus:border-[#AEFF00]"
+                          />
+                        </div>
+
+                        <div className="sm:col-span-3 space-y-1">
+                          <label className="text-[11px] text-[#8E9587] font-semibold block">
+                            Odds
+                          </label>
+                          <input
+                            type="number"
+                            step="0.01"
+                            min="1.01"
+                            value={leg.odds ?? ''}
+                            onChange={e => {
+                              const v = e.target.value ? parseFloat(e.target.value) : null;
+                              updateLegField(
+                                idx,
+                                'odds',
+                                v !== null && Number.isFinite(v) ? v : null
+                              );
+                            }}
+                            placeholder="e.g. 1.85"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#0B0E08] border border-[#262B20] text-white font-mono text-xs focus:outline-none focus:border-[#AEFF00]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+
+            {editableSlip.legs.length > 0 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setStep('UPLOAD')}
+                  className="px-4 py-3 rounded-2xl bg-[#151A10] hover:bg-[#1E2517] border border-[#2B3620] text-xs font-bold text-white flex items-center gap-2 cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  <span>Back to Upload</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRunHybridOptimization}
+                  className="flat-press min-h-[48px] px-6 py-3 rounded-2xl bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] font-sport text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                >
+                  <Wand2 className="w-4 h-4" />
+                  <span>Analyze &amp; Optimize Slip</span>
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* ==================== STEP 3: OPTIMIZATION REPORT ==================== */}
+      {step === 'REPORT' && editableSlip && report && (
+        <div className="space-y-6">
+          {/* Async Gemini Evaluation Skeleton Banner when off-archive games are running */}
+          {isEvaluatingMissing && (
+            <div
+              className="bg-[#12160E] border border-[#AEFF00]/40 rounded-[28px] p-5 space-y-3"
+              aria-busy="true"
+            >
+              <div className="flex items-center gap-2.5 text-xs font-bold text-[#AEFF00]">
+                <Sparkles className="w-4 h-4 animate-pulse" />
+                <span>
+                  Predictor ML evaluated {report.mlCoveredCount}{' '}
+                  {report.mlCoveredCount === 1 ? 'leg' : 'legs'} · Consulting Gemini AI for{' '}
+                  {report.unverifiedCount} off-archive{' '}
+                  {report.unverifiedCount === 1 ? 'game' : 'games'}...
+                </span>
+              </div>
+              <div className="h-2 w-full rounded-full overflow-hidden bg-[#0B0E08]">
+                <div className="h-full w-full skeleton-shimmer" />
+              </div>
+            </div>
+          )}
+
+          {geminiError && (
+            <div
+              role="alert"
+              className="rounded-2xl bg-amber-500/10 border border-amber-400/40 p-4 text-xs text-amber-200 flex items-start gap-2.5"
+            >
+              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+              <span>
+                {geminiError} (Predictor ML results for matched fixtures remain active below.)
+              </span>
+            </div>
+          )}
+
+          {/* Top Collaborative Verdict + Health Score Banner */}
+          <section
+            className={`rounded-[28px] p-5 sm:p-6 space-y-5 border ${
+              report.verdict === 'CLEAR_PASS'
+                ? 'bg-[#12190D] border-[#AEFF00]/60 shadow-[0_0_32px_rgba(174,255,0,0.1)]'
+                : 'bg-[#12160E] border-[#242D1C]'
+            }`}
+          >
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="space-y-2">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {report.verdict === 'CLEAR_PASS' ? (
+                    <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#AEFF00] text-[#0A0C08] text-xs font-black uppercase tracking-wider">
+                      <ShieldCheck className="w-4 h-4" />
+                      <span>Clear Pass · High Win Chance</span>
+                    </span>
+                  ) : (
+                    <span
+                      className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider ${
+                        report.healthTier === 'Safe'
+                          ? 'bg-[#AEFF00] text-[#0A0C08]'
+                          : report.healthTier === 'Moderate Risk'
+                          ? 'bg-amber-400 text-[#0A0C08]'
+                          : 'bg-rose-500 text-white'
+                      }`}
+                    >
+                      <AlertTriangle className="w-4 h-4" />
+                      <span>Slip Health: {report.healthTier}</span>
+                    </span>
+                  )}
+
+                  <span className="font-mono text-sm font-extrabold text-white tabular-nums">
+                    Score {report.healthScore}/100
+                  </span>
+
+                  <span className="text-xs text-[#8E9587] font-mono">
+                    {report.mlCoveredCount} Predictor ML · {report.geminiCoveredCount} Gemini AI
+                  </span>
+                </div>
+
+                <p className="text-xs sm:text-sm text-[#C8CEC0] max-w-2xl">
+                  {report.healthSummary}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setStep('CONFIRM')}
+                  className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#151A10] hover:bg-[#1E2517] border border-[#2B3620] text-xs font-bold text-white flex items-center gap-2 cursor-pointer"
+                >
+                  <SlidersHorizontal className="w-4 h-4 text-[#AEFF00]" />
+                  <span>Edit Legs</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyOptimizedSummary}
+                  className="flat-press min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] font-sport text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                >
+                  {copiedOptimized ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      <span>Copied Optimized Slip!</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      <span>
+                        {report.verdict === 'CLEAR_PASS'
+                          ? 'Copy Verified Slip'
+                          : 'Copy Optimized Slip'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[#242D1C]">
+              <div className="bg-[#0B0E08] border border-[#222A1A] rounded-2xl p-4">
+                <span className="text-[11px] text-[#8E9587] block">Uploaded Hit Prob.</span>
+                <span className="font-sport text-xl font-black text-white font-mono tabular-nums mt-0.5 block">
+                  {report.combinedWinProb !== null ? `${report.combinedWinProb}%` : '—'}
+                </span>
+              </div>
+
+              <div className="bg-[#0B0E08] border border-[#222A1A] rounded-2xl p-4">
+                <span className="text-[11px] text-[#8E9587] block">Ticket Odds</span>
+                <span className="font-sport text-xl font-black text-[#AEFF00] font-mono tabular-nums mt-0.5 block">
+                  {report.combinedOdds !== null ? `${report.combinedOdds.toFixed(2)}x` : 'N/A'}
+                </span>
+              </div>
+
+              <div className="bg-[#0B0E08] border border-[#222A1A] rounded-2xl p-4">
+                <span className="text-[11px] text-[#8E9587] block">Weakest Legs</span>
+                <span
+                  className={`font-sport text-xl font-black font-mono tabular-nums mt-0.5 block ${
+                    report.weakestLegs.length > 0 ? 'text-rose-400' : 'text-[#AEFF00]'
+                  }`}
+                >
+                  {report.weakestLegs.length}
+                </span>
+              </div>
+
+              <div className="bg-[#0B0E08] border border-[#222A1A] rounded-2xl p-4">
+                <span className="text-[11px] text-[#8E9587] block">
+                  {report.verdict === 'CLEAR_PASS' ? 'Final Verdict' : 'Better Slip Estimate'}
+                </span>
+                <span className="font-sport text-xl font-black text-[#AEFF00] font-mono tabular-nums mt-0.5 block">
+                  {report.verdict === 'CLEAR_PASS'
+                    ? 'CLEAR PASS'
+                    : report.optimizedCombinedWinProb !== null
+                    ? `${report.optimizedCombinedWinProb}% (${report.optimizedHealthTier})`
+                    : report.optimizedHealthTier}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* Main 2-Column Report Body */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Weakest Legs & Recommended Changes Column */}
+            <div className="lg:col-span-6 space-y-5">
+              {/* Weakest Legs Card */}
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-sport text-lg font-bold text-white flex items-center gap-2">
+                    {report.verdict === 'CLEAR_PASS' ? (
+                      <ShieldCheck className="w-4 h-4 text-[#AEFF00]" />
+                    ) : (
+                      <AlertTriangle
+                        className={`w-4 h-4 ${
+                          report.weakestLegs.length > 0 ? 'text-rose-400' : 'text-[#AEFF00]'
+                        }`}
+                      />
+                    )}
+                    <span>Weakest Legs Check</span>
+                  </h2>
+                  <span className="font-mono text-xs text-[#8E9587] tabular-nums">
+                    {report.weakestLegs.length} flagged
+                  </span>
+                </div>
+
+                {report.weakestLegs.length === 0 ? (
+                  <div className="rounded-2xl bg-[#0B0E08] border border-[#AEFF00]/30 p-4 text-xs text-[#C8CEC0] flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-[#AEFF00] shrink-0" />
+                    <span>
+                      Clear pass: zero weak or contradicting legs found across Predictor ML and Gemini AI.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {report.weakestLegs.map(item => (
+                      <div
+                        key={`weak_${item.index}`}
+                        className="rounded-2xl bg-rose-500/[0.07] border border-rose-500/35 p-4 space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="font-sport font-bold text-white">
+                            Leg {item.index + 1}:{' '}
+                            {item.leg.away_team
+                              ? `${item.leg.home_team} vs ${item.leg.away_team}`
+                              : item.leg.home_team}
+                          </span>
+                          <span className="font-mono font-bold text-rose-400 tabular-nums shrink-0">
+                            {item.modelProb !== null
+                              ? `${item.modelProb}% win prob`
+                              : item.leg.odds
+                              ? `@${item.leg.odds.toFixed(2)}`
+                              : 'High Risk'}
+                          </span>
+                        </div>
+
+                        <div className="text-[10px] font-mono uppercase tracking-wider text-rose-300">
+                          Flagged by{' '}
+                          {item.analysisSource === 'PREDICTOR_ML'
+                            ? 'Predictor ML'
+                            : item.analysisSource === 'GEMINI_AI'
+                            ? 'Gemini AI (Off-Archive)'
+                            : 'Odds Variance Check'}
+                        </div>
+
+                        <p className="text-xs text-rose-200 leading-relaxed">
+                          {item.weakReason}
+                        </p>
+
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-rose-500/20 text-[11px]">
+                          <span className="text-[#C8CEC0]">
+                            Your Pick:{' '}
+                            <strong className="text-white">
+                              {item.leg.market} · {item.leg.selection}
+                            </strong>
+                          </span>
+                          {item.modelTopPick && (
+                            <span className="text-[#AEFF00] font-semibold">
+                              Top Pick: {item.modelTopPick.label} ({item.modelTopPick.prob}%)
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Recommended Changes Card */}
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 space-y-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-sport text-lg font-bold text-white flex items-center gap-2">
+                    <Wand2 className="w-4 h-4 text-[#AEFF00]" />
+                    <span>
+                      {report.verdict === 'CLEAR_PASS'
+                        ? 'Joint Verdict'
+                        : 'Recommended Better Slip Changes'}
+                    </span>
+                  </h2>
+
+                  {report.recommendedChangesCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={applyAllRecommendations}
+                      className="px-3.5 py-1.5 rounded-xl bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                    >
+                      Apply All ({report.recommendedChangesCount})
+                    </button>
+                  )}
+                </div>
+
+                {report.verdict === 'CLEAR_PASS' ? (
+                  <div className="rounded-2xl bg-[#0B0E08] border border-[#AEFF00]/40 p-4 text-xs text-[#C8CEC0] flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-[#AEFF00] shrink-0 mt-0.5" />
+                    <span>
+                      Clear Pass granted—no swaps or removals needed. Your uploaded slip meets our high win-probability threshold and is ready to play as-is.
+                    </span>
+                  </div>
+                ) : report.recommendedChangesCount === 0 ? (
+                  <div className="rounded-2xl bg-[#0B0E08] border border-[#222A1A] p-4 text-xs text-[#C8CEC0] flex items-center gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-[#AEFF00] shrink-0" />
+                    <span>
+                      No further automated leg swaps found. Copy your slip summary or adjust picks in Edit Legs.
+                    </span>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {report.legAnalyses
+                      .filter(item => item.recommendedAction !== null)
+                      .map(item => {
+                        const action = item.recommendedAction!;
+                        return (
+                          <div
+                            key={`rec_${item.index}`}
+                            className="rounded-2xl bg-[#0B0E08] border border-[#262B20] p-4 space-y-2.5"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="space-y-1 min-w-0">
+                                <div className="text-[11px] font-mono text-[#8E9587]">
+                                  Leg {item.index + 1} ·{' '}
+                                  {item.analysisSource === 'PREDICTOR_ML'
+                                    ? 'Predictor ML'
+                                    : 'Gemini AI'}{' '}
+                                  · {item.leg.home_team} vs {item.leg.away_team}
+                                </div>
+                                <div className="font-sport text-sm font-bold text-[#AEFF00]">
+                                  {action.title}
+                                </div>
+                                <p className="text-xs text-[#C8CEC0] leading-relaxed">
+                                  {action.rationale}
+                                </p>
+                              </div>
+
+                              <button
+                                type="button"
+                                onClick={() => applyRecommendedSwap(item.index)}
+                                className={`shrink-0 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider cursor-pointer ${
+                                  action.type === 'REMOVE'
+                                    ? 'bg-rose-500/20 hover:bg-rose-500 hover:text-white text-rose-300 border border-rose-500/40'
+                                    : 'bg-[#182012] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-[#AEFF00] border border-[#AEFF00]/50'
+                                }`}
+                              >
+                                {action.type === 'REMOVE' ? 'Remove' : 'Apply Swap'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Right Column: Full Leg Comparison + Copy Optimized Summary */}
+            <div className="lg:col-span-6 space-y-5">
+              {/* Leg-by-Leg Prediction Comparison */}
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 space-y-3.5">
+                <h2 className="font-sport text-lg font-bold text-white">
+                  Hybrid Prediction Breakdown
+                </h2>
+
+                <div className="space-y-3">
+                  {report.legAnalyses.map(item => (
+                    <article
+                      key={`full_${item.index}`}
+                      className={`rounded-2xl p-4 border space-y-2.5 ${
+                        item.isWeakLeg
+                          ? 'bg-[#0B0E08] border-rose-500/40'
+                          : 'bg-[#0B0E08] border-[#222A1A]'
+                      }`}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#8E9587]">
+                        <span>
+                          Leg {item.index + 1} · {item.leg.market}
+                          {item.matchedMatch ? ` · ${item.matchedMatch.league}` : ''}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                              item.analysisSource === 'PREDICTOR_ML'
+                                ? 'bg-[#AEFF00]/15 text-[#AEFF00]'
+                                : item.analysisSource === 'GEMINI_AI'
+                                ? 'bg-sky-500/15 text-sky-300'
+                                : 'bg-white/10 text-[#8E9587]'
+                            }`}
+                          >
+                            {item.analysisSource === 'PREDICTOR_ML'
+                              ? 'Predictor ML'
+                              : item.analysisSource === 'GEMINI_AI'
+                              ? 'Gemini AI'
+                              : 'Pending'}
+                          </span>
+                          <span className="font-mono font-bold text-white tabular-nums">
+                            {item.leg.odds !== null ? `@${item.leg.odds.toFixed(2)}` : 'Odds N/A'}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <ClubCrest name={item.leg.home_team} size="sm" variant="home" />
+                          <span className="font-sport text-sm sm:text-base font-bold text-white truncate">
+                            {item.leg.away_team
+                              ? `${item.leg.home_team} vs ${item.leg.away_team}`
+                              : item.leg.home_team}
+                          </span>
+                          {item.leg.away_team && (
+                            <ClubCrest name={item.leg.away_team} size="sm" variant="away" />
+                          )}
+                        </div>
+
+                        <span className="text-xs font-bold text-[#AEFF00] shrink-0">
+                          {item.leg.selection}
+                        </span>
+                      </div>
+
+                      {item.sourceReasoning && (
+                        <p className="text-[11px] text-[#8E9587] leading-relaxed">
+                          {item.sourceReasoning}
+                        </p>
+                      )}
+
+                      <div className="pt-2 border-t border-[#1D2218] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                        {item.modelProb !== null ? (
+                          <div className="flex flex-wrap items-center gap-3">
+                            <span className="text-[#C8CEC0]">
+                              Win Prob: <strong className="text-white">{item.modelProb}%</strong>
+                            </span>
+                            {item.fairOdds !== null && (
+                              <span className="text-[#8E9587]">
+                                Fair: @{item.fairOdds.toFixed(2)}
+                              </span>
+                            )}
+                            {item.evPercent !== null && (
+                              <span
+                                className={
+                                  item.evPercent >= 0 ? 'text-[#AEFF00]' : 'text-rose-400'
+                                }
+                              >
+                                EV {item.evPercent > 0 ? '+' : ''}
+                                {item.evPercent}%
+                              </span>
+                            )}
+                            {item.expectedGoals && (
+                              <span className="text-[#8E9587]">
+                                λ {item.expectedGoals.home}–{item.expectedGoals.away}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[#6D7466]">
+                            {isEvaluatingMissing
+                              ? 'Evaluating off-archive fixture with Gemini AI...'
+                              : 'Awaiting evaluation'}
+                          </span>
+                        )}
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+
+              {/* Copy Optimized / Verified Slip Summary Card */}
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-sport text-base font-bold text-white">
+                    {report.verdict === 'CLEAR_PASS'
+                      ? 'Verified Clear-Pass Slip Summary'
+                      : 'Better Slip Summary'}
+                  </h2>
+                  <button
+                    type="button"
+                    onClick={handleCopyOptimizedSummary}
+                    className="px-3.5 py-2 rounded-xl bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedOptimized ? (
+                      <>
+                        <Check className="w-3.5 h-3.5" />
+                        <span>Copied!</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5" />
+                        <span>
+                          {report.verdict === 'CLEAR_PASS'
+                            ? 'Copy Verified Slip'
+                            : 'Copy Optimized Slip'}
+                        </span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <pre className="p-4 rounded-2xl bg-[#0B0E08] border border-[#222A1A] text-xs font-mono text-[#C8CEC0] whitespace-pre-wrap leading-relaxed overflow-x-auto">
+                  {report.optimizedSummaryText}
+                </pre>
+
+                {importableCurrentCount > 0 && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleLoadIntoSlipBuilder(true)}
+                      className="flat-press py-3 px-4 rounded-2xl bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>
+                        {report.verdict === 'CLEAR_PASS'
+                          ? 'Load Verified Slip in Builder'
+                          : 'Load Better Slip in Builder'}
+                      </span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => handleLoadIntoSlipBuilder(false)}
+                      className="py-3 px-4 rounded-2xl bg-[#151A10] hover:bg-[#1E2517] border border-[#2B3620] text-xs font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <span>Load Original Matched Legs</span>
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Raw Structured JSON Output Drawer */}
+              <div className="bg-[#12160E] border border-[#242D1C] rounded-2xl overflow-hidden">
+                <div className="px-4 py-3 flex items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRawJson(v => !v)}
+                    className="flex items-center gap-2 text-xs font-bold text-[#C8CEC0] hover:text-white cursor-pointer"
+                  >
+                    {showRawJson ? (
+                      <ChevronUp className="w-4 h-4 text-[#AEFF00]" />
+                    ) : (
+                      <ChevronDown className="w-4 h-4 text-[#AEFF00]" />
+                    )}
+                    <span>Parsed Slip JSON</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCopyJson}
+                    className="px-3 py-1.5 rounded-xl bg-[#151A10] hover:bg-[#1E2517] border border-[#2B3620] text-[11px] font-bold text-white flex items-center gap-1.5 cursor-pointer"
+                  >
+                    {copiedJson ? (
+                      <>
+                        <Check className="w-3.5 h-3.5 text-[#AEFF00]" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3.5 h-3.5 text-[#8E9587]" />
+                        <span>Copy JSON</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                {showRawJson && (
+                  <pre className="p-4 pt-2 border-t border-[#222A1A] text-[11px] font-mono text-[#C8CEC0] bg-[#0B0E08] overflow-x-auto leading-relaxed">
+                    {JSON.stringify(editableSlip, null, 2)}
+                  </pre>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

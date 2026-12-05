@@ -8,17 +8,20 @@ import {
 } from 'lucide-react';
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth } from '../services/firebase';
-import type { Match, SlipLeg, SlipMarket } from '../types/predictor';
+import type { Match, SlipLeg, SlipMarket, Team } from '../types/predictor';
 import { computeMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
 import { getTeamShortCode } from '../utils/teamMedia';
 import { ClubCrest, LeagueEmblem, LiveDuelShowcase, MascotIcon } from './SportsVisuals';
 import { MatchMarketsModal } from './MatchMarketsModal';
+import { MatchCardsSkeleton } from './SkeletonLoaders';
 
 interface MobileMatchDashboardProps {
   matches: Match[];
+  teams?: Team[];
   leagues: { name: string; matchesCount: number }[];
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
+  isSyncing?: boolean;
 }
 
 function getTimeGreeting(): string {
@@ -41,9 +44,11 @@ function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
 
 export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   matches,
+  teams = [],
   leagues,
   slipLegs,
   onToggleLeg,
+  isSyncing = false,
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
@@ -513,6 +518,15 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         </div>
 
         {/* Slide 2 Match Cards List */}
+        {isSyncing && matches.length > 0 && (
+          <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#151812] border border-[#262B20]">
+            <div className="h-full w-full skeleton-shimmer" />
+          </div>
+        )}
+
+        {matches.length === 0 || (isSyncing && filteredMatches.length === 0) ? (
+          <MatchCardsSkeleton count={4} compact />
+        ) : (
         <div className="space-y-3.5">
           {filteredMatches.slice(0, visibleCount).map(m => {
             const mkts = computeMatchMarkets(m);
@@ -623,11 +637,22 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                     <span className="px-2.5 py-0.5 rounded-full bg-[#AEFF00] text-[#0A0C08] font-mono text-[11px] font-extrabold tabular-nums">
                       {bestProb}%
                     </span>
-                    <span className="text-[11px] text-[#8E9587] truncate">Top lock confidence</span>
+                    <span className="text-[11px] text-[#8E9587] truncate font-mono tabular-nums">
+                      {(() => {
+                        const maxEdge = Math.round(
+                          Math.max(
+                            mkts.homeWin - 100 / Math.max(1.05, m.odds.home || 2.2),
+                            mkts.draw - 100 / Math.max(1.05, m.odds.draw || 3.4),
+                            mkts.awayWin - 100 / Math.max(1.05, m.odds.away || 3.4)
+                          ) * 10
+                        ) / 10;
+                        return maxEdge >= 3 ? `+${maxEdge}% EV Edge` : 'Top lock confidence';
+                      })()}
+                    </span>
                   </div>
 
                   <span className="font-mono text-[11px] font-semibold text-[#AEFF00] shrink-0 flex items-center gap-0.5">
-                    31 Markets
+                    3-Pillar &amp; Mkts
                     <ChevronRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -635,6 +660,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             );
           })}
         </div>
+        )}
 
         {visibleCount < filteredMatches.length && (
           <div className="flex justify-center pt-1">
@@ -651,6 +677,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
 
       <MatchMarketsModal
         match={expandedMatch}
+        allMatches={matches}
+        teams={teams}
         slipLegs={slipLegs}
         onToggleLeg={onToggleLeg}
         onClose={() => setExpandedMatch(null)}

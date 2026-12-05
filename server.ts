@@ -4,24 +4,34 @@ import path from 'path';
 import fs from 'fs';
 import { fileURLToPath } from 'url';
 import { simulateMatch, runBacktest } from './src/utils/predictionEngine.ts';
+import {
+  analyzeMatchThreePillars,
+  createDefaultContextOverride,
+  runTimeSplitCalibration,
+} from './src/utils/threePillarEngine.ts';
+import { generateAnalystBrief } from './src/services/analystBriefService.ts';
 import { LEAGUE_DICT, getTeamMappings, addTeamMapping } from './src/services/soccerdata/config.ts';
 import { soccerDataCache } from './src/services/soccerdata/cache.ts';
 import { syncSoccerData } from './src/services/soccerdata/pipeline.ts';
 import {
   createEmptyLedger,
-  getTodayIsoDate,
-  getCurrentWeekMondayIsoDate,
   reconcileTrackerLedger,
   addSlipToLedger,
 } from './src/utils/trackerEngine.ts';
 import { fetchUpcomingPosterFixtures } from './src/services/footballDataService.ts';
 import { getCombinedDuelPhotos } from './src/services/mediaPhotoService.ts';
+import {
+  analyzeBetSlipImage,
+  evaluateMissingLegsWithGemini,
+} from './src/services/betSlipAnalyzerService.ts';
 import type {
+  AnalystContextOverride,
   Match,
   Team,
   SimulationParams,
   BacktestParams,
   SlipLeg,
+  ThreePillarMatchAnalysis,
   TrackerLedger,
 } from './src/types/predictor.ts';
 
@@ -48,7 +58,90 @@ app.use((_req, res, next) => {
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
   next();
 });
+
+// Secure Bet Slip Analyzer Vision API endpoint (accepts base64 PNG/JPG/WEBP up to 5MB binary ~7MB base64)
+app.post(
+  '/api/bet-slip/analyze',
+  express.json({ limit: '8mb' }),
+  async (req, res) => {
+    try {
+      const body = req.body as { imageBase64?: unknown; mimeType?: unknown } | undefined;
+      if (!body || typeof body !== 'object' || Array.isArray(body)) {
+        return res.status(400).json({ error: 'Invalid request payload.' });
+      }
+
+      const result = await analyzeBetSlipImage({
+        imageBase64: body.imageBase64,
+        mimeType: body.mimeType,
+      });
+
+      return res.json(result);
+    } catch (error: unknown) {
+      const errObj = error as { statusCode?: number; status?: number; message?: string };
+      const status =
+        typeof errObj?.statusCode === 'number'
+          ? errObj.statusCode
+          : typeof errObj?.status === 'number'
+          ? errObj.status
+          : 500;
+      const safeStatus = status >= 400 && status < 600 ? status : 500;
+      console.error('Bet slip analysis failed:', errObj?.message || error);
+
+      if (safeStatus === 400 || safeStatus === 413 || safeStatus === 503) {
+        return res.status(safeStatus).json({ error: errObj?.message || 'Unable to process bet slip image.' });
+      }
+      if (safeStatus === 429) {
+        return res.status(429).json({ error: 'Vision analysis rate limit reached. Please wait a moment and try again.' });
+      }
+      return res.status(500).json({ error: 'Failed to analyze bet slip image.' });
+    }
+  }
+);
+
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err && typeof err === 'object') {
+    const e = err as { type?: string; status?: number };
+    if (e.type === 'entity.too.large' || e.status === 413) {
+      return res.status(413).json({ error: 'Upload exceeds the maximum allowed payload size (5MB image).' });
+    }
+    if (e.status === 400 && req.path.startsWith('/api/')) {
+      return res.status(400).json({ error: 'Malformed JSON payload.' });
+    }
+  }
+  return next(err);
+});
+
 app.use(express.json({ limit: '512kb' }));
+
+// Gemini fallback ONLY for bet slip legs whose games are unavailable in Predictor ML
+app.post('/api/bet-slip/optimize-missing', async (req, res) => {
+  try {
+    const body = req.body as { legs?: unknown } | undefined;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'Invalid request payload.' });
+    }
+    const assessments = await evaluateMissingLegsWithGemini(body.legs);
+    return res.json({ assessments });
+  } catch (error: unknown) {
+    const errObj = error as { statusCode?: number; status?: number; message?: string };
+    const status =
+      typeof errObj?.statusCode === 'number'
+        ? errObj.statusCode
+        : typeof errObj?.status === 'number'
+        ? errObj.status
+        : 500;
+    const safeStatus = status >= 400 && status < 600 ? status : 500;
+    console.error('Missing-leg Gemini evaluation failed:', errObj?.message || error);
+
+    if (safeStatus === 400 || safeStatus === 503) {
+      return res.status(safeStatus).json({ error: errObj?.message || 'Unable to evaluate missing fixtures.' });
+    }
+    if (safeStatus === 429) {
+      return res.status(429).json({ error: 'AI rate limit reached. Please wait a moment and try again.' });
+    }
+    return res.status(500).json({ error: 'Failed to evaluate missing fixtures with AI.' });
+  }
+});
 
 // Load initial archive datasets into memory
 function resolveDataFile(filename: string): string {
@@ -104,18 +197,75 @@ try {
   }
   if (fs.existsSync(trackerFilePath)) {
     const rawLedger = JSON.parse(fs.readFileSync(trackerFilePath, 'utf-8')) as TrackerLedger;
-    const currentMonday = getCurrentWeekMondayIsoDate();
-    if (!rawLedger.startDate || rawLedger.startDate > currentMonday) {
-      rawLedger.startDate = currentMonday;
-    }
     trackerLedger = reconcileTrackerLedger(rawLedger, activeMatches);
     saveTrackerLedger(trackerLedger);
   } else {
-    trackerLedger = reconcileTrackerLedger(createEmptyLedger(getCurrentWeekMondayIsoDate()), activeMatches);
+    trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
     saveTrackerLedger(trackerLedger);
   }
 } catch (err) {
   console.error('Failed to load initial match data:', err);
+}
+
+async function forwardToPythonML<T>(endpoint: string, payload: unknown): Promise<T | null> {
+  const baseUrl = process.env.PYTHON_ML_API_URL?.trim().replace(/\/+$/, '');
+  if (!baseUrl) return null;
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const secret = process.env.PYTHON_ML_SECRET?.trim();
+  if (secret) {
+    headers['X-ML-Secret'] = secret;
+  }
+
+  try {
+    const res = await fetch(`${baseUrl}${endpoint}`, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch (err) {
+    console.warn(`FastAPI ML proxy (${endpoint}) unavailable, using TS parity fallback:`, err);
+    return null;
+  }
+}
+
+function toPythonMatchRecord(m: Match) {
+  return {
+    id: m.id,
+    date: m.date,
+    league: m.league,
+    homeTeam: m.homeTeam,
+    awayTeam: m.awayTeam,
+    status: m.status,
+    realHomeGoals: m.realHomeGoals,
+    realAwayGoals: m.realAwayGoals,
+    realXG: m.realXG,
+    matchStats: m.matchStats,
+    odds: m.odds,
+  };
+}
+
+function toPythonContext(override: AnalystContextOverride) {
+  return {
+    home_rest_days: override.homeRestDays ?? null,
+    away_rest_days: override.awayRestDays ?? null,
+    home_travel_fatigue: override.homeTravelFatigue ?? 0,
+    away_travel_fatigue: override.awayTravelFatigue ?? 0,
+    home_missing_striker: Boolean(override.homeMissingStriker),
+    home_missing_midfield: Boolean(override.homeMissingMidfield),
+    home_missing_defense: Boolean(override.homeMissingDefense),
+    home_missing_gk: Boolean(override.homeMissingGk),
+    away_missing_striker: Boolean(override.awayMissingStriker),
+    away_missing_midfield: Boolean(override.awayMissingMidfield),
+    away_missing_defense: Boolean(override.awayMissingDefense),
+    away_missing_gk: Boolean(override.awayMissingGk),
+    stakes: override.stakes || 'STANDARD',
+  };
 }
 
 // Health check
@@ -125,6 +275,7 @@ app.get('/api/health', (_req, res) => {
     timestamp: new Date().toISOString(),
     matchesCount: activeMatches.length,
     teamsCount: activeTeams.length,
+    mlGateway: process.env.PYTHON_ML_API_URL?.trim() ? 'python-fastapi' : 'ts-parity-dixon-coles',
     cache: soccerDataCache.getInfo(),
   });
 });
@@ -233,8 +384,131 @@ app.post('/api/predict', (req, res) => {
   }
 });
 
-// Strategy backtest endpoint
-app.post('/api/backtest', (req, res) => {
+// 3-Pillar + Dixon-Coles Match Analysis endpoint (FastAPI proxy when configured, TS parity fallback)
+app.post('/api/analyst/analyze-match', async (req, res) => {
+  try {
+    const body = req.body as {
+      matchId?: unknown;
+      match?: Match;
+      override?: AnalystContextOverride | null;
+    } | undefined;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'Invalid match analysis payload.' });
+    }
+
+    const matchId = typeof body.matchId === 'string' ? body.matchId : body.match?.id;
+    const targetMatch =
+      (matchId ? activeMatches.find(m => m.id === matchId) : undefined) ||
+      (body.match && typeof body.match.homeTeam === 'string' && typeof body.match.awayTeam === 'string'
+        ? body.match
+        : undefined);
+
+    if (!targetMatch) {
+      return res.status(404).json({ error: 'Match not found for 3-pillar analysis.' });
+    }
+
+    const override = body.override ?? createDefaultContextOverride(targetMatch);
+    const baseline = analyzeMatchThreePillars(targetMatch, activeMatches, activeTeams, override);
+
+    const pyRes = await forwardToPythonML<{
+      engine?: string;
+      pillarA?: Partial<ThreePillarMatchAnalysis['pillarA']>;
+      pillarB?: Partial<ThreePillarMatchAnalysis['pillarB']>;
+      pillarC?: Partial<ThreePillarMatchAnalysis['pillarC']>;
+    }>('/analyze-match', {
+      match: toPythonMatchRecord(targetMatch),
+      history: activeMatches
+        .filter(m => m.status === 'FINISHED' && m.date < targetMatch.date)
+        .slice(-400)
+        .map(toPythonMatchRecord),
+      context: toPythonContext(override),
+      rho: baseline.rho,
+    });
+
+    if (pyRes && pyRes.pillarC) {
+      return res.json({
+        ...baseline,
+        engineSource: 'python-fastapi',
+        pillarA: { ...baseline.pillarA, ...(pyRes.pillarA || {}) },
+        pillarB: { ...baseline.pillarB, ...(pyRes.pillarB || {}) },
+        pillarC: { ...baseline.pillarC, ...(pyRes.pillarC || {}) },
+      } satisfies ThreePillarMatchAnalysis);
+    }
+
+    return res.json(baseline);
+  } catch (error: unknown) {
+    console.error('3-Pillar match analysis failed:', error);
+    return res.status(500).json({ error: 'Failed to analyze match across 3 pillars.' });
+  }
+});
+
+// Gemini 3-Pillar Analyst Brief endpoint (server-side @google/genai only)
+app.post('/api/analyst/brief', async (req, res) => {
+  try {
+    const body = req.body as {
+      match?: {
+        id?: string;
+        homeTeam?: string;
+        awayTeam?: string;
+        league?: string;
+        date?: string;
+        odds?: { home?: number; draw?: number; away?: number };
+      };
+      analysis?: ThreePillarMatchAnalysis;
+      override?: AnalystContextOverride | null;
+    } | undefined;
+
+    if (
+      !body ||
+      typeof body !== 'object' ||
+      !body.match ||
+      typeof body.match.homeTeam !== 'string' ||
+      typeof body.match.awayTeam !== 'string' ||
+      !body.analysis ||
+      !body.analysis.pillarA ||
+      !body.analysis.pillarB ||
+      !body.analysis.pillarC
+    ) {
+      return res.status(400).json({ error: 'Valid match and 3-pillar analysis payload required.' });
+    }
+
+    const brief = await generateAnalystBrief({
+      match: {
+        id: body.match.id,
+        homeTeam: body.match.homeTeam,
+        awayTeam: body.match.awayTeam,
+        league: body.match.league || 'League Fixture',
+        date: body.match.date || new Date().toISOString().slice(0, 10),
+        odds: body.match.odds,
+      },
+      analysis: body.analysis,
+      override: body.override ?? null,
+    });
+
+    return res.json(brief);
+  } catch (error: unknown) {
+    const errObj = error as { statusCode?: number; status?: number; message?: string };
+    const status =
+      typeof errObj?.statusCode === 'number'
+        ? errObj.statusCode
+        : typeof errObj?.status === 'number'
+        ? errObj.status
+        : 500;
+    const safeStatus = status >= 400 && status < 600 ? status : 500;
+    console.error('Gemini analyst brief failed:', errObj?.message || error);
+
+    if (safeStatus === 400 || safeStatus === 503) {
+      return res.status(safeStatus).json({ error: errObj?.message || 'Unable to generate analyst brief.' });
+    }
+    if (safeStatus === 429) {
+      return res.status(429).json({ error: 'AI rate limit reached. Please wait a moment and try again.' });
+    }
+    return res.status(500).json({ error: 'Failed to generate AI analyst brief.' });
+  }
+});
+
+// Strategy backtest + chronological time-split Brier/LogLoss endpoint
+app.post('/api/backtest', async (req, res) => {
   try {
     const body = req.body;
     if (!body || typeof body !== 'object' || Array.isArray(body)) {
@@ -242,10 +516,110 @@ app.post('/api/backtest', (req, res) => {
     }
     const params = body as BacktestParams;
     const result = runBacktest(activeMatches, params);
+
+    const pyValidation = await forwardToPythonML<{
+      brierScore?: number;
+      logLoss?: number;
+      accuracy1X2Pct?: number;
+      splitDate?: string;
+      trainMatchesCount?: number;
+      validationMatchesCount?: number;
+      reliabilityBins?: Array<{
+        bucket: string;
+        avgPredictedPct: number;
+        actualHitPct: number;
+        count: number;
+      }>;
+    }>('/backtest/time-split', {
+      matches: activeMatches.filter(m => m.status === 'FINISHED').slice(-800).map(toPythonMatchRecord),
+      strategy: params.strategy || 'VALUE_BET',
+      minEdgePercent: params.minEdgePercent ?? 5,
+      betSize: params.betSize ?? 50,
+      initialBankroll: params.initialBankroll ?? 2000,
+    });
+
+    if (pyValidation && typeof pyValidation.brierScore === 'number') {
+      return res.json({
+        ...result,
+        brierScore: pyValidation.brierScore,
+        logLoss: pyValidation.logLoss ?? result.logLoss,
+        accuracy1X2Pct: pyValidation.accuracy1X2Pct ?? result.accuracy1X2Pct,
+        splitDate: pyValidation.splitDate ?? result.splitDate,
+        trainMatchesCount: pyValidation.trainMatchesCount ?? result.trainMatchesCount,
+        validationMatchesCount: pyValidation.validationMatchesCount ?? result.validationMatchesCount,
+        reliabilityBins:
+          Array.isArray(pyValidation.reliabilityBins) && pyValidation.reliabilityBins.length > 0
+            ? pyValidation.reliabilityBins
+            : result.reliabilityBins,
+      });
+    }
+
     return res.json(result);
   } catch (error: unknown) {
     console.error('Backtest failed:', error);
     return res.status(500).json({ error: 'Backtest failed' });
+  }
+});
+
+// Nightly chronological recalibration & Dixon-Coles validation runner
+app.post('/api/calibrate/nightly', async (req, res) => {
+  try {
+    const body = (req.body || {}) as { trainSplitPct?: number };
+    const trainSplitPct =
+      typeof body.trainSplitPct === 'number' && Number.isFinite(body.trainSplitPct)
+        ? Math.max(30, Math.min(90, body.trainSplitPct))
+        : 70;
+
+    const finished = activeMatches.filter(
+      m => m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null
+    );
+    const tsCalibration = runTimeSplitCalibration(activeMatches, trainSplitPct);
+
+    const pyCal = await forwardToPythonML<{
+      tunedRho?: number;
+      brierScore?: number;
+      logLoss?: number;
+      accuracy1X2Pct?: number;
+      splitDate?: string;
+      trainMatchesCount?: number;
+      validationMatchesCount?: number;
+      reliabilityBins?: Array<{
+        bucket: string;
+        avgPredictedPct: number;
+        actualHitPct: number;
+        count: number;
+      }>;
+    }>('/calibrate/nightly', finished.slice(-900).map(toPythonMatchRecord));
+
+    if (pyCal && typeof pyCal.brierScore === 'number') {
+      return res.json({
+        calibratedAt: new Date().toISOString(),
+        engineSource: 'python-fastapi',
+        rho: pyCal.tunedRho ?? -0.075,
+        totalFinishedMatches: finished.length,
+        brierScore: pyCal.brierScore,
+        logLoss: pyCal.logLoss ?? tsCalibration.logLoss,
+        accuracy1X2Pct: pyCal.accuracy1X2Pct ?? tsCalibration.accuracy1X2Pct,
+        splitDate: pyCal.splitDate ?? tsCalibration.splitDate,
+        trainMatchesCount: pyCal.trainMatchesCount ?? tsCalibration.trainMatchesCount,
+        validationMatchesCount: pyCal.validationMatchesCount ?? tsCalibration.validationMatchesCount,
+        reliabilityBins:
+          Array.isArray(pyCal.reliabilityBins) && pyCal.reliabilityBins.length > 0
+            ? pyCal.reliabilityBins
+            : tsCalibration.reliabilityBins,
+      });
+    }
+
+    return res.json({
+      calibratedAt: new Date().toISOString(),
+      engineSource: 'ts-parity-dixon-coles',
+      rho: -0.075,
+      totalFinishedMatches: finished.length,
+      ...tsCalibration,
+    });
+  } catch (error: unknown) {
+    console.error('Nightly calibration failed:', error);
+    return res.status(500).json({ error: 'Nightly calibration failed.' });
   }
 });
 
@@ -358,12 +732,8 @@ app.post('/api/soccerdata/sync', async (req, res) => {
   }
 });
 
-// Platform Won & Lost Tracker (Starting from Monday of current week to date)
-app.get('/api/tracker', (req, res) => {
-  const currentMonday = getCurrentWeekMondayIsoDate();
-  if (!trackerLedger.startDate || trackerLedger.startDate > currentMonday) {
-    trackerLedger.startDate = currentMonday;
-  }
+// Prediction History (Won & Lost settled games + pending upcoming predictions)
+app.get('/api/tracker', (_req, res) => {
   trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
@@ -413,7 +783,7 @@ app.post('/api/tracker/slip', (req, res) => {
 
   if (!added) {
     return res.status(400).json({
-      error: `Only today's (${trackerLedger.startDate}) and future games can be added to Won & Lost tracking.`,
+      error: 'At least one valid match selection is required to record a slip.',
     });
   }
 
@@ -438,9 +808,8 @@ app.delete('/api/tracker/slip/:id', (req, res) => {
   res.json(trackerLedger);
 });
 
-app.post('/api/tracker/reset', (req, res) => {
-  const currentMonday = getCurrentWeekMondayIsoDate();
-  trackerLedger = reconcileTrackerLedger(createEmptyLedger(currentMonday), activeMatches);
+app.post('/api/tracker/reset', (_req, res) => {
+  trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
 });

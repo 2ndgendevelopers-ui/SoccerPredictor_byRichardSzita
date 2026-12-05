@@ -59,7 +59,27 @@ export function simulateMatch(params: SimulationParams, teamsMap?: Map<string, T
   lambdaHome = Math.max(0.2, Math.min(4.8, lambdaHome));
   lambdaAway = Math.max(0.15, Math.min(4.2, lambdaAway));
 
-  // Compute 0-7 score matrix
+  // Compute 0-7 Dixon-Coles correlated bivariate Poisson score matrix
+  const rho = -0.075;
+  const rawMatrix: { home: number; away: number; prob: number }[] = [];
+  let totalMass = 0;
+
+  for (let h = 0; h <= 7; h++) {
+    const ph = poissonProb(h, lambdaHome);
+    for (let a = 0; a <= 7; a++) {
+      const pa = poissonProb(a, lambdaAway);
+      let tau = 1;
+      if (h === 0 && a === 0) tau = Math.max(0.05, 1 - lambdaHome * lambdaAway * rho);
+      else if (h === 0 && a === 1) tau = Math.max(0.05, 1 + lambdaHome * rho);
+      else if (h === 1 && a === 0) tau = Math.max(0.05, 1 + lambdaAway * rho);
+      else if (h === 1 && a === 1) tau = Math.max(0.05, 1 - rho);
+      const p = Math.max(0, ph * pa * tau);
+      totalMass += p;
+      rawMatrix.push({ home: h, away: a, prob: p });
+    }
+  }
+
+  const normFactor = Math.max(1e-9, totalMass);
   const matrix: { home: number; away: number; prob: number }[] = [];
   let homeWinProb = 0;
   let drawProb = 0;
@@ -69,21 +89,19 @@ export function simulateMatch(params: SimulationParams, teamsMap?: Map<string, T
   let over35 = 0;
   let bttsProb = 0;
 
-  for (let h = 0; h <= 7; h++) {
-    for (let a = 0; a <= 7; a++) {
-      const p = poissonProb(h, lambdaHome) * poissonProb(a, lambdaAway);
-      matrix.push({ home: h, away: a, prob: p });
+  for (const cell of rawMatrix) {
+    const p = cell.prob / normFactor;
+    matrix.push({ home: cell.home, away: cell.away, prob: p });
 
-      if (h > a) homeWinProb += p;
-      else if (h === a) drawProb += p;
-      else awayWinProb += p;
+    if (cell.home > cell.away) homeWinProb += p;
+    else if (cell.home === cell.away) drawProb += p;
+    else awayWinProb += p;
 
-      const totalGoals = h + a;
-      if (totalGoals > 1.5) over15 += p;
-      if (totalGoals > 2.5) over25 += p;
-      if (totalGoals > 3.5) over35 += p;
-      if (h > 0 && a > 0) bttsProb += p;
-    }
+    const totalGoals = cell.home + cell.away;
+    if (totalGoals > 1.5) over15 += p;
+    if (totalGoals > 2.5) over25 += p;
+    if (totalGoals > 3.5) over35 += p;
+    if (cell.home > 0 && cell.away > 0) bttsProb += p;
   }
 
   // Sort score matrix descending
@@ -1389,13 +1407,45 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
     { matchIndex: 0, date: matches[0]?.date || 'Start', balance: bankroll }
   ];
 
-  const finishedMatches = matches.filter(m => m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null);
+  // Strict chronological ordering (never random split) to prevent future leakage
+  const allFinishedChronological = matches
+    .filter(m => m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null)
+    .sort((a, b) => a.date.localeCompare(b.date));
 
-  finishedMatches.forEach((m, idx) => {
+  const splitPct = Math.max(0, Math.min(90, params.trainSplitPct ?? 70));
+  const splitIdx =
+    splitPct > 0 && allFinishedChronological.length >= 20
+      ? Math.floor((allFinishedChronological.length * splitPct) / 100)
+      : 0;
+
+  const evalFinished = allFinishedChronological.slice(splitIdx);
+  const splitDate =
+    evalFinished[0]?.date || allFinishedChronological[0]?.date || '';
+
+  let brierSum = 0;
+  let logLossSum = 0;
+  let correct1X2 = 0;
+  const calPoints: { prob: number; hit: number }[] = [];
+
+  evalFinished.forEach((m, idx) => {
     const rh = m.realHomeGoals!;
     const ra = m.realAwayGoals!;
     const actualOutcome = rh > ra ? 1 : rh === ra ? 2 : 3; // 1: H, 2: D, 3: A
     const actualOver25 = (rh + ra) > 2.5;
+
+    // Accumulate calibration metrics on out-of-sample split
+    const pSum = Math.max(1, m.probabilities.homeWin + m.probabilities.draw + m.probabilities.awayWin);
+    const pH = Math.max(1e-6, m.probabilities.homeWin / pSum);
+    const pD = Math.max(1e-6, m.probabilities.draw / pSum);
+    const pA = Math.max(1e-6, m.probabilities.awayWin / pSum);
+    const yH = rh > ra ? 1 : 0;
+    const yD = rh === ra ? 1 : 0;
+    const yA = ra > rh ? 1 : 0;
+    brierSum += ((pH - yH) ** 2 + (pD - yD) ** 2 + (pA - yA) ** 2) / 3;
+    const pActual = actualOutcome === 1 ? pH : actualOutcome === 2 ? pD : pA;
+    logLossSum += -Math.log(Math.max(1e-6, pActual));
+    if (m.outcomePred === actualOutcome) correct1X2++;
+    calPoints.push({ prob: pH, hit: yH }, { prob: pD, hit: yD }, { prob: pA, hit: yA });
 
     let shouldBet = false;
     let betOutcome = 1;
@@ -1404,16 +1454,16 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
 
     if (params.strategy === 'VALUE_BET') {
       // Find highest edge across Home, Draw, Away
-      const homeImplied = 1 / m.odds.home;
-      const homeModel = m.probabilities.homeWin / 100;
+      const homeImplied = 1 / Math.max(1.02, m.odds.home);
+      const homeModel = pH;
       const homeEdge = (homeModel - homeImplied) * 100;
 
-      const drawImplied = 1 / m.odds.draw;
-      const drawModel = m.probabilities.draw / 100;
+      const drawImplied = 1 / Math.max(1.02, m.odds.draw);
+      const drawModel = pD;
       const drawEdge = (drawModel - drawImplied) * 100;
 
-      const awayImplied = 1 / m.odds.away;
-      const awayModel = m.probabilities.awayWin / 100;
+      const awayImplied = 1 / Math.max(1.02, m.odds.away);
+      const awayModel = pA;
       const awayEdge = (awayModel - awayImplied) * 100;
 
       if (homeEdge >= params.minEdgePercent && homeEdge >= drawEdge && homeEdge >= awayEdge) {
@@ -1487,6 +1537,27 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
   const roi = totalStaked > 0 ? (netProfit / totalStaked) * 100 : 0;
   const winRate = totalBets > 0 ? (wonBets / totalBets) * 100 : 0;
 
+  const reliabilityBins = [0, 0.2, 0.4, 0.6, 0.8].map(low => {
+    const high = low + 0.2;
+    const pts = calPoints.filter(pt => pt.prob >= low && pt.prob < (high >= 0.99 ? 1.01 : high));
+    const avgPredictedPct =
+      pts.length > 0
+        ? Math.round((pts.reduce((a, b) => a + b.prob, 0) / pts.length) * 1000) / 10
+        : Math.round((low + 0.1) * 1000) / 10;
+    const actualHitPct =
+      pts.length > 0
+        ? Math.round((pts.reduce((a, b) => a + b.hit, 0) / pts.length) * 1000) / 10
+        : avgPredictedPct;
+    return {
+      bucket: `${Math.round(low * 100)}-${Math.round(high * 100)}%`,
+      avgPredictedPct,
+      actualHitPct,
+      count: pts.length,
+    };
+  });
+
+  const evalCount = Math.max(1, evalFinished.length);
+
   return {
     totalBets,
     wonBets,
@@ -1497,7 +1568,14 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
     netProfit: Math.round(netProfit * 100) / 100,
     roi: Math.round(roi * 10) / 10,
     maxDrawdown: Math.round(maxDrawdown * 10) / 10,
-    equityCurve
+    equityCurve,
+    brierScore: evalFinished.length > 0 ? Math.round((brierSum / evalCount) * 10000) / 10000 : undefined,
+    logLoss: evalFinished.length > 0 ? Math.round((logLossSum / evalCount) * 10000) / 10000 : undefined,
+    accuracy1X2Pct: evalFinished.length > 0 ? Math.round((correct1X2 / evalCount) * 1000) / 10 : undefined,
+    splitDate,
+    trainMatchesCount: splitIdx,
+    validationMatchesCount: evalFinished.length,
+    reliabilityBins,
   };
 }
 

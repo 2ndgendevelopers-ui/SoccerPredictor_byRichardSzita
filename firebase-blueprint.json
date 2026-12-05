@@ -1,53 +1,146 @@
 {
   "entities": {
     "User": {
+      "title": "User",
+      "description": "Authenticated user profile document",
       "type": "object",
       "properties": {
-        "uid": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "email": { "type": "string", "maxLength": 255 },
         "displayName": { "type": "string", "maxLength": 100 },
         "photoURL": { "type": "string", "maxLength": 500 },
         "createdAt": { "type": "string", "maxLength": 50 }
-      }
+      },
+      "required": ["uid", "email", "createdAt"]
     },
     "SavedSlip": {
+      "title": "SavedSlip",
+      "description": "User saved betting slip with bounded leg array",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 64 },
-        "uid": { "type": "string", "maxLength": 128 },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "title": { "type": "string", "maxLength": 100 },
-        "legs": { "type": "array", "items": { "type": "object" } },
+        "legs": { "type": "array" },
         "totalOdds": { "type": "number" },
         "stake": { "type": "number" },
         "potentialPayout": { "type": "number" },
-        "status": { "type": "string", "maxLength": 32 },
+        "status": { "type": "string", "maxLength": 32, "enum": ["pending", "won", "lost"] },
         "createdAt": { "type": "string", "maxLength": 50 }
-      }
+      },
+      "required": ["uid", "title", "legs", "totalOdds", "stake", "potentialPayout", "status", "createdAt"]
     },
     "LedgerNote": {
+      "title": "LedgerNote",
+      "description": "Won/lost ledger tracking note per fixture",
       "type": "object",
       "properties": {
         "id": { "type": "string", "maxLength": 64 },
-        "uid": { "type": "string", "maxLength": 128 },
-        "matchId": { "type": "string", "maxLength": 64 },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
         "status": { "type": "string", "maxLength": 32 },
         "notes": { "type": "string", "maxLength": 500 },
         "updatedAt": { "type": "string", "maxLength": 50 }
-      }
+      },
+      "required": ["uid", "matchId", "status", "notes", "updatedAt"]
+    },
+    "AnalystContext": {
+      "title": "AnalystContext",
+      "description": "User-entered Pillar B pre-match context overrides (injuries, rest days, travel fatigue, stakes, opening odds)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "matchId": { "type": "string", "maxLength": 64, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "homeRestDays": { "type": "number" },
+        "awayRestDays": { "type": "number" },
+        "homeTravelFatigue": { "type": "number" },
+        "awayTravelFatigue": { "type": "number" },
+        "homeMissingStriker": { "type": "boolean" },
+        "homeMissingMidfield": { "type": "boolean" },
+        "homeMissingDefense": { "type": "boolean" },
+        "homeMissingGk": { "type": "boolean" },
+        "awayMissingStriker": { "type": "boolean" },
+        "awayMissingMidfield": { "type": "boolean" },
+        "awayMissingDefense": { "type": "boolean" },
+        "awayMissingGk": { "type": "boolean" },
+        "stakes": {
+          "type": "string",
+          "maxLength": 32,
+          "enum": ["STANDARD", "TITLE_RACE", "UCL_SPOT", "RELEGATION", "DERBY", "DEAD_RUBBER"]
+        },
+        "openingOddsHome": { "type": "number" },
+        "openingOddsDraw": { "type": "number" },
+        "openingOddsAway": { "type": "number" },
+        "analystNote": { "type": "string", "maxLength": 500 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": [
+        "uid",
+        "matchId",
+        "homeTravelFatigue",
+        "awayTravelFatigue",
+        "homeMissingStriker",
+        "homeMissingMidfield",
+        "homeMissingDefense",
+        "homeMissingGk",
+        "awayMissingStriker",
+        "awayMissingMidfield",
+        "awayMissingDefense",
+        "awayMissingGk",
+        "stakes",
+        "updatedAt"
+      ]
+    },
+    "CalibrationRun": {
+      "title": "CalibrationRun",
+      "description": "Walk-forward chronological time-split calibration snapshot storing Brier Score, Log Loss, and bounded reliability bins",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "splitDate": { "type": "string", "maxLength": 32 },
+        "trainMatchesCount": { "type": "number" },
+        "validationMatchesCount": { "type": "number" },
+        "brierScore": { "type": "number" },
+        "logLoss": { "type": "number" },
+        "accuracy1X2Pct": { "type": "number" },
+        "rho": { "type": "number" },
+        "reliabilityBins": { "type": "array" },
+        "createdAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": [
+        "uid",
+        "splitDate",
+        "trainMatchesCount",
+        "validationMatchesCount",
+        "brierScore",
+        "logLoss",
+        "accuracy1X2Pct",
+        "rho",
+        "reliabilityBins",
+        "createdAt"
+      ]
     }
   },
   "firestore": {
     "users/{uid}": {
       "schema": "User",
-      "description": "User profile document"
+      "description": "Private authenticated user profile document"
     },
     "savedSlips/{slipId}": {
       "schema": "SavedSlip",
-      "description": "Saved bet slips by authenticated users"
+      "description": "Saved bet slips owned by authenticated users"
     },
     "ledgerNotes/{noteId}": {
       "schema": "LedgerNote",
-      "description": "Won/lost ledger tracking and notes"
+      "description": "Won/lost ledger tracking notes owned by authenticated users"
+    },
+    "analystContext/{contextId}": {
+      "schema": "AnalystContext",
+      "description": "Pre-match Pillar B analyst context overrides scoped by user UID"
+    },
+    "calibrationRuns/{runId}": {
+      "schema": "CalibrationRun",
+      "description": "Time-split model calibration snapshots scoped by user UID"
     }
   }
 }

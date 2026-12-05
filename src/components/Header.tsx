@@ -6,6 +6,7 @@ import { MascotIcon } from './SportsVisuals';
 
 export type AppTab =
   | 'matches'
+  | 'analyzer'
   | 'slip'
   | 'tracker'
   | 'standings'
@@ -67,6 +68,7 @@ export const Header: React.FC<HeaderProps> = ({
 
   const navItems: { id: AppTab; label: string; suffix?: string }[] = [
     { id: 'matches', label: 'Matches' },
+    { id: 'analyzer', label: 'Slip Analyzer' },
     {
       id: 'tracker',
       label: 'Won & Lost',
@@ -76,6 +78,7 @@ export const Header: React.FC<HeaderProps> = ({
           : undefined,
     },
     { id: 'standings', label: 'Rankings' },
+    { id: 'backtest', label: 'Backtest' },
     { id: 'soccerdata', label: 'Data Hub' },
     { id: 'diagnostics', label: 'Model' },
   ];

@@ -1,17 +1,20 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { Search, SlidersHorizontal, ChevronRight } from 'lucide-react';
-import type { Match, SlipLeg, SlipMarket } from '../types/predictor';
+import type { Match, SlipLeg, SlipMarket, Team } from '../types/predictor';
 import { computeMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
 import { getTeamShortCode } from '../utils/teamMedia';
 import { ClubCrest, LeagueEmblem, LiveDuelShowcase } from './SportsVisuals';
 import { MatchMarketsModal } from './MatchMarketsModal';
 import { PreMatchPosterHero } from './PreMatchPosterHero';
+import { MatchCardsSkeleton } from './SkeletonLoaders';
 
 interface MatchExplorerProps {
   matches: Match[];
+  teams?: Team[];
   leagues: { name: string; matchesCount: number }[];
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
+  isSyncing?: boolean;
 }
 
 function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
@@ -27,9 +30,11 @@ function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
 
 export const MatchExplorer: React.FC<MatchExplorerProps> = ({
   matches,
+  teams = [],
   leagues,
   slipLegs,
   onToggleLeg,
+  isSyncing = false,
 }) => {
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>('ALL');
@@ -526,6 +531,15 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
         )}
 
         {/* Match Cards Grid (1X2, Double Chance, O/U with % before clicking; click card for all 31 markets) */}
+        {isSyncing && matches.length > 0 && (
+          <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#151812] border border-[#262B20]">
+            <div className="h-full w-full skeleton-shimmer" />
+          </div>
+        )}
+
+        {matches.length === 0 || (isSyncing && filteredMatches.length === 0) ? (
+          <MatchCardsSkeleton count={6} />
+        ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredMatches.slice(0, visibleCount).map(m => {
             const mkts = computeMatchMarkets(m);
@@ -645,7 +659,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   })}
                 </div>
 
-                {/* Bottom Strip (no correct score prediction; click cue for 31 markets) */}
+                {/* Bottom Strip (Model vs Market EV + Rest + 31 Markets / 3-Pillar Breakdown cue) */}
                 <div className="pt-2 border-t border-[#262B20] flex items-center justify-between gap-2 text-xs">
                   <div className="flex items-center gap-2 min-w-0">
                     <div className="flex -space-x-2 shrink-0">
@@ -656,12 +670,25 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                       {bestProb}%
                     </span>
                     <span className="text-[11px] text-[#8E9587] truncate font-mono tabular-nums">
-                      λ {m.homeGoalsPred}–{m.awayGoalsPred}
+                      {(() => {
+                        const maxEdge = Math.round(
+                          Math.max(
+                            mkts.homeWin - 100 / Math.max(1.05, m.odds.home || 2.2),
+                            mkts.draw - 100 / Math.max(1.05, m.odds.draw || 3.4),
+                            mkts.awayWin - 100 / Math.max(1.05, m.odds.away || 3.4)
+                          ) * 10
+                        ) / 10;
+                        if (maxEdge >= 3) return `+${maxEdge}% EV`;
+                        if (m.pillarContext?.homeRestDays) {
+                          return `${m.pillarContext.homeRestDays}d vs ${m.pillarContext.awayRestDays ?? 7}d`;
+                        }
+                        return `λ ${m.homeGoalsPred}–${m.awayGoalsPred}`;
+                      })()}
                     </span>
                   </div>
 
                   <span className="font-mono text-[11px] font-semibold text-[#AEFF00] shrink-0 flex items-center gap-0.5">
-                    31 Markets
+                    Analyst &amp; 31 Mkts
                     <ChevronRight className="w-3.5 h-3.5" />
                   </span>
                 </div>
@@ -669,6 +696,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
             );
           })}
         </div>
+        )}
 
         {visibleCount < filteredMatches.length && (
           <div className="flex justify-center pt-2">
@@ -685,6 +713,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
       <MatchMarketsModal
         match={expandedMatch}
+        allMatches={matches}
+        teams={teams}
         slipLegs={slipLegs}
         onToggleLeg={onToggleLeg}
         onClose={() => setExpandedMatch(null)}

@@ -1,59 +1,250 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    
-    // Helper functions
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-    
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
+
+    // Global safety net catch-all
+    match /{document=**} {
+      allow read, write: if false;
     }
 
-    // Users collection
+    // Primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // Validation Blueprints
+    function isValidUser(data, uid) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'createdAt'])
+        && data.uid == uid
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() <= 255
+        && data.createdAt is string && data.createdAt.size() <= 50
+        && (!('displayName' in data) || (data.displayName is string && data.displayName.size() <= 100))
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500));
+    }
+
+    function isValidSavedSlip(data) {
+      return data.keys().hasAll(['uid', 'title', 'legs', 'totalOdds', 'stake', 'potentialPayout', 'status', 'createdAt'])
+        && data.keys().hasOnly(['id', 'uid', 'title', 'legs', 'totalOdds', 'stake', 'potentialPayout', 'status', 'createdAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.title is string && data.title.size() > 0 && data.title.size() <= 100
+        && data.legs is list && data.legs.size() > 0 && data.legs.size() <= 30
+        && data.totalOdds is number && data.totalOdds > 0 && data.totalOdds <= 10000
+        && data.stake is number && data.stake > 0 && data.stake <= 1000000
+        && data.potentialPayout is number && data.potentialPayout >= 0
+        && data.status in ['pending', 'won', 'lost']
+        && data.createdAt is string && data.createdAt.size() <= 50
+        && (!('id' in data) || (data.id is string && data.id.size() <= 64));
+    }
+
+    function isValidLedgerNote(data) {
+      return data.keys().hasAll(['uid', 'matchId', 'status', 'notes', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'uid', 'matchId', 'status', 'notes', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidId(data.matchId) && data.matchId.size() <= 64
+        && data.status is string && data.status.size() <= 32
+        && data.notes is string && data.notes.size() <= 500
+        && data.updatedAt is string && data.updatedAt.size() <= 50
+        && (!('id' in data) || (data.id is string && data.id.size() <= 64));
+    }
+
+    function isValidAnalystContext(data) {
+      return data.keys().hasAll([
+          'uid',
+          'matchId',
+          'homeTravelFatigue',
+          'awayTravelFatigue',
+          'homeMissingStriker',
+          'homeMissingMidfield',
+          'homeMissingDefense',
+          'homeMissingGk',
+          'awayMissingStriker',
+          'awayMissingMidfield',
+          'awayMissingDefense',
+          'awayMissingGk',
+          'stakes',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'matchId',
+          'homeRestDays',
+          'awayRestDays',
+          'homeTravelFatigue',
+          'awayTravelFatigue',
+          'homeMissingStriker',
+          'homeMissingMidfield',
+          'homeMissingDefense',
+          'homeMissingGk',
+          'awayMissingStriker',
+          'awayMissingMidfield',
+          'awayMissingDefense',
+          'awayMissingGk',
+          'stakes',
+          'openingOddsHome',
+          'openingOddsDraw',
+          'openingOddsAway',
+          'analystNote',
+          'updatedAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && isValidId(data.matchId) && data.matchId.size() <= 64
+        && data.homeTravelFatigue is number && data.homeTravelFatigue >= 0 && data.homeTravelFatigue <= 1
+        && data.awayTravelFatigue is number && data.awayTravelFatigue >= 0 && data.awayTravelFatigue <= 1
+        && data.homeMissingStriker is bool
+        && data.homeMissingMidfield is bool
+        && data.homeMissingDefense is bool
+        && data.homeMissingGk is bool
+        && data.awayMissingStriker is bool
+        && data.awayMissingMidfield is bool
+        && data.awayMissingDefense is bool
+        && data.awayMissingGk is bool
+        && data.stakes in ['STANDARD', 'TITLE_RACE', 'UCL_SPOT', 'RELEGATION', 'DERBY', 'DEAD_RUBBER']
+        && data.updatedAt is string && data.updatedAt.size() <= 50
+        && (!('homeRestDays' in data) || data.homeRestDays == null || (data.homeRestDays is number && data.homeRestDays >= 1 && data.homeRestDays <= 30))
+        && (!('awayRestDays' in data) || data.awayRestDays == null || (data.awayRestDays is number && data.awayRestDays >= 1 && data.awayRestDays <= 30))
+        && (!('openingOddsHome' in data) || data.openingOddsHome == null || (data.openingOddsHome is number && data.openingOddsHome >= 1.01 && data.openingOddsHome <= 200))
+        && (!('openingOddsDraw' in data) || data.openingOddsDraw == null || (data.openingOddsDraw is number && data.openingOddsDraw >= 1.01 && data.openingOddsDraw <= 200))
+        && (!('openingOddsAway' in data) || data.openingOddsAway == null || (data.openingOddsAway is number && data.openingOddsAway >= 1.01 && data.openingOddsAway <= 200))
+        && (!('analystNote' in data) || (data.analystNote is string && data.analystNote.size() <= 500));
+    }
+
+    function isValidCalibrationRun(data) {
+      return data.keys().hasAll([
+          'uid',
+          'splitDate',
+          'trainMatchesCount',
+          'validationMatchesCount',
+          'brierScore',
+          'logLoss',
+          'accuracy1X2Pct',
+          'rho',
+          'reliabilityBins',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'splitDate',
+          'trainMatchesCount',
+          'validationMatchesCount',
+          'brierScore',
+          'logLoss',
+          'accuracy1X2Pct',
+          'rho',
+          'reliabilityBins',
+          'createdAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.splitDate is string && data.splitDate.size() <= 32
+        && data.trainMatchesCount is number && data.trainMatchesCount >= 0
+        && data.validationMatchesCount is number && data.validationMatchesCount >= 0
+        && data.brierScore is number && data.brierScore >= 0 && data.brierScore <= 2
+        && data.logLoss is number && data.logLoss >= 0 && data.logLoss <= 10
+        && data.accuracy1X2Pct is number && data.accuracy1X2Pct >= 0 && data.accuracy1X2Pct <= 100
+        && data.rho is number && data.rho >= -0.5 && data.rho <= 0.5
+        && data.reliabilityBins is list && data.reliabilityBins.size() <= 10
+        && data.createdAt is string && data.createdAt.size() <= 50;
+    }
+
+    // Users collection (PII strictly owner-only)
     match /users/{uid} {
-      allow read: if isOwner(uid);
-      allow create, update: if isOwner(uid) 
-        && request.resource.data.uid == uid
-        && request.resource.data.email is string 
-        && request.resource.data.email.size() <= 255;
-      allow delete: if isOwner(uid);
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list: if isOwner(uid);
+      allow create: if isValidId(uid) && isOwner(uid) && isValidUser(incoming(), uid);
+      allow update: if isValidId(uid) && isOwner(uid) && isValidUser(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL']);
+      allow delete: if isValidId(uid) && isOwner(uid);
     }
 
     // SavedSlips collection
     match /savedSlips/{slipId} {
-      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
-      allow create: if isAuthenticated() 
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.title is string 
-        && request.resource.data.title.size() <= 100
-        && request.resource.data.totalOdds is number
-        && request.resource.data.stake is number;
-      allow update: if isAuthenticated() 
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == request.auth.uid;
-      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow get: if isValidId(slipId) && isSignedIn() && existing().uid == request.auth.uid;
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(slipId) && isSignedIn() && isValidSavedSlip(incoming());
+      allow update: if isValidId(slipId) && isSignedIn() && isValidSavedSlip(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && existing().status == 'pending'
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isValidId(slipId) && isSignedIn() && existing().uid == request.auth.uid;
     }
 
     // LedgerNotes collection
     match /ledgerNotes/{noteId} {
-      allow read: if isAuthenticated() && (resource == null || resource.data.uid == request.auth.uid);
-      allow create: if isAuthenticated() 
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.matchId is string 
-        && request.resource.data.matchId.size() <= 64
-        && request.resource.data.notes is string 
-        && request.resource.data.notes.size() <= 500;
-      allow update: if isAuthenticated() 
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == request.auth.uid;
-      allow delete: if isAuthenticated() && resource.data.uid == request.auth.uid;
+      allow get: if isValidId(noteId) && isSignedIn() && existing().uid == request.auth.uid;
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(noteId) && isSignedIn() && isValidLedgerNote(incoming());
+      allow update: if isValidId(noteId) && isSignedIn() && isValidLedgerNote(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().matchId == existing().matchId
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt']);
+      allow delete: if isValidId(noteId) && isSignedIn() && existing().uid == request.auth.uid;
     }
 
-    // Default deny
-    match /{document=**} {
-      allow read, write: if false;
+    // AnalystContext collection (Pillar B user pre-match context overrides)
+    match /analystContext/{contextId} {
+      allow get: if isValidId(contextId) && isSignedIn() && (resource == null || existing().uid == request.auth.uid);
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(contextId) && isSignedIn() && isValidAnalystContext(incoming());
+      allow update: if isValidId(contextId) && isSignedIn() && isValidAnalystContext(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().matchId == existing().matchId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'homeRestDays',
+          'awayRestDays',
+          'homeTravelFatigue',
+          'awayTravelFatigue',
+          'homeMissingStriker',
+          'homeMissingMidfield',
+          'homeMissingDefense',
+          'homeMissingGk',
+          'awayMissingStriker',
+          'awayMissingMidfield',
+          'awayMissingDefense',
+          'awayMissingGk',
+          'stakes',
+          'openingOddsHome',
+          'openingOddsDraw',
+          'openingOddsAway',
+          'analystNote',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(contextId) && isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // CalibrationRuns collection (Walk-forward Brier / Log-Loss snapshots)
+    match /calibrationRuns/{runId} {
+      allow get: if isValidId(runId) && isSignedIn() && existing().uid == request.auth.uid;
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(runId) && isSignedIn() && isValidCalibrationRun(incoming());
+      allow update: if false;
+      allow delete: if isValidId(runId) && isSignedIn() && existing().uid == request.auth.uid;
     }
   }
 }

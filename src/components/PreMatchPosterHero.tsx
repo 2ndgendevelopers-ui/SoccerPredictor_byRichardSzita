@@ -10,7 +10,7 @@ import {
 import type { PosterFixture, PosterAspectRatio } from '../types/predictor';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 import { PLAYER_DUEL_PHOTOS } from '../utils/teamMedia';
-import { ModernLoader } from './ModernLoader';
+import { PosterSkeleton } from './SkeletonLoaders';
 
 interface PreMatchPosterHeroProps {
   onSelectFixtureToBet?: (matchId: string) => void;
@@ -366,16 +366,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = () => {
       {/* Main Dynamic Pre-Match Poster Canvas */}
       <div className="w-full flex justify-center">
         {isLoading ? (
-          <ModernLoader
-            title="Calibrating Pre-Match Poster"
-            subtitle="Fetching official club crests, matchday kickoff times, and venue coordinates..."
-            messages={[
-              'CONNECTING FOOTBALL-DATA.ORG FIXTURES...',
-              'SYNCING VECTOR BADGES & CRESTS...',
-              'LOCALIZING KICKOFF TIMEZONE...',
-              'CALCULATING POISSON WIN PROBABILITIES...',
-            ]}
-          />
+          <PosterSkeleton aspectRatio={aspectRatio} />
         ) : !activeFixture ? (
           <div className="w-full h-80 rounded-[32px] bg-[#151812] border border-[#262B20] flex items-center justify-center text-xs text-[#8E9587]">
             No upcoming fixture available for poster generation.

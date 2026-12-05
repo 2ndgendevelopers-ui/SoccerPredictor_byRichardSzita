@@ -4,6 +4,16 @@ import { getLeagueEntry, LEAGUE_DICT, standardizeTeamName } from './config.ts';
 import { soccerDataCache } from './cache.ts';
 import { fetchMatchHistory, type MatchHistoryRecord } from './matchHistory.ts';
 import { fetchEspnUpcomingFixtures, type EspnFixtureRecord } from './espn.ts';
+import { computeDaysBetween, deriveProxyXG } from '../../utils/threePillarEngine.ts';
+
+interface RollingPillarTracker {
+  homeAttack: number;
+  homeDefense: number;
+  awayAttack: number;
+  awayDefense: number;
+  xgHistory: number[];
+  lastDate: string | null;
+}
 
 const K_FACTOR = 40;
 const INITIAL_ELO = 1500;
@@ -95,21 +105,53 @@ export async function syncSoccerData(options: {
   }
 
   const liveTeamsMap = new Map<string, Team>();
+  const rollingMap = new Map<string, RollingPillarTracker>();
+  const getRolling = (name: string): RollingPillarTracker => {
+    let r = rollingMap.get(name);
+    if (!r) {
+      r = {
+        homeAttack: 1,
+        homeDefense: 1,
+        awayAttack: 1,
+        awayDefense: 1,
+        xgHistory: [],
+        lastDate: null,
+      };
+      rollingMap.set(name, r);
+    }
+    return r;
+  };
   const finishedMatches: Match[] = [];
 
   allHistory.forEach((rec, idx) => {
     const homeTeam = getOrCreateTeam(liveTeamsMap, rec.homeTeam, rec.league, seedMap);
     const awayTeam = getOrCreateTeam(liveTeamsMap, rec.awayTeam, rec.league, seedMap);
+    const hRoll = getRolling(homeTeam.name);
+    const aRoll = getRolling(awayTeam.name);
 
-    // Pre-match prediction using current ELO + rolling form
+    const hRestDays = computeDaysBetween(hRoll.lastDate, rec.date, 7);
+    const aRestDays = computeDaysBetween(aRoll.lastDate, rec.date, 7);
+    const hXG5 =
+      hRoll.xgHistory.length > 0
+        ? Math.round((hRoll.xgHistory.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, hRoll.xgHistory.length)) * 100) / 100
+        : 1.35;
+    const aXG5 =
+      aRoll.xgHistory.length > 0
+        ? Math.round((aRoll.xgHistory.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, aRoll.xgHistory.length)) * 100) / 100
+        : 1.15;
+
+    const restAdvHome = hRestDays <= 3 ? 0.94 : 1.0;
+    const restAdvAway = aRestDays <= 3 ? 0.93 : 1.0;
+
+    // Pre-match prediction using current ELO + rolling form + Home/Away split + rest adjustment
     const sim = simulateMatch(
       {
         homeTeam: homeTeam.name,
         awayTeam: awayTeam.name,
         homeElo: homeTeam.elo,
         awayElo: awayTeam.elo,
-        homeFormWeight: getFormMultiplier(homeTeam.form),
-        awayFormWeight: getFormMultiplier(awayTeam.form),
+        homeFormWeight: getFormMultiplier(homeTeam.form) * (0.7 + 0.3 * hRoll.homeAttack * aRoll.awayDefense) * restAdvHome,
+        awayFormWeight: getFormMultiplier(awayTeam.form) * (0.7 + 0.3 * aRoll.awayAttack * hRoll.homeDefense) * restAdvAway,
         homeAdvantage: 0.35,
       },
       liveTeamsMap
@@ -169,7 +211,31 @@ export async function syncSoccerData(options: {
         over25: sim.overUnder.over25,
         btts: sim.btts.yes,
       },
+      pillarContext: {
+        homeRestDays: hRestDays,
+        awayRestDays: aRestDays,
+        homeXG5: hXG5,
+        awayXG5: aXG5,
+        homeAttack: Math.round(hRoll.homeAttack * 100) / 100,
+        homeDefense: Math.round(hRoll.homeDefense * 100) / 100,
+        awayAttack: Math.round(aRoll.awayAttack * 100) / 100,
+        awayDefense: Math.round(aRoll.awayDefense * 100) / 100,
+        stakes: 'STANDARD',
+      },
     });
+
+    // Update rolling proxy xG & Home/Away attack-defense splits AFTER scoring match
+    const matchHomeXG = deriveProxyXG(rec.homeGoals, rec.homeXG, rec.homeShots, rec.homeShotsOnTarget, 1.38);
+    const matchAwayXG = deriveProxyXG(rec.awayGoals, rec.awayXG, rec.awayShots, rec.awayShotsOnTarget, 1.14);
+    const alpha = 0.14;
+    hRoll.homeAttack = Math.max(0.55, Math.min(1.85, (1 - alpha) * hRoll.homeAttack + alpha * (matchHomeXG / 1.38)));
+    hRoll.homeDefense = Math.max(0.55, Math.min(1.85, (1 - alpha) * hRoll.homeDefense + alpha * (matchAwayXG / 1.14)));
+    aRoll.awayAttack = Math.max(0.55, Math.min(1.85, (1 - alpha) * aRoll.awayAttack + alpha * (matchAwayXG / 1.14)));
+    aRoll.awayDefense = Math.max(0.55, Math.min(1.85, (1 - alpha) * aRoll.awayDefense + alpha * (matchHomeXG / 1.38)));
+    hRoll.xgHistory.push(matchHomeXG);
+    aRoll.xgHistory.push(matchAwayXG);
+    hRoll.lastDate = rec.date;
+    aRoll.lastDate = rec.date;
 
     // Update team ELO & stats post-match
     homeTeam.matches += 1;
@@ -228,14 +294,27 @@ export async function syncSoccerData(options: {
       return;
     }
 
+    const hRoll = getRolling(homeTeam.name);
+    const aRoll = getRolling(awayTeam.name);
+    const hRestDays = computeDaysBetween(hRoll.lastDate, fix.date, 7);
+    const aRestDays = computeDaysBetween(aRoll.lastDate, fix.date, 7);
+    const hXG5 =
+      hRoll.xgHistory.length > 0
+        ? Math.round((hRoll.xgHistory.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, hRoll.xgHistory.length)) * 100) / 100
+        : 1.35;
+    const aXG5 =
+      aRoll.xgHistory.length > 0
+        ? Math.round((aRoll.xgHistory.slice(-5).reduce((a, b) => a + b, 0) / Math.min(5, aRoll.xgHistory.length)) * 100) / 100
+        : 1.15;
+
     const sim = simulateMatch(
       {
         homeTeam: homeTeam.name,
         awayTeam: awayTeam.name,
         homeElo: homeTeam.elo,
         awayElo: awayTeam.elo,
-        homeFormWeight: getFormMultiplier(homeTeam.form),
-        awayFormWeight: getFormMultiplier(awayTeam.form),
+        homeFormWeight: getFormMultiplier(homeTeam.form) * (0.7 + 0.3 * hRoll.homeAttack * aRoll.awayDefense) * (hRestDays <= 3 ? 0.94 : 1),
+        awayFormWeight: getFormMultiplier(awayTeam.form) * (0.7 + 0.3 * aRoll.awayAttack * hRoll.homeDefense) * (aRestDays <= 3 ? 0.93 : 1),
         homeAdvantage: 0.35,
       },
       liveTeamsMap
@@ -284,6 +363,17 @@ export async function syncSoccerData(options: {
         awayWin: sim.awayWinProb,
         over25: sim.overUnder.over25,
         btts: sim.btts.yes,
+      },
+      pillarContext: {
+        homeRestDays: hRestDays,
+        awayRestDays: aRestDays,
+        homeXG5: hXG5,
+        awayXG5: aXG5,
+        homeAttack: Math.round(hRoll.homeAttack * 100) / 100,
+        homeDefense: Math.round(hRoll.homeDefense * 100) / 100,
+        awayAttack: Math.round(aRoll.awayAttack * 100) / 100,
+        awayDefense: Math.round(aRoll.awayDefense * 100) / 100,
+        stakes: 'STANDARD',
       },
     });
   });
