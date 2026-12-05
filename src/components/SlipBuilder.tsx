@@ -15,6 +15,7 @@ import {
   DollarSign,
   TrendingUp,
   ScanLine,
+  Calendar,
 } from 'lucide-react';
 import type { Match, SlipLeg, SlipMarket, SavedSlip } from '../types/predictor';
 import {
@@ -80,6 +81,24 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
     'OU_35',
     'DC',
   ]);
+  const [selectedDate, setSelectedDate] = useState<string>('ALL');
+
+  const availableDates = useMemo(() => {
+    const unique = Array.from(new Set(matches.map(m => m.date).filter(Boolean)));
+    const upcomingDates = Array.from(
+      new Set(matches.filter(m => m.status === 'UPCOMING').map(m => m.date))
+    ).sort();
+    const recentFinished = unique
+      .filter(d => !upcomingDates.includes(d))
+      .sort()
+      .reverse()
+      .slice(0, 7);
+
+    return [...upcomingDates.slice(0, 5), ...recentFinished]
+      .filter((v, i, a) => a.indexOf(v) === i)
+      .sort()
+      .slice(-7);
+  }, [matches]);
 
   const [leftTab, setLeftTab] = useState<'LOCKS' | 'FIXTURES'>('LOCKS');
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
@@ -119,15 +138,22 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
       : ['OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'];
   }, [enabledGroups]);
 
+  const filteredGeneratorMatches = useMemo(() => {
+    return matches.filter(m => {
+      if (selectedDate !== 'ALL' && m.date !== selectedDate) return false;
+      return true;
+    });
+  }, [matches, selectedDate]);
+
   const lockGeneration = useMemo(() => {
-    return generateBestLockSlip(matches, {
+    return generateBestLockSlip(filteredGeneratorMatches, {
       tier,
       legCount,
       allowedMarkets,
       scope,
       league: generatorLeague,
     });
-  }, [matches, tier, legCount, allowedMarkets, scope, generatorLeague]);
+  }, [filteredGeneratorMatches, tier, legCount, allowedMarkets, scope, generatorLeague]);
 
   useEffect(() => {
     if (!hasAutoPopulated.current && matches.length > 0) {
@@ -230,6 +256,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   const filteredMatches = useMemo(() => {
     return matches.filter(m => {
       if (selectedLeague !== 'ALL' && m.league !== selectedLeague) return false;
+      if (selectedDate !== 'ALL' && m.date !== selectedDate) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -248,7 +275,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
       }
       return true;
     });
-  }, [matches, selectedLeague, searchQuery, statusFilter]);
+  }, [matches, selectedLeague, selectedDate, searchQuery, statusFilter]);
 
   const candidatesHitSummary = useMemo(() => {
     const finished = lockGeneration.topCandidates.filter(c => c.status === 'FINISHED');
@@ -310,13 +337,42 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
               </button>
             )}
 
+            {/* Sparkle Button (Uiverse.io by MuhammadHasann) */}
             <button
+              type="button"
               onClick={handleGenerateLockSlip}
-              className="group relative px-6 py-3 rounded-2xl font-sport text-xs font-black uppercase tracking-wider text-[#0A0C08] bg-gradient-to-r from-[#AEFF00] via-[#C5FF3D] to-[#9AE600] shadow-[0_0_25px_rgba(174,255,0,0.35)] hover:shadow-[0_0_35px_rgba(174,255,0,0.6)] active:scale-95 transition-all duration-200 cursor-pointer flex items-center justify-center gap-2.5 border border-[#AEFF00]/60 shrink-0 overflow-hidden"
+              className="button"
             >
-              <span className="absolute inset-0 bg-white/20 opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none" />
-              <RefreshCw className="w-4 h-4 transition-transform group-hover:rotate-180 duration-500" />
-              <span>Generate Lock Slip ({legCount} Legs)</span>
+              <div className="dots_border" />
+              <svg
+                className="sparkle"
+                viewBox="0 0 24 24"
+                fill="none"
+                xmlns="http://www.w3.org/2000/svg"
+              >
+                <path
+                  className="path"
+                  d="M14.187 8.096L15 5.25L15.813 8.096C16.0231 8.83163 16.5934 9.4019 17.329 9.613L20.175 10.425L17.329 11.237C16.5934 11.4481 16.0231 12.0184 15.813 12.754L15 15.6L14.187 12.754C13.9769 12.0184 13.4066 11.4481 12.671 11.237L9.825 10.425L12.671 9.613C13.4066 9.4019 13.9769 8.83163 14.187 8.096Z"
+                  fill="currentColor"
+                  stroke="currentColor"
+                  strokeWidth="0.5"
+                />
+                <path
+                  className="path"
+                  d="M6 14.25L6.5 15.75L8 16.25L6.5 16.75L6 18.25L5.5 16.75L4 16.25L5.5 15.75L6 14.25Z"
+                  fill="currentColor"
+                  stroke="currentColor"
+                  strokeWidth="0.5"
+                />
+                <path
+                  className="path"
+                  d="M6.5 6L7 7.5L8.5 8L7 8.5L6.5 10L6 8.5L4.5 8L6 7.5L6.5 6Z"
+                  fill="currentColor"
+                  stroke="currentColor"
+                  strokeWidth="0.5"
+                />
+              </svg>
+              <span className="text_button">Generate Slip ({legCount} Legs)</span>
             </button>
           </div>
         </div>
@@ -403,7 +459,54 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
           </div>
         </div>
 
-        {/* Market Pool Buttons */}
+        {/* Day Picker */}
+        <div className="pt-2 border-t border-[#242D1C] space-y-2">
+          <label className="text-xs font-bold text-[#8E9587] flex items-center gap-1.5 uppercase tracking-wider">
+            <Calendar className="w-3.5 h-3.5 text-[#AEFF00]" />
+            Fixture Day Picker
+          </label>
+          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
+            <button
+              type="button"
+              onClick={() => setSelectedDate('ALL')}
+              className={`flat-press min-w-[56px] py-2 px-2.5 rounded-2xl flex flex-col items-center justify-center cursor-pointer shrink-0 border ${
+                selectedDate === 'ALL'
+                  ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-black shadow-[0_0_15px_rgba(174,255,0,0.3)]'
+                  : 'bg-[#0E120A]/80 text-[#8E9587] border-[#222A1A] hover:text-white'
+              }`}
+            >
+              <Calendar className="w-3.5 h-3.5 mb-0.5" />
+              <span className="text-[10px] font-bold">ALL</span>
+            </button>
+
+            {availableDates.map(d => {
+              const parts = d.split('-').map(Number);
+              const dt = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+              const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+              const dayName = dayNames[dt.getUTCDay()] || 'Day';
+              const dayNum = String(parts[2]).padStart(2, '0');
+              const active = selectedDate === d;
+
+              return (
+                <button
+                  key={d}
+                  type="button"
+                  onClick={() => setSelectedDate(d)}
+                  className={`flat-press min-w-[56px] py-2 px-2.5 rounded-2xl flex flex-col items-center justify-center cursor-pointer shrink-0 border ${
+                    active
+                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-black shadow-[0_0_15px_rgba(174,255,0,0.3)]'
+                      : 'bg-[#0E120A]/80 text-[#8E9587] border-[#222A1A] hover:text-white'
+                  }`}
+                >
+                  <span className="text-[10px] leading-none uppercase">{dayName}</span>
+                  <span className="font-mono text-xs font-extrabold mt-1 leading-none tabular-nums">
+                    {dayNum}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
         <div className="flex flex-wrap items-center gap-1.5 pt-2">
           <span className="text-xs font-bold text-[#8E9587] mr-1 uppercase tracking-wider">
             Markets:

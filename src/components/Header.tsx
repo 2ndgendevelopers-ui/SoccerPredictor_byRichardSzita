@@ -289,18 +289,48 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Zone 3: Slip Builder Lime CTA + Circular Auth Button */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
+            type="button"
             onClick={() => setActiveTab('slip')}
-            className={`flat-press flex items-center gap-2 px-4 py-2 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-white ${
-              activeTab === 'slip'
-                ? 'bg-white text-[#0A0C08]'
-                : 'bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08]'
+            className={`button !py-2 !px-4 !text-xs !font-bold !rounded-full whitespace-nowrap shrink-0 cursor-pointer ${
+              activeTab === 'slip' ? '!bg-white !text-[#0A0C08]' : ''
             }`}
           >
-            <Receipt className="w-3.5 h-3.5" />
-            <span>Slip Builder</span>
-            {slipLegsCount > 0 && (
-              <span className="font-mono font-extrabold tabular-nums">({slipLegsCount})</span>
-            )}
+            <div className="dots_border" />
+            <svg
+              className="sparkle"
+              viewBox="0 0 24 24"
+              fill="none"
+              xmlns="http://www.w3.org/2000/svg"
+            >
+              <path
+                className="path"
+                d="M14.187 8.096L15 5.25L15.813 8.096C16.0231 8.83163 16.5934 9.4019 17.329 9.613L20.175 10.425L17.329 11.237C16.5934 11.4481 16.0231 12.0184 15.813 12.754L15 15.6L14.187 12.754C13.9769 12.0184 13.4066 11.4481 12.671 11.237L9.825 10.425L12.671 9.613C13.4066 9.4019 13.9769 8.83163 14.187 8.096Z"
+                fill="currentColor"
+                stroke="currentColor"
+                strokeWidth="0.5"
+              />
+              <path
+                className="path"
+                d="M6 14.25L6.5 15.75L8 16.25L6.5 16.75L6 18.25L5.5 16.75L4 16.25L5.5 15.75L6 14.25Z"
+                fill="currentColor"
+                stroke="currentColor"
+                strokeWidth="0.5"
+              />
+              <path
+                className="path"
+                d="M6.5 6L7 7.5L8.5 8L7 8.5L6.5 10L6 8.5L4.5 8L6 7.5L6.5 6Z"
+                fill="currentColor"
+                stroke="currentColor"
+                strokeWidth="0.5"
+              />
+            </svg>
+            <span className="text_button flex items-center gap-1.5">
+              <Receipt className="w-3.5 h-3.5" />
+              <span>Slip Builder</span>
+              {slipLegsCount > 0 && (
+                <span className="font-mono font-extrabold tabular-nums">({slipLegsCount})</span>
+              )}
+            </span>
           </button>
 
           {currentUser ? (
