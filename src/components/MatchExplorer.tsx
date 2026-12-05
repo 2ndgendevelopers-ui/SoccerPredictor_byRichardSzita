@@ -155,7 +155,6 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
     ];
 
     const ouQuickRow: { market: SlipMarket; short: string; prob: number }[] = [
-      { market: 'OVER_05', short: 'O0.5', prob: mkts.over05 },
       { market: 'OVER_15', short: 'O1.5', prob: mkts.over15 },
       { market: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
       { market: 'UNDER_25', short: 'U2.5', prob: mkts.under25 },
@@ -545,7 +544,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
             const mkts = computeMatchMarkets(m);
             const activeLeg = slipLegs.find(l => l.matchId === m.id);
             const isSpotlit = spotlightMatch?.id === m.id;
-            const bestProb = Math.max(mkts.over05, mkts.over15, mkts.under35, mkts.dc1X, mkts.dcX2);
+            const bestProb = Math.max(mkts.over15, mkts.under35, mkts.dc1X, mkts.dcX2);
 
             return (
               <article

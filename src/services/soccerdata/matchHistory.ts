@@ -90,23 +90,35 @@ export async function fetchMatchHistory(
   }
 
   const url = `https://www.football-data.co.uk/mmz4281/${encodeURIComponent(season)}/${encodeURIComponent(league.MatchHistory)}.csv`;
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 10000);
-
   let csvText = '';
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: {
-        'User-Agent': 'SoccerPredictor-SoccerData/2.5',
-      },
-    });
-    if (!res.ok) {
-      throw new Error(`Football-Data.co.uk HTTP ${res.status} for ${league.key} (${season})`);
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 10000);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'SoccerPredictor-SoccerData/2.5',
+        },
+      });
+      if (!res.ok) {
+        throw new Error(`Football-Data.co.uk HTTP ${res.status} for ${league.key} (${season})`);
+      }
+      csvText = await res.text();
+      lastError = undefined;
+      break;
+    } catch (err) {
+      lastError = err;
+      if (attempt === 0) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    } finally {
+      clearTimeout(timeout);
     }
-    csvText = await res.text();
-  } finally {
-    clearTimeout(timeout);
+  }
+  if (lastError) {
+    throw lastError;
   }
 
   const cleanedText = csvText.replace(/^\uFEFF/, '');

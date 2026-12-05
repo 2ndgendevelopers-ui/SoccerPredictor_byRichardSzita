@@ -159,8 +159,6 @@ export function mapExtractedMarketToCode(leg: AnalyzedBetLeg): SlipMarket | null
   const sel = leg.selection.toLowerCase().trim();
   const combined = `${mkt} ${sel}`;
 
-  if (/\bover\s*0\.?5\b|\bo\s*0\.?5\b/.test(combined)) return 'OVER_05';
-  if (/\bunder\s*0\.?5\b|\bu\s*0\.?5\b/.test(combined)) return 'UNDER_05';
   if (/\bover\s*1\.?5\b|\bo\s*1\.?5\b/.test(combined)) return 'OVER_15';
   if (/\bunder\s*1\.?5\b|\bu\s*1\.?5\b/.test(combined)) return 'UNDER_15';
   if (/\bover\s*2\.?5\b|\bo\s*2\.?5\b/.test(combined)) return 'OVER_25';
@@ -338,14 +336,6 @@ function buildCandidatesForMatchOrTeams(
           odds: mkts.odds.DC_12,
         },
         {
-          market: 'OVER_05',
-          marketName: 'Over/Under 0.5',
-          selection: 'Over 0.5',
-          label: 'Over 0.5 Goals',
-          prob: mkts.over05,
-          odds: mkts.odds.OVER_05,
-        },
-        {
           market: 'OVER_15',
           marketName: 'Over/Under 1.5',
           selection: 'Over 1.5',
@@ -392,14 +382,6 @@ function buildCandidatesForMatchOrTeams(
           label: 'Under 1.5 Goals',
           prob: mkts.under15,
           odds: mkts.odds.UNDER_15,
-        },
-        {
-          market: 'UNDER_05',
-          marketName: 'Over/Under 0.5',
-          selection: 'Under 0.5',
-          label: 'Under 0.5 Goals',
-          prob: mkts.under05,
-          odds: mkts.odds.UNDER_05,
         },
         {
           market: 'BTTS',
@@ -600,7 +582,6 @@ export function buildSlipOptimizationReport(
         .filter(
           c =>
             c.market !== mappedMarket &&
-            c.market !== 'OVER_05' &&
             c.prob >= 66
         )
         .sort((a, b) => b.prob - a.prob);

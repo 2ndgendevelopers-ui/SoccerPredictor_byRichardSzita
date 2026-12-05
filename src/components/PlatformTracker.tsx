@@ -44,11 +44,11 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
   const hasAutoSyncedTrackerRef = React.useRef(false);
   useEffect(() => {
-    if (!hasAutoSyncedTrackerRef.current && !isSyncing) {
+    if (!hasAutoSyncedTrackerRef.current && !isSyncing && ledger.picks.length === 0) {
       hasAutoSyncedTrackerRef.current = true;
       void onSyncLive();
     }
-  }, [onSyncLive, isSyncing]);
+  }, [onSyncLive, isSyncing, ledger.picks.length]);
 
   useEffect(() => {
     setVisibleCount(30);

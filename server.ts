@@ -2,6 +2,7 @@ import express from 'express';
 import cors from 'cors';
 import path from 'path';
 import fs from 'fs';
+import os from 'os';
 import { fileURLToPath } from 'url';
 import { simulateMatch, runBacktest } from './src/utils/predictionEngine.ts';
 import {
@@ -158,10 +159,8 @@ function resolveDataFile(filename: string): string {
 
 const matchesFilePath = resolveDataFile('matches.json');
 const teamsFilePath = resolveDataFile('teams.json');
-const trackerFilePath =
-  process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION
-    ? path.join('/tmp', 'tracker_ledger.json')
-    : path.join(process.cwd(), 'src/data/tracker_ledger.json');
+const trackerDir = path.join(os.tmpdir(), 'soccer-predictor');
+const trackerFilePath = path.join(trackerDir, 'tracker_ledger.json');
 
 let archiveMatches: Match[] = [];
 let archiveTeams: Team[] = [];
@@ -172,6 +171,7 @@ let trackerLedger: TrackerLedger = createEmptyLedger();
 
 function saveTrackerLedger(ledger: TrackerLedger) {
   try {
+    fs.mkdirSync(trackerDir, { recursive: true });
     fs.writeFileSync(trackerFilePath, JSON.stringify(ledger, null, 2), 'utf-8');
   } catch (err) {
     console.error('Failed to persist tracker ledger:', err);
@@ -679,6 +679,79 @@ app.post('/api/soccerdata/reset', (_req, res) => {
   });
 });
 
+const inFlightSyncs = new Map<string, Promise<{
+  syncResult: Awaited<ReturnType<typeof syncSoccerData>>;
+  matches: Match[];
+  teams: Team[];
+  tracker: TrackerLedger;
+}>>();
+
+async function executeCoalescedSync(options: {
+  leagues: string[];
+  season: string;
+  noCache: boolean;
+  mergeWithArchive: boolean;
+}) {
+  const dedupKey = `${[...options.leagues].sort().join(',')}|${options.season}|${options.mergeWithArchive}`;
+  const existingPromise = inFlightSyncs.get(dedupKey);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const run = (async () => {
+    const syncResult = await syncSoccerData({
+      leagues: options.leagues,
+      season: options.season,
+      noCache: options.noCache,
+      seedTeams: archiveTeams,
+    });
+
+    if (options.mergeWithArchive) {
+      const syncedLeagueNames = new Set(syncResult.matches.map(m => m.league));
+      // Preserve previously synced live matches for any league that errored out temporarily
+      const previousLiveRemainder = activeMatches.filter(
+        m => !syncedLeagueNames.has(m.league) && m.source?.startsWith('soccerdata:')
+      );
+      const coveredLeagues = new Set([
+        ...syncedLeagueNames,
+        ...previousLiveRemainder.map(m => m.league),
+      ]);
+      const archiveRemainder = archiveMatches.filter(m => !coveredLeagues.has(m.league));
+      activeMatches = [...syncResult.matches, ...previousLiveRemainder, ...archiveRemainder];
+
+      const liveTeamNames = new Set(syncResult.teams.map(t => t.name));
+      const previousTeamsRemainder = activeTeams.filter(t => !liveTeamNames.has(t.name));
+      const coveredTeamNames = new Set([
+        ...liveTeamNames,
+        ...previousTeamsRemainder.map(t => t.name),
+      ]);
+      const archiveTeamsRemainder = archiveTeams.filter(t => !coveredTeamNames.has(t.name));
+      activeTeams = [...syncResult.teams, ...previousTeamsRemainder, ...archiveTeamsRemainder].sort(
+        (a, b) => b.elo - a.elo
+      );
+    } else if (syncResult.matches.length > 0) {
+      activeMatches = syncResult.matches;
+      activeTeams = syncResult.teams;
+    }
+
+    refreshTeamsMap(activeTeams);
+    trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
+    saveTrackerLedger(trackerLedger);
+
+    return {
+      syncResult,
+      matches: activeMatches,
+      teams: activeTeams,
+      tracker: trackerLedger,
+    };
+  })().finally(() => {
+    inFlightSyncs.delete(dedupKey);
+  });
+
+  inFlightSyncs.set(dedupKey, run);
+  return run;
+}
+
 // SoccerData: Live sync from MatchHistory (Football-Data.co.uk) + ESPN upcoming fixtures
 app.post('/api/soccerdata/sync', async (req, res) => {
   try {
@@ -694,36 +767,18 @@ app.post('/api/soccerdata/sync', async (req, res) => {
     const noCache = Boolean(body.noCache);
     const mergeWithArchive = body.mergeWithArchive !== false;
 
-    const syncResult = await syncSoccerData({
+    const synced = await executeCoalescedSync({
       leagues,
       season,
       noCache,
-      seedTeams: archiveTeams,
+      mergeWithArchive,
     });
 
-    if (mergeWithArchive) {
-      // Combine live synced matches (upcoming + live finished) with non-overlapping archive matches
-      const syncedLeagueNames = new Set(syncResult.matches.map(m => m.league));
-      const archiveRemainder = archiveMatches.filter(m => !syncedLeagueNames.has(m.league));
-      activeMatches = [...syncResult.matches, ...archiveRemainder];
-
-      const liveTeamNames = new Set(syncResult.teams.map(t => t.name));
-      const archiveTeamsRemainder = archiveTeams.filter(t => !liveTeamNames.has(t.name));
-      activeTeams = [...syncResult.teams, ...archiveTeamsRemainder].sort((a, b) => b.elo - a.elo);
-    } else {
-      activeMatches = syncResult.matches;
-      activeTeams = syncResult.teams;
-    }
-
-    refreshTeamsMap(activeTeams);
-    trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
-    saveTrackerLedger(trackerLedger);
-
     return res.json({
-      ...syncResult,
-      matches: activeMatches,
-      teams: activeTeams,
-      tracker: trackerLedger,
+      ...synced.syncResult,
+      matches: synced.matches,
+      teams: synced.teams,
+      tracker: synced.tracker,
       cache: soccerDataCache.getInfo(),
     });
   } catch (error: unknown) {
@@ -816,7 +871,7 @@ app.post('/api/tracker/reset', (_req, res) => {
 
 async function warmupTodayFixtures() {
   try {
-    const syncResult = await syncSoccerData({
+    const synced = await executeCoalescedSync({
       leagues: [
         'ENG-Premier League',
         'ESP-La Liga',
@@ -826,22 +881,10 @@ async function warmupTodayFixtures() {
       ],
       season: '2627',
       noCache: false,
-      seedTeams: archiveTeams,
+      mergeWithArchive: true,
     });
-
-    const syncedLeagueNames = new Set(syncResult.matches.map(m => m.league));
-    const archiveRemainder = archiveMatches.filter(m => !syncedLeagueNames.has(m.league));
-    activeMatches = [...syncResult.matches, ...archiveRemainder];
-
-    const liveTeamNames = new Set(syncResult.teams.map(t => t.name));
-    const archiveTeamsRemainder = archiveTeams.filter(t => !liveTeamNames.has(t.name));
-    activeTeams = [...syncResult.teams, ...archiveTeamsRemainder].sort((a, b) => b.elo - a.elo);
-
-    refreshTeamsMap(activeTeams);
-    trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
-    saveTrackerLedger(trackerLedger);
     console.log(
-      `Warm-up sync complete: ${syncResult.matches.filter(m => m.date >= trackerLedger.startDate).length} matches from ${trackerLedger.startDate} onward.`
+      `Warm-up sync complete: ${synced.syncResult.matches.filter(m => m.date >= synced.tracker.startDate).length} matches from ${synced.tracker.startDate} onward.`
     );
   } catch (err) {
     console.warn('Background SoccerData warm-up skipped:', err);

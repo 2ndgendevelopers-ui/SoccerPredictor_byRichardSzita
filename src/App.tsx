@@ -159,7 +159,11 @@ export default function App() {
     }
   };
 
+  const isSyncingLiveRef = useRef(false);
+
   const handleSyncLive = async () => {
+    if (isSyncingLiveRef.current) return;
+    isSyncingLiveRef.current = true;
     setIsSyncingLive(true);
     try {
       const res = await fetch('/api/soccerdata/sync', {
@@ -183,6 +187,7 @@ export default function App() {
         handleSyncComplete(data);
       }
     } finally {
+      isSyncingLiveRef.current = false;
       setIsSyncingLive(false);
     }
   };

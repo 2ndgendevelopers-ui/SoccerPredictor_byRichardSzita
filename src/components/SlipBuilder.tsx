@@ -52,7 +52,6 @@ interface MarketGroupOption {
 }
 
 const MARKET_GROUPS: MarketGroupOption[] = [
-  { id: 'OU_05', label: 'O/U 0.5', markets: ['OVER_05', 'UNDER_05'] },
   { id: 'OU_15', label: 'O/U 1.5', markets: ['OVER_15', 'UNDER_15'] },
   { id: 'OU_25', label: 'O/U 2.5', markets: ['OVER_25', 'UNDER_25'] },
   { id: 'OU_35', label: 'O/U 3.5', markets: ['OVER_35', 'UNDER_35'] },
@@ -77,7 +76,6 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   const [scope, setScope] = useState<'AUTO' | 'UPCOMING' | 'ALL'>('AUTO');
   const [generatorLeague, setGeneratorLeague] = useState<string>('ALL');
   const [enabledGroups, setEnabledGroups] = useState<string[]>([
-    'OU_05',
     'OU_15',
     'OU_35',
     'DC',
@@ -118,7 +116,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
     );
     return selected.length > 0
       ? selected
-      : ['OVER_05', 'OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'];
+      : ['OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'];
   }, [enabledGroups]);
 
   const lockGeneration = useMemo(() => {
@@ -242,7 +240,6 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
       if (statusFilter === 'SAFE_ONLY') {
         const mkts = computeMatchMarkets(m);
         return (
-          mkts.over05 >= 88 ||
           mkts.over15 >= 78 ||
           mkts.under35 >= 82 ||
           mkts.dc1X >= 82 ||
@@ -455,7 +452,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              All Fixtures (O/U 0.5–3.5)
+              All Fixtures (O/U 1.5–3.5)
             </button>
           </div>
 
@@ -640,8 +637,6 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                     prob: number;
                     odds: number;
                   }[] = [
-                    { market: 'OVER_05', short: 'O0.5', prob: mkts.over05, odds: mkts.odds.OVER_05 },
-                    { market: 'UNDER_05', short: 'U0.5', prob: mkts.under05, odds: mkts.odds.UNDER_05 },
                     { market: 'OVER_15', short: 'O1.5', prob: mkts.over15, odds: mkts.odds.OVER_15 },
                     { market: 'UNDER_15', short: 'U1.5', prob: mkts.under15, odds: mkts.odds.UNDER_15 },
                     { market: 'OVER_25', short: 'O2.5', prob: mkts.over25, odds: mkts.odds.OVER_25 },
@@ -705,7 +700,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
                         {goalButtons.map(btn => {
                           const isSelected = activeLeg?.market === btn.market;
                           return (

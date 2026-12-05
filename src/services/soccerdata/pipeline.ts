@@ -57,6 +57,13 @@ function getFormMultiplier(form: ('W' | 'D' | 'L')[]): number {
   return Math.round((0.88 + (ppg / 3) * 0.24) * 100) / 100;
 }
 
+function slugifyIdPart(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+}
+
 export async function syncSoccerData(options: {
   leagues: string[];
   season: string;
@@ -96,8 +103,23 @@ export async function syncSoccerData(options: {
     })
   );
 
-  // Sort historical records chronologically so ELO & form evolve cleanly
-  allHistory.sort((a, b) => a.date.localeCompare(b.date));
+  // Sort historical & upcoming records deterministically so parallel network arrival order never alters IDs or stats
+  allHistory.sort(
+    (a, b) =>
+      a.date.localeCompare(b.date) ||
+      (a.time || '').localeCompare(b.time || '') ||
+      a.leagueKey.localeCompare(b.leagueKey) ||
+      a.homeTeam.localeCompare(b.homeTeam) ||
+      a.awayTeam.localeCompare(b.awayTeam)
+  );
+  allUpcoming.sort(
+    (a, b) =>
+      (a.kickoffIso || a.date).localeCompare(b.kickoffIso || b.date) ||
+      a.leagueKey.localeCompare(b.leagueKey) ||
+      a.homeTeam.localeCompare(b.homeTeam) ||
+      a.awayTeam.localeCompare(b.awayTeam) ||
+      a.espnId.localeCompare(b.espnId)
+  );
 
   const seedMap = new Map<string, Team>();
   for (const st of seedTeams) {
@@ -123,7 +145,7 @@ export async function syncSoccerData(options: {
   };
   const finishedMatches: Match[] = [];
 
-  allHistory.forEach((rec, idx) => {
+  allHistory.forEach(rec => {
     const homeTeam = getOrCreateTeam(liveTeamsMap, rec.homeTeam, rec.league, seedMap);
     const awayTeam = getOrCreateTeam(liveTeamsMap, rec.awayTeam, rec.league, seedMap);
     const hRoll = getRolling(homeTeam.name);
@@ -166,9 +188,10 @@ export async function syncSoccerData(options: {
 
     const top1 = sim.topScores[0]?.score ?? `${Math.round(sim.expectedHomeGoals)}-${Math.round(sim.expectedAwayGoals)}`;
     const top2 = sim.topScores[1]?.score ?? top1;
+    const deterministicId = `sd_hist_${season}_${slugifyIdPart(rec.leagueKey)}_${rec.date}_${slugifyIdPart(homeTeam.name)}_vs_${slugifyIdPart(awayTeam.name)}`;
 
     finishedMatches.push({
-      id: `sd_hist_${season}_${idx + 1}`,
+      id: deterministicId,
       date: rec.date,
       league: rec.league,
       homeTeam: homeTeam.name,

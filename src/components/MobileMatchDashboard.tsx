@@ -42,6 +42,153 @@ function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
   };
 }
 
+interface TopEventNotchBackdropProps {
+  variant: 'tongue-bottom' | 'cradle-top';
+  width: number;
+  height: number;
+}
+
+const NOTCH_DEPTH = 22;
+
+const TopEventNotchBackdrop: React.FC<TopEventNotchBackdropProps> = ({
+  variant,
+  width,
+  height,
+}) => {
+  const w = Math.max(240, Math.round(width));
+  const h = Math.max(160, Math.round(height));
+  const r = 28;
+  const cx = w / 2;
+
+  if (variant === 'tongue-bottom') {
+    const baseY = h - NOTCH_DEPTH;
+    const halfSpan = Math.min(64, w * 0.185);
+    const sx1 = cx + halfSpan;
+    const sx2 = cx - halfSpan;
+    const d = [
+      `M ${r} 0`,
+      `L ${w - r} 0`,
+      `A ${r} ${r} 0 0 1 ${w} ${r}`,
+      `L ${w} ${baseY - r}`,
+      `A ${r} ${r} 0 0 1 ${w - r} ${baseY}`,
+      `L ${sx1} ${baseY}`,
+      `C ${cx + halfSpan * 0.52} ${baseY}, ${cx + halfSpan * 0.4} ${h}, ${cx} ${h}`,
+      `C ${cx - halfSpan * 0.4} ${h}, ${cx - halfSpan * 0.52} ${baseY}, ${sx2} ${baseY}`,
+      `L ${r} ${baseY}`,
+      `A ${r} ${r} 0 0 1 0 ${baseY - r}`,
+      `L 0 ${r}`,
+      `A ${r} ${r} 0 0 1 ${r} 0`,
+      'Z',
+    ].join(' ');
+
+    return (
+      <svg
+        viewBox={`0 0 ${w} ${h}`}
+        className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
+        aria-hidden="true"
+      >
+        <path d={d} fill="#AEFF00" />
+      </svg>
+    );
+  }
+
+  // Concave cradle-top path matching the lime card's bottom tongue with a uniform ~11px gap
+  const halfSpan = Math.min(75, w * 0.215);
+  const sx1 = cx - halfSpan;
+  const sx2 = cx + halfSpan;
+  const s = 0.5;
+  const d = [
+    `M ${r} ${s}`,
+    `L ${sx1} ${s}`,
+    `C ${cx - halfSpan * 0.54} ${s}, ${cx - halfSpan * 0.42} ${NOTCH_DEPTH + s}, ${cx} ${NOTCH_DEPTH + s}`,
+    `C ${cx + halfSpan * 0.42} ${NOTCH_DEPTH + s}, ${cx + halfSpan * 0.54} ${s}, ${sx2} ${s}`,
+    `L ${w - r} ${s}`,
+    `A ${r - s} ${r - s} 0 0 1 ${w - s} ${r}`,
+    `L ${w - s} ${h - r}`,
+    `A ${r - s} ${r - s} 0 0 1 ${w - r} ${h - s}`,
+    `L ${r} ${h - s}`,
+    `A ${r - s} ${r - s} 0 0 1 ${s} ${h - r}`,
+    `L ${s} ${r}`,
+    `A ${r - s} ${r - s} 0 0 1 ${r} ${s}`,
+    'Z',
+  ].join(' ');
+
+  return (
+    <svg
+      viewBox={`0 0 ${w} ${h}`}
+      className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
+      aria-hidden="true"
+    >
+      <path d={d} fill="#161913" stroke="#262B20" strokeWidth={1.25} />
+    </svg>
+  );
+};
+
+interface NotchedTopEventCardProps {
+  variant: 'tongue-bottom' | 'cradle-top' | 'plain';
+  isLime: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}
+
+const NotchedTopEventCard: React.FC<NotchedTopEventCardProps> = ({
+  variant,
+  isLime,
+  onClick,
+  children,
+}) => {
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [dims, setDims] = useState<{ width: number; height: number }>({
+    width: 360,
+    height: 230,
+  });
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || variant === 'plain') return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        setDims({ width: rect.width, height: rect.height });
+      }
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [variant]);
+
+  if (variant === 'plain') {
+    return (
+      <div
+        onClick={onClick}
+        className={`relative rounded-[28px] p-5 cursor-pointer transition-transform active:scale-[0.99] shadow-xl ${
+          isLime
+            ? 'bg-[#AEFF00] text-[#0A0C08]'
+            : 'bg-[#161913] text-white border border-[#262B20]'
+        }`}
+      >
+        {children}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      ref={cardRef}
+      onClick={onClick}
+      className={`relative cursor-pointer transition-transform active:scale-[0.99] ${
+        variant === 'tongue-bottom'
+          ? 'px-5 pt-5 pb-[42px] text-[#0A0C08] z-10'
+          : 'px-5 pt-5 pb-5 text-white -mt-[11px]'
+      }`}
+    >
+      <TopEventNotchBackdrop variant={variant} width={dims.width} height={dims.height} />
+      <div className="relative z-10">{children}</div>
+    </div>
+  );
+};
+
 export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   matches,
   teams = [],
@@ -148,7 +295,11 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   };
 
   // Render Slide 1 Featured Card (Electric Lime or Charcoal)
-  const renderSlide1TopEvent = (match: Match | null, isLime: boolean) => {
+  const renderSlide1TopEvent = (
+    match: Match | null,
+    isLime: boolean,
+    notchVariant: 'tongue-bottom' | 'cradle-top' | 'plain' = 'plain'
+  ) => {
     if (!match) return null;
     const mkts = computeMatchMarkets(match);
     const activeLeg = slipLegs.find(l => l.matchId === match.id);
@@ -166,13 +317,10 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
     const hasRealScore = match.realHomeGoals !== null && match.realAwayGoals !== null;
 
     return (
-      <div
+      <NotchedTopEventCard
+        variant={notchVariant}
+        isLime={isLime}
         onClick={() => setExpandedMatch(match)}
-        className={`relative rounded-[28px] p-5 cursor-pointer transition-transform active:scale-[0.99] shadow-xl ${
-          isLime
-            ? 'bg-[#AEFF00] text-[#0A0C08]'
-            : 'bg-[#161913] text-white border border-[#262B20]'
-        }`}
       >
         {/* Top Row: League + Status Badge */}
         <div className="flex items-center justify-between gap-2">
@@ -195,7 +343,11 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         </div>
 
         {/* Center 3-Column Crest Matchup matching Slide 1 */}
-        <div className="grid grid-cols-3 items-center gap-2 py-4">
+        <div
+          className={`grid grid-cols-3 items-center gap-2 ${
+            notchVariant === 'cradle-top' ? 'pt-6 pb-4' : 'py-4'
+          }`}
+        >
           <div className="flex flex-col items-center text-center gap-1.5">
             <ClubCrest name={match.homeTeam} size="xl" variant="home" onLight={isLime} />
             <span className="font-sport text-sm font-extrabold tracking-tight line-clamp-1">
@@ -251,7 +403,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             );
           })}
         </div>
-      </div>
+      </NotchedTopEventCard>
     );
   };
 
@@ -351,9 +503,13 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             </button>
           </div>
 
-          <div className="space-y-3.5">
-            {renderSlide1TopEvent(featuredPrimary, true)}
-            {renderSlide1TopEvent(featuredSecondary, false)}
+          <div className="flex flex-col">
+            {renderSlide1TopEvent(
+              featuredPrimary,
+              true,
+              featuredSecondary ? 'tongue-bottom' : 'plain'
+            )}
+            {renderSlide1TopEvent(featuredSecondary, false, 'cradle-top')}
           </div>
         </div>
       </section>
@@ -531,7 +687,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
           {filteredMatches.slice(0, visibleCount).map(m => {
             const mkts = computeMatchMarkets(m);
             const activeLeg = slipLegs.find(l => l.matchId === m.id);
-            const bestProb = Math.max(mkts.over05, mkts.over15, mkts.under35, mkts.dc1X, mkts.dcX2);
+            const bestProb = Math.max(mkts.over15, mkts.under35, mkts.dc1X, mkts.dcX2);
             const hasScore = m.realHomeGoals !== null && m.realAwayGoals !== null;
 
             return (

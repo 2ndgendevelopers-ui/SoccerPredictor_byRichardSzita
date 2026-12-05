@@ -138,6 +138,56 @@
   animation: skeletonShimmer 1.5s ease-in-out infinite;
 }
 
+.hamburger {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.hamburger input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  pointer-events: none;
+}
+
+.hamburger svg {
+  height: 1.75rem;
+  width: 1.75rem;
+  transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.hamburger .line {
+  fill: none;
+  stroke: white;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+  transition:
+    stroke-dasharray 600ms cubic-bezier(0.4, 0, 0.2, 1),
+    stroke-dashoffset 600ms cubic-bezier(0.4, 0, 0.2, 1),
+    stroke 200ms ease;
+}
+
+.hamburger .line-top-bottom {
+  stroke-dasharray: 12 63;
+}
+
+.hamburger input:checked + svg {
+  transform: rotate(-45deg);
+}
+
+.hamburger input:checked + svg .line {
+  stroke: #AEFF00;
+}
+
+.hamburger input:checked + svg .line-top-bottom {
+  stroke-dasharray: 20 300;
+  stroke-dashoffset: -32.42;
+}
+
 .scrollbar-none::-webkit-scrollbar {
   display: none;
 }
@@ -155,7 +205,9 @@
     animation: none !important;
   }
   .flat-press,
-  .flat-hover-lift {
+  .flat-hover-lift,
+  .hamburger svg,
+  .hamburger .line {
     transition: none !important;
     transform: none !important;
   }

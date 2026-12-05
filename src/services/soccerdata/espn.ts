@@ -94,20 +94,29 @@ function parseEventsFromResponse(
 }
 
 async function fetchEspnJson(url: string): Promise<EspnScoreboardResponse> {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 8000);
-  try {
-    const res = await fetch(url, {
-      signal: controller.signal,
-      headers: { 'User-Agent': 'SoccerPredictor-SoccerData/2.5' },
-    });
-    if (!res.ok) {
-      throw new Error(`ESPN API HTTP ${res.status}`);
+  let lastError: unknown;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 8000);
+    try {
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: { 'User-Agent': 'SoccerPredictor-SoccerData/2.5' },
+      });
+      if (!res.ok) {
+        throw new Error(`ESPN API HTTP ${res.status}`);
+      }
+      return (await res.json()) as EspnScoreboardResponse;
+    } catch (err) {
+      lastError = err;
+      if (attempt === 0) {
+        await new Promise(resolve => setTimeout(resolve, 250));
+      }
+    } finally {
+      clearTimeout(timeout);
     }
-    return (await res.json()) as EspnScoreboardResponse;
-  } finally {
-    clearTimeout(timeout);
   }
+  throw lastError;
 }
 
 export async function fetchEspnUpcomingFixtures(

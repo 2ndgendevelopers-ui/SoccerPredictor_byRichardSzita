@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt, LogIn, LogOut, User as UserIcon, Menu, X } from 'lucide-react';
+import { Receipt, LogIn, LogOut, User as UserIcon } from 'lucide-react';
 import { auth, loginWithGoogle, logoutUser } from '../services/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { MascotIcon } from './SportsVisuals';
@@ -124,15 +124,24 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(prev => !prev)}
+            <label
+              className="hamburger w-11 h-11 rounded-full bg-[#151812] border border-[#262B20] hover:border-[#AEFF00] transition-colors relative"
               aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-              aria-expanded={mobileMenuOpen}
-              className="w-11 h-11 rounded-full bg-[#151812] border border-[#262B20] text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer transition-colors"
             >
-              {mobileMenuOpen ? <X className="w-5 h-5 text-[#AEFF00]" /> : <Menu className="w-5 h-5" />}
-            </button>
+              <input
+                type="checkbox"
+                checked={mobileMenuOpen}
+                onChange={e => setMobileMenuOpen(e.target.checked)}
+                aria-expanded={mobileMenuOpen}
+              />
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <path
+                  className="line line-top-bottom"
+                  d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22"
+                />
+                <path className="line" d="M7 16 27 16" />
+              </svg>
+            </label>
           </div>
         </div>
 

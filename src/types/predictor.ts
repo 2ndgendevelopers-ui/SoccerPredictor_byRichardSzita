@@ -286,8 +286,6 @@ export interface SoccerDataSyncResult {
 }
 
 export type CoreSlipMarket =
-  | 'OVER_05'
-  | 'UNDER_05'
   | 'OVER_15'
   | 'UNDER_15'
   | 'OVER_25'

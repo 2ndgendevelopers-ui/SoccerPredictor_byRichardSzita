@@ -42,10 +42,24 @@ function outcomeMarketForMatch(m: Match): SlipMarket {
   return m.outcomePred === 1 ? 'HOME_WIN' : m.outcomePred === 2 ? 'DRAW' : 'AWAY_WIN';
 }
 
+function findMatchingMatch(
+  matchMap: Map<string, Match>,
+  ref: { matchId: string; date: string; homeTeam: string; awayTeam: string }
+): Match | undefined {
+  const byId = matchMap.get(ref.matchId);
+  if (
+    byId &&
+    byId.homeTeam === ref.homeTeam &&
+    byId.awayTeam === ref.awayTeam &&
+    byId.date === ref.date
+  ) {
+    return byId;
+  }
+  return matchMap.get(`${ref.date}|${ref.homeTeam}|${ref.awayTeam}`);
+}
+
 function settleLegAgainstMatches(leg: SlipLeg, matchMap: Map<string, Match>): SlipLeg {
-  const m =
-    matchMap.get(leg.matchId) ||
-    matchMap.get(`${leg.date}|${leg.homeTeam}|${leg.awayTeam}`);
+  const m = findMatchingMatch(matchMap, leg);
   if (!m) return leg;
 
   if (m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null) {
@@ -111,6 +125,12 @@ export function evaluateSlipSettlement(slip: {
   };
 }
 
+function getNaturalPickKey(
+  pick: Pick<TrackedPick, 'date' | 'league' | 'homeTeam' | 'awayTeam' | 'category'>
+): string {
+  return `${pick.date}|${pick.league}|${pick.homeTeam}|${pick.awayTeam}__${pick.category}`;
+}
+
 export function reconcileTrackerLedger(
   inputLedger: TrackerLedger,
   matches: Match[]
@@ -125,10 +145,20 @@ export function reconcileTrackerLedger(
     matchMap.set(`${m.date}|${m.homeTeam}|${m.awayTeam}`, m);
   }
 
-  // Preserve all historical and active picks (Won, Lost, and Pending)
-  const picksMap = new Map<string, TrackedPick>();
+  // Preserve valid existing picks keyed by natural fixture identity (date|league|home|away__category)
+  // Drop deprecated O/U 0.5 picks and legacy sequential index IDs (sd_hist_<season>_<digits>)
+  const picksByNaturalKey = new Map<string, TrackedPick>();
   for (const existing of inputLedger.picks) {
-    picksMap.set(existing.id, { ...existing });
+    if (existing.market === 'OVER_05' || existing.market === 'UNDER_05') {
+      continue;
+    }
+    if (/^sd_hist_\d+_\d+$/.test(existing.matchId)) {
+      continue;
+    }
+    const nKey = getNaturalPickKey(existing);
+    if (!picksByNaturalKey.has(nKey)) {
+      picksByNaturalKey.set(nKey, { ...existing });
+    }
   }
 
   // Build / update prediction history for all settled (WON/LOST) and upcoming matches
@@ -144,16 +174,18 @@ export function reconcileTrackerLedger(
     }
 
     // 1. Best Lock Pick for this match
+    const lockNaturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__LOCK_PICK`;
     const lockId = `${m.id}__LOCK_PICK`;
-    if (!picksMap.has(lockId)) {
+    const existingLock = picksByNaturalKey.get(lockNaturalKey);
+    if (!existingLock || existingLock.market === 'OVER_05' || existingLock.market === 'UNDER_05') {
       const generated = generateBestLockSlip([m], {
         tier: 'BANKER',
         legCount: 1,
-        allowedMarkets: ['OVER_05', 'OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'],
+        allowedMarkets: ['OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'],
         scope: 'ALL',
       });
-      const leg = generated.slipLegs[0] ?? buildLegFromMatch(m, 'OVER_05');
-      picksMap.set(lockId, {
+      const leg = generated.slipLegs[0] ?? buildLegFromMatch(m, 'OVER_15');
+      picksByNaturalKey.set(lockNaturalKey, {
         id: lockId,
         matchId: m.id,
         date: m.date,
@@ -174,14 +206,24 @@ export function reconcileTrackerLedger(
         realScore: m.realScore,
         createdAt: nowIso,
       });
+    } else if (existingLock.matchId !== m.id) {
+      // Keep original pre-match prediction if match transitioned from ESPN ID to Football-Data ID
+      picksByNaturalKey.set(lockNaturalKey, {
+        ...existingLock,
+        id: lockId,
+        matchId: m.id,
+        kickoffIso: existingLock.kickoffIso || m.kickoffIso,
+      });
     }
 
     // 2. Primary 1X2 Outcome Forecast for this match
+    const outcomeNaturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__OUTCOME_1X2`;
     const outcomeId = `${m.id}__OUTCOME_1X2`;
-    if (!picksMap.has(outcomeId)) {
+    const existingOutcome = picksByNaturalKey.get(outcomeNaturalKey);
+    if (!existingOutcome) {
       const oMarket = outcomeMarketForMatch(m);
       const leg = buildLegFromMatch(m, oMarket);
-      picksMap.set(outcomeId, {
+      picksByNaturalKey.set(outcomeNaturalKey, {
         id: outcomeId,
         matchId: m.id,
         date: m.date,
@@ -202,15 +244,20 @@ export function reconcileTrackerLedger(
         realScore: m.realScore,
         createdAt: nowIso,
       });
+    } else if (existingOutcome.matchId !== m.id) {
+      picksByNaturalKey.set(outcomeNaturalKey, {
+        ...existingOutcome,
+        id: outcomeId,
+        matchId: m.id,
+        kickoffIso: existingOutcome.kickoffIso || m.kickoffIso,
+      });
     }
   }
 
   // Reconcile results for all tracked picks against latest match scores
   const reconciledPicks: TrackedPick[] = [];
-  for (const pick of picksMap.values()) {
-    const matched =
-      matchMap.get(pick.matchId) ||
-      matchMap.get(`${pick.date}|${pick.homeTeam}|${pick.awayTeam}`);
+  for (const pick of picksByNaturalKey.values()) {
+    const matched = findMatchingMatch(matchMap, pick);
 
     if (
       matched &&
@@ -257,9 +304,11 @@ export function reconcileTrackerLedger(
     }
   }
 
-  // Sort reverse-chronological (newest settled games and latest matchdays first)
-  reconciledPicks.sort((a, b) =>
-    (b.kickoffIso || b.date).localeCompare(a.kickoffIso || a.date)
+  // Sort reverse-chronological deterministically (newest settled games and latest matchdays first)
+  reconciledPicks.sort(
+    (a, b) =>
+      (b.kickoffIso || b.date).localeCompare(a.kickoffIso || a.date) ||
+      a.id.localeCompare(b.id)
   );
 
   // Reconcile all tracked slips (preserve full won/lost slip history)

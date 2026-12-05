@@ -152,8 +152,6 @@ function computeMatchMarkets(m) {
   const p1 = poissonProb(1, totalLambda);
   const p2 = poissonProb(2, totalLambda);
   const p3 = poissonProb(3, totalLambda);
-  const over05 = round1((1 - p0) * 100);
-  const under05 = round1(100 - over05);
   const over15 = round1((1 - p0 - p1) * 100);
   const under15 = round1(100 - over15);
   const over25 = round1((1 - p0 - p1 - p2) * 100);
@@ -171,8 +169,6 @@ function computeMatchMarkets(m) {
   const btts = round1(m.probabilities.btts || pBothScore);
   return {
     totalLambda,
-    over05,
-    under05,
     over15,
     under15,
     over25,
@@ -187,8 +183,6 @@ function computeMatchMarkets(m) {
     awayWin,
     btts,
     odds: {
-      OVER_05: derivedOddsFromProb(over05),
-      UNDER_05: derivedOddsFromProb(under05),
       OVER_15: derivedOddsFromProb(over15),
       UNDER_15: derivedOddsFromProb(under15),
       OVER_25: derivedOddsFromProb(over25),
@@ -534,8 +528,6 @@ function computeFullMatchMarkets(m) {
       title: "Over/Under (O/U)",
       category: "GOALS",
       selections: [
-        makeSel("OVER_05", "Over 0.5", "Over 0.5 Goals", mkts.over05, mkts.odds.OVER_05),
-        makeSel("UNDER_05", "Under 0.5", "Under 0.5 Goals", mkts.under05, mkts.odds.UNDER_05),
         makeSel("OVER_15", "Over 1.5", "Over 1.5 Goals", mkts.over15, mkts.odds.OVER_15),
         makeSel("UNDER_15", "Under 1.5", "Under 1.5 Goals", mkts.under15, mkts.odds.UNDER_15),
         makeSel("OVER_25", "Over 2.5", "Over 2.5 Goals", mkts.over25, mkts.odds.OVER_25),
@@ -835,16 +827,6 @@ function buildLegFromMatch(m, market, reason) {
   let modelProb = 0;
   let odds = 1.5;
   switch (market) {
-    case "OVER_05":
-      label = "Over 0.5 Goals";
-      modelProb = mkts.over05;
-      odds = mkts.odds.OVER_05;
-      break;
-    case "UNDER_05":
-      label = "Under 0.5 Goals";
-      modelProb = mkts.under05;
-      odds = mkts.odds.UNDER_05;
-      break;
     case "OVER_15":
       label = "Over 1.5 Goals";
       modelProb = mkts.over15;
@@ -1127,7 +1109,7 @@ function generateBestLockSlip(matches, options) {
     pool = upcomingPool.length >= legCount ? upcomingPool : pool;
   }
   const minProb = tier === "ULTRA_SAFE" ? 88 : tier === "BANKER" ? 76 : 64;
-  const marketsToScan = allowedMarkets.length > 0 ? allowedMarkets : ["OVER_05", "OVER_15", "UNDER_35", "DC_1X", "DC_X2"];
+  const marketsToScan = allowedMarkets.length > 0 ? allowedMarkets : ["OVER_15", "UNDER_35", "DC_1X", "DC_X2"];
   const candidatesPerMatch = [];
   for (const m of pool.slice(0, 400)) {
     const mkts = computeMatchMarkets(m);
@@ -1136,14 +1118,6 @@ function generateBestLockSlip(matches, options) {
       let prob = 0;
       let reason = "";
       switch (market) {
-        case "OVER_05":
-          prob = mkts.over05;
-          reason = `Total xG ${mkts.totalLambda.toFixed(2)} (${m.homeGoalsPred} + ${m.awayGoalsPred}) \u2192 ${prob}% chance of \u22651 goal.`;
-          break;
-        case "UNDER_05":
-          prob = mkts.under05;
-          reason = `Very low xG (${mkts.totalLambda.toFixed(2)}) \u2192 ${prob}% chance of 0-0 stalemate.`;
-          break;
         case "OVER_15":
           prob = mkts.over15;
           reason = `High attacking xG (${mkts.totalLambda.toFixed(2)}) \u2192 ${prob}% probability of 2+ total goals.`;
@@ -3003,6 +2977,9 @@ function reconcileTrackerLedger(inputLedger, matches) {
   }
   const picksMap = /* @__PURE__ */ new Map();
   for (const existing of inputLedger.picks) {
+    if (existing.market === "OVER_05" || existing.market === "UNDER_05") {
+      continue;
+    }
     picksMap.set(existing.id, { ...existing });
   }
   let earliestDate = inputLedger.startDate || currentMonday;
@@ -3015,14 +2992,15 @@ function reconcileTrackerLedger(inputLedger, matches) {
       earliestDate = m.date;
     }
     const lockId = `${m.id}__LOCK_PICK`;
-    if (!picksMap.has(lockId)) {
+    const existingLock = picksMap.get(lockId);
+    if (!existingLock || existingLock.market === "OVER_05" || existingLock.market === "UNDER_05") {
       const generated = generateBestLockSlip([m], {
         tier: "BANKER",
         legCount: 1,
-        allowedMarkets: ["OVER_05", "OVER_15", "UNDER_35", "DC_1X", "DC_X2"],
+        allowedMarkets: ["OVER_15", "UNDER_35", "DC_1X", "DC_X2"],
         scope: "ALL"
       });
-      const leg = generated.slipLegs[0] ?? buildLegFromMatch(m, "OVER_05");
+      const leg = generated.slipLegs[0] ?? buildLegFromMatch(m, "OVER_15");
       picksMap.set(lockId, {
         id: lockId,
         matchId: m.id,
