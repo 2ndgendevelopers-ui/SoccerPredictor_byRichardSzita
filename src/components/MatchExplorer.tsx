@@ -3,7 +3,7 @@ import { Search, SlidersHorizontal, ChevronRight } from 'lucide-react';
 import type { Match, SlipLeg, SlipMarket, Team } from '../types/predictor';
 import { computeMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
 import { getTeamShortCode } from '../utils/teamMedia';
-import { ClubCrest, LeagueEmblem, LiveDuelShowcase } from './SportsVisuals';
+import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 import { MatchMarketsModal } from './MatchMarketsModal';
 import { PreMatchPosterHero } from './PreMatchPosterHero';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
@@ -348,51 +348,26 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
       {/* Automated Pre-Match Poster Engine (Football-Data.org + Localized Timezone + Canvas PNG Export) */}
       <PreMatchPosterHero />
 
-      {/* Main Above-the-Fold Split: Top Events + Live Matchday Duel */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <div className="lg:col-span-7 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="font-sport text-xl font-bold text-white">Top Events</h2>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedLeague('ALL');
-                setSelectedDate('ALL');
-                setOutcomeFilter('ALL');
-              }}
-              className="text-xs font-medium text-[#8E9587] hover:text-[#AEFF00] cursor-pointer transition-colors"
-            >
-              View All
-            </button>
-          </div>
-
-          <div className="space-y-4 flex-1 flex flex-col justify-between">
-            {renderTopEventCard(featuredPrimary, true)}
-            {renderTopEventCard(featuredSecondary, false)}
-          </div>
+      {/* Main Above-the-Fold: Top Events */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="font-sport text-xl font-bold text-white">Top Events</h2>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedLeague('ALL');
+              setSelectedDate('ALL');
+              setOutcomeFilter('ALL');
+            }}
+            className="text-xs font-medium text-[#8E9587] hover:text-[#AEFF00] cursor-pointer transition-colors"
+          >
+            View All
+          </button>
         </div>
 
-        <div className="lg:col-span-5 flex flex-col justify-between gap-4">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="font-sport text-xl font-bold text-white">Live Matchday Duel</h2>
-            <span className="text-xs font-mono text-[#AEFF00]">Interactive Spotlight</span>
-          </div>
-
-          <LiveDuelShowcase
-            match={spotlightMatch}
-            variant="desktop"
-            onOpenMatch={m => setExpandedMatch(m)}
-            onQuickPick={m => {
-              const mkts = computeMatchMarkets(m);
-              const bestMkt: SlipMarket =
-                mkts.over15 >= mkts.dc1X && mkts.over15 >= mkts.dcX2
-                  ? 'OVER_15'
-                  : mkts.dc1X >= mkts.dcX2
-                  ? 'DC_1X'
-                  : 'DC_X2';
-              onToggleLeg(buildLegFromMatch(m, bestMkt));
-            }}
-          />
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {renderTopEventCard(featuredPrimary, true)}
+          {renderTopEventCard(featuredSecondary, false)}
         </div>
       </section>
 

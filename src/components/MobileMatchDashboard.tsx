@@ -89,28 +89,10 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
     });
   }, [matches, selectedLeague, selectedDate, searchQuery, outcomeFilter]);
 
-  const scrollToSearch = () => {
-    liveScoreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setTimeout(() => {
-      searchInputRef.current?.focus();
-    }, 350);
-  };
-
   return (
     <div className="space-y-7 pb-8 animate-flat-reveal">
       {/* ==================== SLIDE 1: GREETING, HERO HEADLINE & AUTOMATED PRE-MATCH POSTER ==================== */}
       <section className="space-y-4">
-        {/* Slide 1 Top Search Row */}
-        <div className="flex items-center justify-end">
-          <button
-            type="button"
-            onClick={scrollToSearch}
-            aria-label="Jump to search and live scores"
-            className="w-11 h-11 rounded-full bg-[#151812] border border-[#262B20] text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer shrink-0"
-          >
-            <Search className="w-4 h-4 text-[#C8CEC0]" />
-          </button>
-        </div>
 
         {/* Slide 1 Display Headline */}
         <h1 className="font-sport text-3xl text-white leading-[1.08] tracking-tight pt-1">

@@ -32,7 +32,6 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
@@ -41,9 +40,6 @@ export const Header: React.FC<HeaderProps> = ({
     return () => unsubscribe();
   }, []);
 
-  useEffect(() => {
-    if (!isMobile) setMobileMenuOpen(false);
-  }, [isMobile]);
 
   const handleLogin = async () => {
     setIsLoggingIn(true);
@@ -87,10 +83,7 @@ export const Header: React.FC<HeaderProps> = ({
           {/* Brand Logo */}
           <button
             type="button"
-            onClick={() => {
-              setActiveTab('matches');
-              setMobileMenuOpen(false);
-            }}
+            onClick={() => setActiveTab('matches')}
             className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[#AEFF00]"
           >
             <MascotIcon size="sm" />
@@ -99,14 +92,11 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
 
-          {/* Right Controls: Slip Builder Button + Three-Dash Hamburger Button */}
+          {/* Right Controls: Slip Builder Button */}
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setActiveTab('slip');
-                setMobileMenuOpen(false);
-              }}
+              onClick={() => setActiveTab('slip')}
               className={`flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[40px] ${
                 activeTab === 'slip'
                   ? 'bg-white text-[#0A0C08]'
@@ -119,25 +109,6 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="font-mono font-extrabold tabular-nums">({slipLegsCount})</span>
               )}
             </button>
-
-            <label
-              className="hamburger w-11 h-11 rounded-full bg-[#151812] border border-[#262B20] hover:border-[#AEFF00] transition-colors relative"
-              aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
-            >
-              <input
-                type="checkbox"
-                checked={mobileMenuOpen}
-                onChange={e => setMobileMenuOpen(e.target.checked)}
-                aria-expanded={mobileMenuOpen}
-              />
-              <svg viewBox="0 0 32 32" aria-hidden="true">
-                <path
-                  className="line line-top-bottom"
-                  d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22"
-                />
-                <path className="line" d="M7 16 27 16" />
-              </svg>
-            </label>
           </div>
         </div>
 
@@ -155,10 +126,7 @@ export const Header: React.FC<HeaderProps> = ({
                   type="button"
                   role="tab"
                   aria-selected={isActive}
-                  onClick={() => {
-                    setActiveTab(item.id);
-                    setMobileMenuOpen(false);
-                  }}
+                  onClick={() => setActiveTab(item.id)}
                   className={`glass-tab !py-2 !px-3.5 font-sport text-xs font-extrabold uppercase tracking-wider ${
                     isActive ? 'is-active' : ''
                   }`}
@@ -178,97 +146,6 @@ export const Header: React.FC<HeaderProps> = ({
             })}
           </nav>
         </div>
-
-        {/* Slide-Down Mobile Menu Drawer (inside 3-dash button) */}
-        {mobileMenuOpen && (
-          <div className="absolute top-full inset-x-0 bg-[#0E110B]/98 backdrop-blur-xl border-b border-[#262B20] shadow-2xl px-4 py-4 space-y-3 z-50 animate-flat-reveal">
-            <nav aria-label="Mobile Navigation Drawer" className="flex flex-col gap-1.5">
-              {navItems.map(item => {
-                const isActive = activeTab === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isActive}
-                    onClick={() => {
-                      setActiveTab(item.id);
-                      setMobileMenuOpen(false);
-                    }}
-                    className={`glass-tab !justify-between !w-full !px-4 !py-3 rounded-2xl font-sport text-base font-extrabold uppercase tracking-wider border border-white/5 ${
-                      isActive ? 'is-active' : ''
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    {item.suffix && (
-                      <span
-                        className={`font-mono text-xs tabular-nums font-bold ${
-                          isActive ? 'text-[#0A0C08]' : 'text-[#AEFF00]'
-                        }`}
-                      >
-                        {item.suffix}
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
-            </nav>
-
-            {/* User Account / Google Auth Inside 3-Dash Drawer */}
-            <div className="pt-2 border-t border-[#23281D]">
-              {currentUser ? (
-                <div className="flex items-center justify-between gap-3 bg-[#151812] border border-[#262B20] rounded-2xl p-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    {currentUser.photoURL ? (
-                      <img
-                        src={currentUser.photoURL}
-                        alt={currentUser.displayName || 'User'}
-                        className="w-9 h-9 rounded-full object-cover shrink-0"
-                        referrerPolicy="no-referrer"
-                      />
-                    ) : (
-                      <span className="w-9 h-9 rounded-full bg-[#22271D] flex items-center justify-center shrink-0">
-                        <UserIcon className="w-4 h-4 text-[#AEFF00]" />
-                      </span>
-                    )}
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold text-white truncate">
-                        {currentUser.displayName || 'Account'}
-                      </div>
-                      <div className="text-[11px] text-[#8E9587] truncate">
-                        {currentUser.email || 'Signed in'}
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      void handleLogout();
-                      setMobileMenuOpen(false);
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-rose-500/15 text-rose-400 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                  >
-                    <LogOut className="w-3.5 h-3.5" />
-                    <span>Sign Out</span>
-                  </button>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    void handleLogin();
-                    setMobileMenuOpen(false);
-                  }}
-                  disabled={isLoggingIn}
-                  className="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 text-xs font-bold bg-[#151812] hover:bg-[#1E2319] text-white border border-[#262B20] rounded-2xl cursor-pointer"
-                >
-                  <LogIn className="w-4 h-4 text-[#AEFF00]" />
-                  <span>{isLoggingIn ? 'Signing in...' : 'Sign In with Google'}</span>
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </header>
     );
   }
