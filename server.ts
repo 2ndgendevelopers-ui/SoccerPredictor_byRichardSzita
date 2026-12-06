@@ -24,6 +24,7 @@ import { getCombinedDuelPhotos } from './src/services/mediaPhotoService.ts';
 import {
   analyzeBetSlipImage,
   evaluateMissingLegsWithGemini,
+  evaluateLiveContextWithGrounding,
 } from './src/services/betSlipAnalyzerService.ts';
 import type {
   AnalystContextOverride,
@@ -128,6 +129,36 @@ app.post('/api/bet-slip/optimize-missing', async (req, res) => {
       return res.status(429).json({ error: 'AI rate limit reached. Please wait a moment and try again.' });
     }
     return res.status(500).json({ error: 'Failed to evaluate missing fixtures with AI.' });
+  }
+});
+
+// Live Google Search Grounding (30% context weight) for Predictor ML bet slip legs (70% ML base)
+app.post('/api/bet-slip/ground-context', async (req, res) => {
+  try {
+    const body = req.body as { legs?: unknown } | undefined;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'Invalid request payload.' });
+    }
+    const assessments = await evaluateLiveContextWithGrounding(body.legs);
+    return res.json({ assessments });
+  } catch (error: unknown) {
+    const errObj = error as { statusCode?: number; status?: number; message?: string };
+    const status =
+      typeof errObj?.statusCode === 'number'
+        ? errObj.statusCode
+        : typeof errObj?.status === 'number'
+        ? errObj.status
+        : 500;
+    const safeStatus = status >= 400 && status < 600 ? status : 500;
+    console.error('Bet slip Search Grounding failed:', errObj?.message || error);
+
+    if (safeStatus === 400 || safeStatus === 503) {
+      return res.status(safeStatus).json({ error: errObj?.message || 'Unable to fetch live search context.' });
+    }
+    if (safeStatus === 429) {
+      return res.status(429).json({ error: 'Search grounding rate limit reached. Please wait a moment and try again.' });
+    }
+    return res.status(500).json({ error: 'Failed to fetch live search context for bet slip legs.' });
   }
 });
 

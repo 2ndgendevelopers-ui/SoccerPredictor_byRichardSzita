@@ -9,6 +9,8 @@ import {
   ShieldAlert,
   TrendingUp,
   Sliders,
+  Globe,
+  ExternalLink,
 } from 'lucide-react';
 import type {
   AnalystContextOverride,
@@ -719,6 +721,33 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                 </ul>
               </div>
             </div>
+
+            {brief.groundingSummary && (
+              <div className="pt-2.5 border-t border-[#262B20] space-y-1.5 text-xs">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#AEFF00]">
+                  <Globe className="w-3.5 h-3.5" />
+                  <span>Live Search Grounding</span>
+                </div>
+                <p className="text-[#C8CEC0] leading-relaxed">{brief.groundingSummary}</p>
+                {brief.sources && brief.sources.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[10px]">
+                    <span className="text-[#6D7466] font-mono uppercase">Sources:</span>
+                    {brief.sources.slice(0, 4).map((src, idx) => (
+                      <a
+                        key={idx}
+                        href={src.uri}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 text-[#AEFF00] hover:underline truncate max-w-[200px]"
+                      >
+                        <span className="truncate">{src.title}</span>
+                        <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                      </a>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
       </section>

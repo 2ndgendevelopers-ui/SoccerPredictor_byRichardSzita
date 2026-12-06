@@ -4,7 +4,6 @@ import {
   ScanLine,
   CheckCircle2,
   AlertTriangle,
-  Sparkles,
   Copy,
   Check,
   Trash2,
@@ -20,17 +19,21 @@ import {
   SlidersHorizontal,
   Smartphone,
   Cpu,
+  Globe,
+  ExternalLink,
 } from 'lucide-react';
 import type {
   AnalyzedBetLeg,
   AnalyzedBetSlip,
   GeminiMissingLegAssessment,
+  LiveLegGroundingAssessment,
   Match,
   SlipLeg,
   Team,
 } from '../types/predictor';
 import {
   buildSlipOptimizationReport,
+  computeMlLegBaseline,
   findPredictorMatchForLeg,
 } from '../utils/slipOptimizer';
 import { buildLegFromMatch } from '../utils/predictionEngine';
@@ -85,6 +88,12 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
   >(() => new Map());
   const [isEvaluatingMissing, setIsEvaluatingMissing] = useState(false);
   const [geminiError, setGeminiError] = useState<string | null>(null);
+
+  const [liveGroundingAssessments, setLiveGroundingAssessments] = useState<
+    Map<number, LiveLegGroundingAssessment>
+  >(() => new Map());
+  const [isFetchingGrounding, setIsFetchingGrounding] = useState(false);
+  const [groundingError, setGroundingError] = useState<string | null>(null);
 
   const [showRawJson, setShowRawJson] = useState(false);
   const [copiedJson, setCopiedJson] = useState(false);
@@ -161,6 +170,8 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
     setEditableSlip(null);
     setGeminiAssessments(new Map());
     setGeminiError(null);
+    setLiveGroundingAssessments(new Map());
+    setGroundingError(null);
     setErrorMsg(null);
     setShowRawJson(false);
     setStep('UPLOAD');
@@ -173,6 +184,8 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
     setErrorMsg(null);
     setGeminiAssessments(new Map());
     setGeminiError(null);
+    setLiveGroundingAssessments(new Map());
+    setGroundingError(null);
 
     try {
       const res = await fetch('/api/bet-slip/analyze', {
@@ -218,6 +231,8 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
     setErrorMsg(null);
     setGeminiAssessments(new Map());
     setGeminiError(null);
+    setLiveGroundingAssessments(new Map());
+    setGroundingError(null);
     setEditableSlip({
       slip_type: 'accumulator',
       total_odds: null,
@@ -263,6 +278,12 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
         copy.delete(index);
         return copy;
       });
+      setLiveGroundingAssessments(prev => {
+        if (!prev.has(index)) return prev;
+        const copy = new Map(prev);
+        copy.delete(index);
+        return copy;
+      });
     }
   };
 
@@ -276,9 +297,17 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
         legs: nextLegs,
       };
     });
-    // Re-index Gemini assessment keys after removal
+    // Re-index Gemini & Grounding assessment keys after removal
     setGeminiAssessments(prev => {
       const next = new Map<number, GeminiMissingLegAssessment>();
+      for (const [k, v] of prev.entries()) {
+        if (k < index) next.set(k, v);
+        else if (k > index) next.set(k - 1, { ...v, legIndex: k - 1 });
+      }
+      return next;
+    });
+    setLiveGroundingAssessments(prev => {
+      const next = new Map<number, LiveLegGroundingAssessment>();
       for (const [k, v] of prev.entries()) {
         if (k < index) next.set(k, v);
         else if (k > index) next.set(k - 1, { ...v, legIndex: k - 1 });
@@ -315,13 +344,15 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
 
   /**
    * Step 2 -> Step 3:
-   * 1. Predictor ML evaluates every game available in matches/teams locally.
-   * 2. ONLY legs missing from Predictor ML are sent to Gemini (/api/bet-slip/optimize-missing).
+   * 1. Predictor ML evaluates every game available in matches/teams locally (70% base weight).
+   * 2. ML-covered legs fetch Google Search Grounding live context (/api/bet-slip/ground-context, 30% weight).
+   * 3. Off-archive legs are evaluated with Search Grounding via (/api/bet-slip/optimize-missing).
    */
   const handleRunHybridOptimization = async () => {
     if (!editableSlip || editableSlip.legs.length === 0) return;
 
     setGeminiError(null);
+    setGroundingError(null);
     setStep('REPORT');
 
     const missingLegsPayload: Array<{
@@ -333,9 +364,37 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
       odds: number | null;
     }> = [];
 
+    const mlGroundingPayload: Array<{
+      legIndex: number;
+      home_team: string;
+      away_team: string;
+      market: string;
+      selection: string;
+      odds: number | null;
+      ml_probability: number;
+      expected_goals: { home: number; away: number } | null;
+      match_date: string | null;
+      league: string | null;
+    }> = [];
+
     editableSlip.legs.forEach((leg, idx) => {
-      const mlCheck = findPredictorMatchForLeg(leg, matches, teams);
-      if (!mlCheck.coveredByML && !geminiAssessments.has(idx)) {
+      const mlBaseline = computeMlLegBaseline(leg, matches, teams, teamsMap);
+      if (mlBaseline.coveredByML && mlBaseline.mlProbability !== null) {
+        if (!liveGroundingAssessments.has(idx)) {
+          mlGroundingPayload.push({
+            legIndex: idx,
+            home_team: leg.home_team,
+            away_team: leg.away_team,
+            market: leg.market,
+            selection: leg.selection,
+            odds: leg.odds,
+            ml_probability: mlBaseline.mlProbability,
+            expected_goals: mlBaseline.expectedGoals,
+            match_date: mlBaseline.matchDate,
+            league: mlBaseline.league,
+          });
+        }
+      } else if (!geminiAssessments.has(idx)) {
         missingLegsPayload.push({
           legIndex: idx,
           home_team: leg.home_team,
@@ -347,55 +406,112 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
       }
     });
 
-    if (missingLegsPayload.length === 0) {
-      return; // All legs covered by Predictor ML (or already evaluated)
+    const tasks: Promise<void>[] = [];
+
+    if (missingLegsPayload.length > 0) {
+      setIsEvaluatingMissing(true);
+      tasks.push(
+        (async () => {
+          try {
+            const res = await fetch('/api/bet-slip/optimize-missing', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ legs: missingLegsPayload }),
+            });
+
+            const rawText = await res.text();
+            let payload: unknown = null;
+            try {
+              payload = rawText ? JSON.parse(rawText) : null;
+            } catch {
+              payload = null;
+            }
+
+            if (!res.ok) {
+              const errPayload = payload as { error?: string } | null;
+              throw new Error(
+                errPayload?.error || `AI evaluation failed for unmatched games (HTTP ${res.status}).`
+              );
+            }
+
+            const data = payload as { assessments?: GeminiMissingLegAssessment[] } | null;
+            if (data && Array.isArray(data.assessments)) {
+              setGeminiAssessments(prev => {
+                const next = new Map(prev);
+                for (const a of data.assessments!) {
+                  next.set(a.legIndex, a);
+                }
+                return next;
+              });
+            }
+          } catch (err: unknown) {
+            setGeminiError(
+              err instanceof Error
+                ? err.message
+                : 'Unable to evaluate off-archive fixtures with Gemini AI.'
+            );
+          } finally {
+            setIsEvaluatingMissing(false);
+          }
+        })()
+      );
     }
 
-    setIsEvaluatingMissing(true);
-    try {
-      const res = await fetch('/api/bet-slip/optimize-missing', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ legs: missingLegsPayload }),
-      });
+    if (mlGroundingPayload.length > 0) {
+      setIsFetchingGrounding(true);
+      tasks.push(
+        (async () => {
+          try {
+            const res = await fetch('/api/bet-slip/ground-context', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ legs: mlGroundingPayload }),
+            });
 
-      const rawText = await res.text();
-      let payload: unknown = null;
-      try {
-        payload = rawText ? JSON.parse(rawText) : null;
-      } catch {
-        payload = null;
-      }
+            const rawText = await res.text();
+            let payload: unknown = null;
+            try {
+              payload = rawText ? JSON.parse(rawText) : null;
+            } catch {
+              payload = null;
+            }
 
-      if (!res.ok) {
-        const errPayload = payload as { error?: string } | null;
-        throw new Error(
-          errPayload?.error || `AI evaluation failed for unmatched games (HTTP ${res.status}).`
-        );
-      }
+            if (!res.ok) {
+              const errPayload = payload as { error?: string } | null;
+              throw new Error(
+                errPayload?.error || `Live Search Grounding failed (HTTP ${res.status}).`
+              );
+            }
 
-      const data = payload as { assessments?: GeminiMissingLegAssessment[] } | null;
-      if (data && Array.isArray(data.assessments)) {
-        setGeminiAssessments(prev => {
-          const next = new Map(prev);
-          for (const a of data.assessments!) {
-            next.set(a.legIndex, a);
+            const data = payload as { assessments?: LiveLegGroundingAssessment[] } | null;
+            if (data && Array.isArray(data.assessments)) {
+              setLiveGroundingAssessments(prev => {
+                const next = new Map(prev);
+                for (const a of data.assessments!) {
+                  next.set(a.legIndex, a);
+                }
+                return next;
+              });
+            }
+          } catch (err: unknown) {
+            setGroundingError(
+              err instanceof Error
+                ? err.message
+                : 'Unable to fetch live Google Search context.'
+            );
+          } finally {
+            setIsFetchingGrounding(false);
           }
-          return next;
-        });
-      }
-    } catch (err: unknown) {
-      setGeminiError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to evaluate off-archive fixtures with Gemini AI.'
+        })()
       );
-    } finally {
-      setIsEvaluatingMissing(false);
+    }
+
+    if (tasks.length > 0) {
+      await Promise.all(tasks);
     }
   };
 
-  // Compute unified optimization report combining Predictor ML + Gemini AI assessments
+  // Compute unified optimization report combining Predictor ML (70%) + Live Grounding (30%) + Gemini Off-Archive
   const report = useMemo(() => {
     if (!editableSlip) return null;
     return buildSlipOptimizationReport(
@@ -403,9 +519,10 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
       matches,
       teams,
       teamsMap,
-      geminiAssessments
+      geminiAssessments,
+      liveGroundingAssessments
     );
-  }, [editableSlip, matches, teams, teamsMap, geminiAssessments]);
+  }, [editableSlip, matches, teams, teamsMap, geminiAssessments, liveGroundingAssessments]);
 
   const applyRecommendedSwap = (legIndex: number) => {
     if (!report) return;
@@ -449,8 +566,27 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             estimated_win_prob: act.prob,
             is_high_chance: act.prob >= 64,
             verdict: act.prob >= 64 ? 'PASS' : 'RISKY',
+            grounding_verdict: act.prob >= 64 ? 'value' : 'risky',
             reasoning: `Applied safer option (${act.marketName}: ${act.selection}).`,
             better_alternative: null,
+          });
+        }
+        return next;
+      });
+    }
+
+    // Preserve fixture live news & sources while updating probability for the swapped selection
+    if (liveGroundingAssessments.has(legIndex)) {
+      setLiveGroundingAssessments(prev => {
+        const next = new Map(prev);
+        const existing = next.get(legIndex);
+        if (existing) {
+          next.set(legIndex, {
+            ...existing,
+            ml_probability: act.prob,
+            adjusted_probability: act.prob,
+            verdict: act.prob >= 64 ? 'value' : 'risky',
+            reason: `Applied safer option (${act.marketName}: ${act.selection}) at ${act.prob}%.`,
           });
         }
         return next;
@@ -462,6 +598,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
     if (!report) return;
 
     const updatedGemini = new Map<number, GeminiMissingLegAssessment>();
+    const updatedGrounding = new Map<number, LiveLegGroundingAssessment>();
     let newIndex = 0;
 
     for (const item of report.legAnalyses) {
@@ -478,6 +615,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
               estimated_win_prob: act.prob,
               is_high_chance: act.prob >= 64,
               verdict: act.prob >= 64 ? 'PASS' : 'RISKY',
+              grounding_verdict: act.prob >= 64 ? 'value' : 'risky',
               reasoning: `Applied recommended upgrade (${act.marketName}: ${act.selection}).`,
               better_alternative: null,
             });
@@ -485,11 +623,29 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             updatedGemini.set(newIndex, { ...prevGem, legIndex: newIndex });
           }
         }
+      } else if (item.analysisSource === 'PREDICTOR_ML') {
+        const prevGround = liveGroundingAssessments.get(item.index);
+        if (prevGround) {
+          if (item.recommendedAction?.type === 'SWAP') {
+            const act = item.recommendedAction;
+            updatedGrounding.set(newIndex, {
+              ...prevGround,
+              legIndex: newIndex,
+              ml_probability: act.prob,
+              adjusted_probability: act.prob,
+              verdict: act.prob >= 64 ? 'value' : 'risky',
+              reason: `Applied recommended upgrade (${act.marketName}: ${act.selection}).`,
+            });
+          } else {
+            updatedGrounding.set(newIndex, { ...prevGround, legIndex: newIndex });
+          }
+        }
       }
       newIndex++;
     }
 
     setGeminiAssessments(updatedGemini);
+    setLiveGroundingAssessments(updatedGrounding);
     setEditableSlip(prev => {
       if (!prev) return prev;
       return {
@@ -1192,19 +1348,20 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
       {/* ==================== STEP 3: OPTIMIZATION REPORT ==================== */}
       {step === 'REPORT' && editableSlip && report && (
         <div className="space-y-6">
-          {/* Async Gemini Evaluation Skeleton Banner when off-archive games are running */}
-          {isEvaluatingMissing && (
+          {/* Async Search Grounding & Gemini Evaluation Skeleton Banner */}
+          {(isEvaluatingMissing || isFetchingGrounding) && (
             <div
               className="bg-[#12160E] border border-[#AEFF00]/40 rounded-[28px] p-5 space-y-3"
               aria-busy="true"
             >
               <div className="flex items-center gap-2.5 text-xs font-bold text-[#AEFF00]">
-                <Sparkles className="w-4 h-4 animate-pulse" />
+                <Globe className="w-4 h-4 animate-pulse" />
                 <span>
-                  Predictor ML evaluated {report.mlCoveredCount}{' '}
-                  {report.mlCoveredCount === 1 ? 'leg' : 'legs'} · Consulting Gemini AI for{' '}
-                  {report.unverifiedCount} off-archive{' '}
-                  {report.unverifiedCount === 1 ? 'game' : 'games'}...
+                  {isFetchingGrounding && isEvaluatingMissing
+                    ? `Verifying live team news, injuries, weather & H2H via Google Search across ${editableSlip.legs.length} legs...`
+                    : isFetchingGrounding
+                    ? `Fetching live Search Grounding (team/player news, weather, H2H) for ${report.mlCoveredCount} Predictor ML ${report.mlCoveredCount === 1 ? 'leg' : 'legs'}...`
+                    : `Predictor ML evaluated ${report.mlCoveredCount} ${report.mlCoveredCount === 1 ? 'leg' : 'legs'} · Consulting Search-Grounded Gemini AI for ${report.unverifiedCount} off-archive ${report.unverifiedCount === 1 ? 'game' : 'games'}...`}
                 </span>
               </div>
               <div className="h-2 w-full rounded-full overflow-hidden bg-[#0B0E08]">
@@ -1213,14 +1370,14 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             </div>
           )}
 
-          {geminiError && (
+          {(geminiError || groundingError) && (
             <div
               role="alert"
               className="rounded-2xl bg-amber-500/10 border border-amber-400/40 p-4 text-xs text-amber-200 flex items-start gap-2.5"
             >
               <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
               <span>
-                {geminiError} (Predictor ML results for matched fixtures remain active below.)
+                {[groundingError, geminiError].filter(Boolean).join(' · ')} (Predictor ML results for matched fixtures remain active below.)
               </span>
             </div>
           )}
@@ -1261,7 +1418,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   </span>
 
                   <span className="text-xs text-[#8E9587] font-mono">
-                    {report.mlCoveredCount} Predictor ML · {report.geminiCoveredCount} Gemini AI
+                    {report.mlCoveredCount} Predictor ML · {report.geminiCoveredCount} Gemini AI · {report.groundedLegsCount} Search Grounded
                   </span>
                 </div>
 
@@ -1585,12 +1742,124 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                         </p>
                       )}
 
+                      {item.liveGrounding && (
+                        <div className="rounded-xl bg-[#12160E] border border-[#242D1C] p-3 space-y-2 text-[11px]">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-1.5 font-bold text-white">
+                              <Globe className="w-3.5 h-3.5 text-[#AEFF00]" />
+                              <span>Live Google Search Context (30% Weight)</span>
+                            </div>
+
+                            <div className="flex items-center gap-2 font-mono text-[10px]">
+                              <span
+                                className={`px-2 py-0.5 rounded-full font-extrabold uppercase ${
+                                  item.liveGrounding.verdict === 'value'
+                                    ? 'bg-[#AEFF00]/15 text-[#AEFF00]'
+                                    : item.liveGrounding.verdict === 'avoid'
+                                    ? 'bg-rose-500/20 text-rose-300'
+                                    : 'bg-amber-400/20 text-amber-300'
+                                }`}
+                              >
+                                {item.liveGrounding.verdict}
+                              </span>
+                              <span className="text-[#8E9587] uppercase">
+                                {item.liveGrounding.confidence} conf.
+                              </span>
+                            </div>
+                          </div>
+
+                          <p className="text-[#C8CEC0] leading-relaxed">
+                            {item.liveGrounding.grounding_summary}
+                          </p>
+
+                          {item.liveGrounding.hasLiveInfo && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[10.5px]">
+                              <div className="bg-[#0B0E08] border border-[#1D2218] rounded-lg p-2">
+                                <span className="text-[#8E9587] font-semibold block">
+                                  Team News &amp; Lineups
+                                </span>
+                                <span className="text-[#E2E6DC]">
+                                  {item.liveGrounding.team_news}
+                                </span>
+                              </div>
+                              <div className="bg-[#0B0E08] border border-[#1D2218] rounded-lg p-2">
+                                <span className="text-[#8E9587] font-semibold block">
+                                  Player News
+                                </span>
+                                <span className="text-[#E2E6DC]">
+                                  {item.liveGrounding.player_news}
+                                </span>
+                              </div>
+                              <div className="bg-[#0B0E08] border border-[#1D2218] rounded-lg p-2">
+                                <span className="text-[#8E9587] font-semibold block">
+                                  Weather &amp; Conditions
+                                </span>
+                                <span className="text-[#E2E6DC]">
+                                  {item.liveGrounding.match_conditions}
+                                </span>
+                              </div>
+                              <div className="bg-[#0B0E08] border border-[#1D2218] rounded-lg p-2">
+                                <span className="text-[#8E9587] font-semibold block">
+                                  Head-to-Head Context
+                                </span>
+                                <span className="text-[#E2E6DC]">
+                                  {item.liveGrounding.h2h_analysis}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+
+                          {item.liveGrounding.risk_factors.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 pt-0.5">
+                              {item.liveGrounding.risk_factors.map((rf, rfIdx) => (
+                                <span
+                                  key={rfIdx}
+                                  className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/25 text-[10px] text-rose-200"
+                                >
+                                  {rf}
+                                </span>
+                              ))}
+                            </div>
+                          )}
+
+                          {item.liveGrounding.sources.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 border-t border-[#1D2218] text-[10px]">
+                              <span className="text-[#6D7466] font-mono uppercase">Sources:</span>
+                              {item.liveGrounding.sources.slice(0, 4).map((src, sIdx) => (
+                                <a
+                                  key={sIdx}
+                                  href={src.uri}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-[#AEFF00] hover:underline truncate max-w-[200px]"
+                                  title={src.title}
+                                >
+                                  <span className="truncate">{src.title}</span>
+                                  <ExternalLink className="w-2.5 h-2.5 shrink-0" />
+                                </a>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
                       <div className="pt-2 border-t border-[#1D2218] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
                         {item.modelProb !== null ? (
                           <div className="flex flex-wrap items-center gap-3">
-                            <span className="text-[#C8CEC0]">
-                              Win Prob: <strong className="text-white">{item.modelProb}%</strong>
-                            </span>
+                            {item.mlBaseProb !== null &&
+                            item.liveGrounding?.hasLiveInfo &&
+                            item.mlBaseProb !== item.modelProb ? (
+                              <span className="text-[#C8CEC0]">
+                                Win Prob:{' '}
+                                <span className="text-[#8E9587]">{item.mlBaseProb}% ML</span>{' '}
+                                <span className="text-[#AEFF00]">→</span>{' '}
+                                <strong className="text-white">{item.modelProb}% Adj</strong>
+                              </span>
+                            ) : (
+                              <span className="text-[#C8CEC0]">
+                                Win Prob: <strong className="text-white">{item.modelProb}%</strong>
+                              </span>
+                            )}
                             {item.fairOdds !== null && (
                               <span className="text-[#8E9587]">
                                 Fair: @{item.fairOdds.toFixed(2)}

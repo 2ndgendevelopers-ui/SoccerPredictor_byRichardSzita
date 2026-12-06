@@ -1,4 +1,4 @@
-import teamCrestsRaw from '../data/teamCrests.json';
+import teamCrestsRaw from '../data/teamCrests.json' with { type: 'json' };
 
 const CREST_MAP: Record<string, string> = teamCrestsRaw as Record<string, string>;
 

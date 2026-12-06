@@ -1,6 +1,578 @@
 import { Type, type GenerateContentResponse } from '@google/genai';
-import type { GeminiMissingLegAssessment } from '../types/predictor.ts';
+import type {
+  GeminiMissingLegAssessment,
+  GroundingSource,
+  LiveLegGroundingAssessment,
+} from '../types/predictor.ts';
 import { runWithGeminiFallback } from './geminiClient.ts';
+
+export interface MissingLegInput {
+  legIndex: number;
+  home_team: string;
+  away_team: string;
+  market: string;
+  selection: string;
+  odds: number | null;
+}
+
+export interface GroundedMlLegInput {
+  legIndex: number;
+  home_team: string;
+  away_team: string;
+  market: string;
+  selection: string;
+  odds: number | null;
+  ml_probability: number; // 0 - 100 percentage
+  expected_goals?: { home: number; away: number } | null;
+  match_date?: string | null;
+  league?: string | null;
+}
+
+function clampProb(val: unknown, fallback = 52): number {
+  if (typeof val === 'number' && Number.isFinite(val)) {
+    return Math.round(Math.max(5, Math.min(95, val)) * 10) / 10;
+  }
+  return fallback;
+}
+
+function normalizeProbToPct(val: unknown, fallbackPct: number): number {
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+    const pct = val <= 1 ? val * 100 : val;
+    return clampProb(pct, fallbackPct);
+  }
+  if (typeof val === 'string') {
+    const parsed = parseFloat(val.replace(/[^\d.]/g, ''));
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const pct = parsed <= 1 ? parsed * 100 : parsed;
+      return clampProb(pct, fallbackPct);
+    }
+  }
+  return fallbackPct;
+}
+
+function parseJsonFromResponseText<T>(rawText: string, fallback: T): T {
+  const trimmed = rawText.trim();
+  if (!trimmed) return fallback;
+
+  try {
+    return JSON.parse(trimmed) as T;
+  } catch {
+    const cleaned = trimmed
+      .replace(/^```(?:json)?\s*/i, '')
+      .replace(/\s*```$/i, '')
+      .trim();
+    try {
+      return JSON.parse(cleaned) as T;
+    } catch {
+      const firstObj = cleaned.indexOf('{');
+      const lastObj = cleaned.lastIndexOf('}');
+      const firstArr = cleaned.indexOf('[');
+      const lastArr = cleaned.lastIndexOf(']');
+
+      if (firstArr !== -1 && (firstObj === -1 || firstArr < firstObj) && lastArr > firstArr) {
+        try {
+          return JSON.parse(cleaned.slice(firstArr, lastArr + 1)) as T;
+        } catch {
+          // continue to object fallback
+        }
+      }
+      if (firstObj !== -1 && lastObj > firstObj) {
+        try {
+          return JSON.parse(cleaned.slice(firstObj, lastObj + 1)) as T;
+        } catch {
+          return fallback;
+        }
+      }
+      return fallback;
+    }
+  }
+}
+
+export function extractGroundingSources(response: GenerateContentResponse): GroundingSource[] {
+  const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+  if (!Array.isArray(chunks) || chunks.length === 0) return [];
+
+  const seen = new Set<string>();
+  const sources: GroundingSource[] = [];
+
+  for (const chunk of chunks) {
+    const web = chunk && typeof chunk === 'object' ? (chunk as { web?: { uri?: string; title?: string } }).web : undefined;
+    const uri = typeof web?.uri === 'string' ? web.uri.trim() : '';
+    if (!uri || (!uri.startsWith('https://') && !uri.startsWith('http://'))) continue;
+    if (seen.has(uri)) continue;
+    seen.add(uri);
+    const title =
+      typeof web?.title === 'string' && web.title.trim()
+        ? web.title.trim()
+        : new URL(uri).hostname.replace(/^www\./, '');
+    sources.push({ title, uri });
+    if (sources.length >= 10) break;
+  }
+
+  return sources;
+}
+
+function cleanTextOrNoInfo(val: unknown, fallback = 'No live info found'): string {
+  if (typeof val !== 'string') return fallback;
+  const trimmed = val.trim();
+  if (!trimmed) return fallback;
+  return trimmed;
+}
+
+function isNoInfoText(text: string): boolean {
+  const lower = text.trim().toLowerCase();
+  return (
+    !lower ||
+    lower === 'no live info found' ||
+    lower === 'no live info found.' ||
+    lower === 'none' ||
+    lower === 'n/a' ||
+    lower.startsWith('no live info found')
+  );
+}
+
+async function mapWithConcurrency<T, R>(
+  items: T[],
+  concurrency: number,
+  worker: (item: T) => Promise<R>
+): Promise<R[]> {
+  const results = new Array<R>(items.length);
+  let nextIndex = 0;
+
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const idx = nextIndex++;
+      if (idx >= items.length) break;
+      results[idx] = await worker(items[idx]);
+    }
+  });
+
+  await Promise.all(runners);
+  return results;
+}
+
+async function evaluateSingleMissingLegWithSearch(
+  inputLeg: MissingLegInput,
+  todayStr: string
+): Promise<GeminiMissingLegAssessment> {
+  const fixtureLabel = inputLeg.away_team
+    ? `${inputLeg.home_team} vs ${inputLeg.away_team}`
+    : inputLeg.home_team;
+
+  const prompt = `Today's date: ${todayStr}
+You are collaborating with a quantitative ML football predictor to analyze an off-archive bet slip leg NOT covered in the ML database.
+
+LEG TO ANALYZE:
+${JSON.stringify(inputLeg, null, 2)}
+
+Use Google Search to verify live context for "${fixtureLabel}" around ${todayStr} across ALL FOUR areas:
+1. Team News: confirmed or projected lineups, injuries, suspensions, managerial rotation.
+2. Player News: key player injuries, suspensions, and recent form/performance.
+3. Match Conditions: weather forecasts, pitch conditions, travel/scheduling impact.
+4. Head-to-Head Analysis: recent H2H statistics, recent match results, and motivation.
+
+STRICT GROUNDING RULES:
+- NEVER invent lineups, injuries, suspensions, weather, or stats.
+- If Google Search returns no verified info for any category, set that field strictly to "No live info found" — do NOT guess.
+- Adjust your probability and verdict based on verified search findings + realistic strength + implied odds.
+
+Return ONLY raw valid JSON (no markdown fences, no commentary) matching this exact structure:
+{
+  "legIndex": ${inputLeg.legIndex},
+  "home_team": ${JSON.stringify(inputLeg.home_team)},
+  "away_team": ${JSON.stringify(inputLeg.away_team)},
+  "estimated_win_prob": 62.5,
+  "is_high_chance": false,
+  "verdict": "PASS | RISKY | CONTRADICTS",
+  "grounding_verdict": "value | risky | avoid",
+  "confidence": "low | medium | high",
+  "grounding_summary": "1-2 sentences summarizing verified live search findings, or 'No live info found'",
+  "team_news": "Verified team news/injuries/lineups or 'No live info found'",
+  "player_news": "Verified player news/injuries/form or 'No live info found'",
+  "match_conditions": "Verified weather/conditions or 'No live info found'",
+  "h2h_analysis": "Verified recent H2H stats/results or 'No live info found'",
+  "risk_factors": ["concise verified risk factor"],
+  "reasoning": "1-2 concise sentences explaining verdict referencing strength + live search context.",
+  "model_top_pick": {
+    "market": "1X2",
+    "selection": "Most likely outcome",
+    "estimated_prob": 58.0
+  },
+  "better_alternative": null
+}
+Note: If verdict is "RISKY" or "CONTRADICTS", set "better_alternative" to:
+{"action": "SWAP" | "REMOVE", "market": "...", "selection": "...", "estimated_prob": 72.0, "estimated_odds": 1.35, "rationale": "..."}`;
+
+  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+    ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'You are a Bet Slip Analyser with Google Search Grounding. Always verify live team news, player news, weather, and H2H via Google Search. Never invent lineups, injuries, suspensions, or weather. Output ONLY valid JSON.',
+        tools: [{ googleSearch: {} }],
+      },
+    })
+  );
+
+  const raw = parseJsonFromResponseText<Record<string, unknown>>(response.text ?? '{}', {});
+  const sources = extractGroundingSources(response);
+
+  const impliedFallback =
+    inputLeg.odds && inputLeg.odds > 1.01
+      ? Math.round(Math.min(88, Math.max(15, (0.94 / inputLeg.odds) * 100)) * 10) / 10
+      : 52;
+  const estProb = normalizeProbToPct(raw.estimated_win_prob, impliedFallback);
+  const verdictRaw = typeof raw.verdict === 'string' ? raw.verdict.toUpperCase().trim() : '';
+  const verdict: GeminiMissingLegAssessment['verdict'] =
+    verdictRaw === 'PASS' || verdictRaw === 'RISKY' || verdictRaw === 'CONTRADICTS'
+      ? verdictRaw
+      : estProb >= 64
+      ? 'PASS'
+      : 'RISKY';
+  const isHighChance =
+    typeof raw.is_high_chance === 'boolean' ? raw.is_high_chance : verdict === 'PASS';
+
+  const gVerdictRaw =
+    typeof raw.grounding_verdict === 'string' ? raw.grounding_verdict.toLowerCase().trim() : '';
+  const grounding_verdict: 'value' | 'risky' | 'avoid' =
+    gVerdictRaw === 'value' || gVerdictRaw === 'risky' || gVerdictRaw === 'avoid'
+      ? gVerdictRaw
+      : verdict === 'PASS'
+      ? 'value'
+      : verdict === 'CONTRADICTS'
+      ? 'avoid'
+      : 'risky';
+
+  const confRaw = typeof raw.confidence === 'string' ? raw.confidence.toLowerCase().trim() : '';
+  const confidence: 'low' | 'medium' | 'high' =
+    confRaw === 'low' || confRaw === 'medium' || confRaw === 'high'
+      ? confRaw
+      : sources.length > 0
+      ? 'medium'
+      : 'low';
+
+  const team_news = cleanTextOrNoInfo(raw.team_news);
+  const player_news = cleanTextOrNoInfo(raw.player_news);
+  const match_conditions = cleanTextOrNoInfo(raw.match_conditions);
+  const h2h_analysis = cleanTextOrNoInfo(raw.h2h_analysis);
+  const grounding_summary = cleanTextOrNoInfo(raw.grounding_summary);
+
+  const hasLiveInfo =
+    !isNoInfoText(grounding_summary) ||
+    !isNoInfoText(team_news) ||
+    !isNoInfoText(player_news) ||
+    !isNoInfoText(match_conditions) ||
+    !isNoInfoText(h2h_analysis);
+
+  const risk_factors = Array.isArray(raw.risk_factors)
+    ? raw.risk_factors
+        .filter((r): r is string => typeof r === 'string' && Boolean(r.trim()))
+        .map(r => r.trim())
+        .slice(0, 5)
+    : [];
+
+  const topRaw =
+    raw.model_top_pick && typeof raw.model_top_pick === 'object'
+      ? (raw.model_top_pick as Record<string, unknown>)
+      : null;
+  const model_top_pick = topRaw
+    ? {
+        market: typeof topRaw.market === 'string' ? topRaw.market.trim() : '1X2',
+        selection: typeof topRaw.selection === 'string' ? topRaw.selection.trim() : '',
+        estimated_prob: normalizeProbToPct(topRaw.estimated_prob, 55),
+      }
+    : null;
+
+  const altRaw =
+    raw.better_alternative && typeof raw.better_alternative === 'object'
+      ? (raw.better_alternative as Record<string, unknown>)
+      : null;
+  const better_alternative =
+    altRaw && verdict !== 'PASS'
+      ? {
+          action: (altRaw.action === 'REMOVE' ? 'REMOVE' : 'SWAP') as 'SWAP' | 'REMOVE',
+          market:
+            typeof altRaw.market === 'string' && altRaw.market.trim()
+              ? altRaw.market.trim()
+              : 'Double Chance',
+          selection:
+            typeof altRaw.selection === 'string' ? altRaw.selection.trim() : 'Safer option',
+          estimated_prob: normalizeProbToPct(altRaw.estimated_prob, Math.min(85, estProb + 18)),
+          estimated_odds: normalizeNumberOrNull(altRaw.estimated_odds),
+          rationale:
+            typeof altRaw.rationale === 'string' && altRaw.rationale.trim()
+              ? altRaw.rationale.trim()
+              : 'Improves win probability and lowers slip variance.',
+        }
+      : null;
+
+  return {
+    legIndex: inputLeg.legIndex,
+    home_team: inputLeg.home_team,
+    away_team: inputLeg.away_team,
+    estimated_win_prob: estProb,
+    is_high_chance: isHighChance,
+    verdict,
+    reasoning:
+      typeof raw.reasoning === 'string' && raw.reasoning.trim()
+        ? raw.reasoning.trim()
+        : 'Evaluated from fixture context and implied market probability.',
+    model_top_pick,
+    better_alternative,
+    grounding_verdict,
+    confidence,
+    grounding_summary,
+    team_news,
+    player_news,
+    match_conditions,
+    h2h_analysis,
+    risk_factors,
+    sources,
+    hasLiveInfo,
+  };
+}
+
+export async function evaluateMissingLegsWithGemini(
+  rawLegs: unknown
+): Promise<GeminiMissingLegAssessment[]> {
+  if (!Array.isArray(rawLegs) || rawLegs.length === 0 || rawLegs.length > 30) {
+    const err = new Error('Between 1 and 30 unmatched legs are required for AI evaluation.') as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const legs: MissingLegInput[] = rawLegs.map((item, idx) => {
+    const obj = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+    return {
+      legIndex:
+        typeof obj.legIndex === 'number' && Number.isInteger(obj.legIndex)
+          ? obj.legIndex
+          : idx,
+      home_team: typeof obj.home_team === 'string' ? obj.home_team.trim().slice(0, 100) : '',
+      away_team: typeof obj.away_team === 'string' ? obj.away_team.trim().slice(0, 100) : '',
+      market: typeof obj.market === 'string' ? obj.market.trim().slice(0, 80) : 'Match Result',
+      selection: typeof obj.selection === 'string' ? obj.selection.trim().slice(0, 80) : '',
+      odds: normalizeNumberOrNull(obj.odds),
+    };
+  });
+
+  if (legs.some(l => !l.home_team)) {
+    const err = new Error('Each unmatched leg must include a home team or fixture name.') as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  return mapWithConcurrency(legs, 3, leg =>
+    evaluateSingleMissingLegWithSearch(leg, todayStr)
+  );
+}
+
+async function evaluateSingleMlLegWithGrounding(
+  inputLeg: GroundedMlLegInput,
+  todayStr: string
+): Promise<LiveLegGroundingAssessment> {
+  const mlProbPct = clampProb(inputLeg.ml_probability, 55);
+  const mlDecimal = Math.round((mlProbPct / 100) * 1000) / 1000;
+  const fixtureLabel = inputLeg.away_team
+    ? `${inputLeg.home_team} vs ${inputLeg.away_team}`
+    : inputLeg.home_team;
+
+  const xgInfo = inputLeg.expected_goals
+    ? `Expected Goals (Dixon-Coles λ): ${inputLeg.expected_goals.home} - ${inputLeg.expected_goals.away}`
+    : '';
+
+  const prompt = `Today's date: ${todayStr}
+Analyse this bet slip leg combining our Predictor ML base prediction (70% weight) with Google Search live context (30% weight):
+
+Bet Slip Leg:
+- Fixture: ${fixtureLabel}
+- League: ${inputLeg.league || 'Football'}
+- Match Date: ${inputLeg.match_date || todayStr}
+- Market / Selection: ${inputLeg.market} — ${inputLeg.selection}
+- Bookmaker Odds: ${inputLeg.odds ?? 'N/A'}
+
+Predictor ML Prediction (70% base weight):
+- ml_probability: ${mlDecimal} (${mlProbPct}%)
+${xgInfo ? `- ${xgInfo}` : ''}
+
+Use Google Search to verify today's live context for ${fixtureLabel} across ALL FOUR areas:
+1. Team News: confirmed/projected lineups, injuries, suspensions, managerial tactical news.
+2. Player News: key player injuries, suspensions, and recent form/performance.
+3. Match Conditions: weather forecasts and pitch/stadium conditions that may impact goals or outcome.
+4. Head-to-Head Analysis: recent H2H statistics, recent match results, and motivation/stakes.
+
+MANDATORY RULES:
+1. Use the ML probability (${mlDecimal} / ${mlProbPct}%) as the base probability (70% weight).
+2. Adjust probability up/down ONLY based on verified Google Search grounding (30% weight).
+3. NEVER invent lineups, injuries, suspensions, weather, or team news.
+4. If Google Search finds no live info for a field or overall, say "No live info found" — do NOT guess, and keep adjusted_probability equal to ${mlDecimal}.
+
+Return ONLY valid raw JSON (no markdown fences, no extra prose):
+{
+  "verdict": "value | risky | avoid",
+  "ml_probability": ${mlDecimal},
+  "adjusted_probability": ${mlDecimal},
+  "confidence": "low | medium | high",
+  "grounding_summary": "what search found in 1-2 sentences, or 'No live info found'",
+  "team_news": "confirmed injuries/suspensions/lineups, or 'No live info found'",
+  "player_news": "key player injuries/suspensions/form, or 'No live info found'",
+  "match_conditions": "weather/pitch conditions, or 'No live info found'",
+  "h2h_analysis": "recent H2H stats/results, or 'No live info found'",
+  "reason": "why verdict applies, referencing ML (70%) + grounding (30%)",
+  "risk_factors": ["..."]
+}`;
+
+  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+    ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        systemInstruction:
+          'You are a Bet Slip Analyser. Never invent lineups, injuries, suspensions, weather, or team news. Always combine ML data (70% base) + verified Google Search results (30% live context). Return ONLY valid JSON.',
+        tools: [{ googleSearch: {} }],
+      },
+    })
+  );
+
+  const raw = parseJsonFromResponseText<Record<string, unknown>>(response.text ?? '{}', {});
+  const sources = extractGroundingSources(response);
+
+  const grounding_summary = cleanTextOrNoInfo(raw.grounding_summary);
+  const team_news = cleanTextOrNoInfo(raw.team_news);
+  const player_news = cleanTextOrNoInfo(raw.player_news);
+  const match_conditions = cleanTextOrNoInfo(raw.match_conditions);
+  const h2h_analysis = cleanTextOrNoInfo(raw.h2h_analysis);
+
+  const hasLiveInfo =
+    !isNoInfoText(grounding_summary) ||
+    !isNoInfoText(team_news) ||
+    !isNoInfoText(player_news) ||
+    !isNoInfoText(match_conditions) ||
+    !isNoInfoText(h2h_analysis);
+
+  // Enforce 70% ML base / max 30% live-context swing guardrail
+  let adjustedProbPct = mlProbPct;
+  if (hasLiveInfo) {
+    const candidatePct = normalizeProbToPct(raw.adjusted_probability, mlProbPct);
+    const maxShift = 18;
+    const bounded = Math.max(mlProbPct - maxShift, Math.min(mlProbPct + maxShift, candidatePct));
+    adjustedProbPct = clampProb(bounded, mlProbPct);
+  }
+
+  const rawVerdict = typeof raw.verdict === 'string' ? raw.verdict.toLowerCase().trim() : '';
+  const impliedPct =
+    inputLeg.odds && inputLeg.odds > 1.01 ? (1 / inputLeg.odds) * 100 : null;
+  const verdict: 'value' | 'risky' | 'avoid' =
+    rawVerdict === 'value' || rawVerdict === 'risky' || rawVerdict === 'avoid'
+      ? rawVerdict
+      : adjustedProbPct < 48
+      ? 'avoid'
+      : adjustedProbPct < 60 || (impliedPct !== null && adjustedProbPct < impliedPct - 2)
+      ? 'risky'
+      : 'value';
+
+  const confRaw = typeof raw.confidence === 'string' ? raw.confidence.toLowerCase().trim() : '';
+  const confidence: 'low' | 'medium' | 'high' =
+    confRaw === 'low' || confRaw === 'medium' || confRaw === 'high'
+      ? confRaw
+      : hasLiveInfo && sources.length > 0
+      ? 'high'
+      : hasLiveInfo
+      ? 'medium'
+      : 'low';
+
+  const risk_factors = Array.isArray(raw.risk_factors)
+    ? raw.risk_factors
+        .filter((r): r is string => typeof r === 'string' && Boolean(r.trim()))
+        .map(r => r.trim())
+        .slice(0, 6)
+    : [];
+
+  const reason =
+    typeof raw.reason === 'string' && raw.reason.trim()
+      ? raw.reason.trim()
+      : hasLiveInfo
+      ? `Combined Predictor ML (${mlProbPct}%) with verified live context (${adjustedProbPct}%).`
+      : `No live info found via search; verdict retains Predictor ML base (${mlProbPct}%).`;
+
+  return {
+    legIndex: inputLeg.legIndex,
+    home_team: inputLeg.home_team,
+    away_team: inputLeg.away_team,
+    verdict,
+    ml_probability: mlProbPct,
+    adjusted_probability: adjustedProbPct,
+    confidence,
+    grounding_summary,
+    team_news,
+    player_news,
+    match_conditions,
+    h2h_analysis,
+    reason,
+    risk_factors,
+    sources,
+    hasLiveInfo,
+  };
+}
+
+export async function evaluateLiveContextWithGrounding(
+  rawLegs: unknown
+): Promise<LiveLegGroundingAssessment[]> {
+  if (!Array.isArray(rawLegs) || rawLegs.length === 0 || rawLegs.length > 30) {
+    const err = new Error('Between 1 and 30 bet slip legs are required for live search grounding.') as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const legs: GroundedMlLegInput[] = rawLegs.map((item, idx) => {
+    const obj = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
+    const xgObj =
+      obj.expected_goals && typeof obj.expected_goals === 'object'
+        ? (obj.expected_goals as Record<string, unknown>)
+        : null;
+
+    return {
+      legIndex:
+        typeof obj.legIndex === 'number' && Number.isInteger(obj.legIndex)
+          ? obj.legIndex
+          : idx,
+      home_team: typeof obj.home_team === 'string' ? obj.home_team.trim().slice(0, 100) : '',
+      away_team: typeof obj.away_team === 'string' ? obj.away_team.trim().slice(0, 100) : '',
+      market: typeof obj.market === 'string' ? obj.market.trim().slice(0, 80) : 'Match Result',
+      selection: typeof obj.selection === 'string' ? obj.selection.trim().slice(0, 80) : '',
+      odds: normalizeNumberOrNull(obj.odds),
+      ml_probability: normalizeProbToPct(obj.ml_probability, 55),
+      expected_goals:
+        xgObj && typeof xgObj.home === 'number' && typeof xgObj.away === 'number'
+          ? { home: xgObj.home, away: xgObj.away }
+          : null,
+      match_date: typeof obj.match_date === 'string' ? obj.match_date.trim().slice(0, 30) : null,
+      league: typeof obj.league === 'string' ? obj.league.trim().slice(0, 80) : null,
+    };
+  });
+
+  if (legs.some(l => !l.home_team)) {
+    const err = new Error('Each leg must include a home team or fixture name.') as Error & {
+      statusCode?: number;
+    };
+    err.statusCode = 400;
+    throw err;
+  }
+
+  const todayStr = new Date().toISOString().slice(0, 10);
+  return mapWithConcurrency(legs, 3, leg =>
+    evaluateSingleMlLegWithGrounding(leg, todayStr)
+  );
+}
+
 
 export interface AnalyzedBetLeg {
   home_team: string;
@@ -274,224 +846,5 @@ export async function analyzeBetSlipImage(input: {
   return normalizeSlipResult(parsed);
 }
 
-export interface MissingLegInput {
-  legIndex: number;
-  home_team: string;
-  away_team: string;
-  market: string;
-  selection: string;
-  odds: number | null;
-}
 
-function clampProb(val: unknown, fallback = 52): number {
-  if (typeof val === 'number' && Number.isFinite(val)) {
-    return Math.round(Math.max(5, Math.min(95, val)) * 10) / 10;
-  }
-  return fallback;
-}
-
-export async function evaluateMissingLegsWithGemini(
-  rawLegs: unknown
-): Promise<GeminiMissingLegAssessment[]> {
-  if (!Array.isArray(rawLegs) || rawLegs.length === 0 || rawLegs.length > 30) {
-    const err = new Error('Between 1 and 30 unmatched legs are required for AI evaluation.') as Error & {
-      statusCode?: number;
-    };
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const legs: MissingLegInput[] = rawLegs.map((item, idx) => {
-    const obj = item && typeof item === 'object' ? (item as Record<string, unknown>) : {};
-    return {
-      legIndex:
-        typeof obj.legIndex === 'number' && Number.isInteger(obj.legIndex)
-          ? obj.legIndex
-          : idx,
-      home_team: typeof obj.home_team === 'string' ? obj.home_team.trim().slice(0, 100) : '',
-      away_team: typeof obj.away_team === 'string' ? obj.away_team.trim().slice(0, 100) : '',
-      market: typeof obj.market === 'string' ? obj.market.trim().slice(0, 80) : 'Match Result',
-      selection: typeof obj.selection === 'string' ? obj.selection.trim().slice(0, 80) : '',
-      odds: normalizeNumberOrNull(obj.odds),
-    };
-  });
-
-  if (legs.some(l => !l.home_team)) {
-    const err = new Error('Each unmatched leg must include a home team or fixture name.') as Error & {
-      statusCode?: number;
-    };
-    err.statusCode = 400;
-    throw err;
-  }
-
-  const prompt = `You are collaborating with a quantitative ML football predictor to analyze ONLY the bet slip legs whose fixtures are NOT covered in the ML database.
-
-Evaluate each unmatched leg below objectively using realistic football strength, home/away advantage, competition context, and bookmaker implied probability (if odds are provided):
-${JSON.stringify(legs, null, 2)}
-
-Instructions for each leg:
-- Preserve the exact "legIndex" from the input.
-- "estimated_win_prob": realistic percentage probability (5 to 95) that the user's chosen "selection" wins.
-- "is_high_chance": true ONLY if the pick has a strong probability of winning (estimated_win_prob >= 64) and aligns with the expected match dynamic; false otherwise.
-- "verdict":
-  - "PASS" if estimated_win_prob >= 64 and the pick is solid/safe.
-  - "RISKY" if probability is moderate/low (below 64%) or carries elevated upset/variance risk.
-  - "CONTRADICTS" if the pick goes against the stronger side or likely match profile.
-- "reasoning": 1 concise tactical sentence explaining the evaluation.
-- "model_top_pick": the most likely primary outcome for this match (market, selection, estimated_prob).
-- "better_alternative":
-  - If verdict is "PASS", set "better_alternative" to null.
-  - If verdict is "RISKY" or "CONTRADICTS", suggest either:
-    - action: "SWAP" with a materially safer market & selection for this same fixture (e.g. Double Chance 1X/X2, Over 1.5 Goals, Under 3.5 Goals, or the favored outcome) and realistic estimated_prob & estimated_odds, OR
-    - action: "REMOVE" if the match is too volatile even on safer markets.
-Return ONLY valid JSON matching the schema.`;
-
-  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
-    ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
-      contents: prompt,
-      config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.ARRAY,
-          items: {
-            type: Type.OBJECT,
-            properties: {
-              legIndex: { type: Type.INTEGER },
-              home_team: { type: Type.STRING },
-              away_team: { type: Type.STRING },
-              estimated_win_prob: { type: Type.NUMBER },
-              is_high_chance: { type: Type.BOOLEAN },
-              verdict: {
-                type: Type.STRING,
-                enum: ['PASS', 'RISKY', 'CONTRADICTS'],
-              },
-              reasoning: { type: Type.STRING },
-              model_top_pick: {
-                type: Type.OBJECT,
-                nullable: true,
-                properties: {
-                  market: { type: Type.STRING },
-                  selection: { type: Type.STRING },
-                  estimated_prob: { type: Type.NUMBER },
-                },
-                required: ['market', 'selection', 'estimated_prob'],
-              },
-              better_alternative: {
-                type: Type.OBJECT,
-                nullable: true,
-                properties: {
-                  action: { type: Type.STRING, enum: ['SWAP', 'REMOVE'] },
-                  market: { type: Type.STRING },
-                  selection: { type: Type.STRING },
-                  estimated_prob: { type: Type.NUMBER },
-                  estimated_odds: { type: Type.NUMBER, nullable: true },
-                  rationale: { type: Type.STRING },
-                },
-                required: ['action', 'market', 'selection', 'estimated_prob', 'rationale'],
-              },
-            },
-            required: [
-              'legIndex',
-              'home_team',
-              'away_team',
-              'estimated_win_prob',
-              'is_high_chance',
-              'verdict',
-              'reasoning',
-            ],
-          },
-        },
-      },
-    })
-  );
-
-  const jsonText = (response.text ?? '[]').trim();
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(jsonText);
-  } catch {
-    const cleaned = jsonText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-    parsed = JSON.parse(cleaned);
-  }
-
-  const arr = Array.isArray(parsed) ? parsed : [];
-  const byIndex = new Map<number, Record<string, unknown>>();
-  for (const item of arr) {
-    if (item && typeof item === 'object') {
-      const obj = item as Record<string, unknown>;
-      if (typeof obj.legIndex === 'number') {
-        byIndex.set(obj.legIndex, obj);
-      }
-    }
-  }
-
-  return legs.map(inputLeg => {
-    const raw = byIndex.get(inputLeg.legIndex) || {};
-    const impliedFallback =
-      inputLeg.odds && inputLeg.odds > 1.01
-        ? Math.round(Math.min(88, Math.max(15, (0.94 / inputLeg.odds) * 100)) * 10) / 10
-        : 52;
-    const estProb = clampProb(raw.estimated_win_prob, impliedFallback);
-    const verdictRaw = typeof raw.verdict === 'string' ? raw.verdict.toUpperCase() : '';
-    const verdict: GeminiMissingLegAssessment['verdict'] =
-      verdictRaw === 'PASS' || verdictRaw === 'RISKY' || verdictRaw === 'CONTRADICTS'
-        ? verdictRaw
-        : estProb >= 64
-        ? 'PASS'
-        : 'RISKY';
-    const isHighChance =
-      typeof raw.is_high_chance === 'boolean' ? raw.is_high_chance : verdict === 'PASS';
-
-    const topRaw =
-      raw.model_top_pick && typeof raw.model_top_pick === 'object'
-        ? (raw.model_top_pick as Record<string, unknown>)
-        : null;
-    const model_top_pick = topRaw
-      ? {
-          market: typeof topRaw.market === 'string' ? topRaw.market.trim() : '1X2',
-          selection: typeof topRaw.selection === 'string' ? topRaw.selection.trim() : '',
-          estimated_prob: clampProb(topRaw.estimated_prob, 55),
-        }
-      : null;
-
-    const altRaw =
-      raw.better_alternative && typeof raw.better_alternative === 'object'
-        ? (raw.better_alternative as Record<string, unknown>)
-        : null;
-    const better_alternative =
-      altRaw && verdict !== 'PASS'
-        ? {
-            action: (altRaw.action === 'REMOVE' ? 'REMOVE' : 'SWAP') as 'SWAP' | 'REMOVE',
-            market:
-              typeof altRaw.market === 'string' && altRaw.market.trim()
-                ? altRaw.market.trim()
-                : 'Double Chance',
-            selection:
-              typeof altRaw.selection === 'string' ? altRaw.selection.trim() : 'Safer option',
-            estimated_prob: clampProb(altRaw.estimated_prob, Math.min(85, estProb + 18)),
-            estimated_odds: normalizeNumberOrNull(altRaw.estimated_odds),
-            rationale:
-              typeof altRaw.rationale === 'string' && altRaw.rationale.trim()
-                ? altRaw.rationale.trim()
-                : 'Improves win probability and lowers slip variance.',
-          }
-        : null;
-
-    return {
-      legIndex: inputLeg.legIndex,
-      home_team: inputLeg.home_team,
-      away_team: inputLeg.away_team,
-      estimated_win_prob: estProb,
-      is_high_chance: isHighChance,
-      verdict,
-      reasoning:
-        typeof raw.reasoning === 'string' && raw.reasoning.trim()
-          ? raw.reasoning.trim()
-          : 'Evaluated from fixture context and implied market probability.',
-      model_top_pick,
-      better_alternative,
-    };
-  });
-}
 

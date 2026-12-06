@@ -2,6 +2,8 @@ import type {
   AnalyzedBetLeg,
   AnalyzedBetSlip,
   GeminiMissingLegAssessment,
+  LiveGroundingContext,
+  LiveLegGroundingAssessment,
   Match,
   SlipLeg,
   SlipMarket,
@@ -35,6 +37,7 @@ export interface LegOptimizationAnalysis {
   homeMatchedTeam: Team | null;
   awayMatchedTeam: Team | null;
   mappedMarket: SlipMarket | null;
+  mlBaseProb: number | null;
   modelProb: number | null;
   fairOdds: number | null;
   evPercent: number | null;
@@ -44,6 +47,7 @@ export interface LegOptimizationAnalysis {
   isWeakLeg: boolean;
   weakReason: string | null;
   sourceReasoning: string | null;
+  liveGrounding: LiveGroundingContext | null;
   recommendedAction:
     | {
         type: 'SWAP';
@@ -72,6 +76,7 @@ export interface SlipOptimizationReport {
   healthSummary: string;
   mlCoveredCount: number;
   geminiCoveredCount: number;
+  groundedLegsCount: number;
   unverifiedCount: number;
   combinedWinProb: number | null;
   combinedOdds: number | null;
@@ -557,19 +562,64 @@ function classifyHealth(
   return 'High Risk';
 }
 
+export function computeMlLegBaseline(
+  leg: AnalyzedBetLeg,
+  matches: Match[],
+  teams: Team[],
+  teamsMap: Map<string, Team>
+): {
+  coveredByML: boolean;
+  mlProbability: number | null;
+  expectedGoals: { home: number; away: number } | null;
+  matchDate: string | null;
+  league: string | null;
+} {
+  const lookup = findPredictorMatchForLeg(leg, matches, teams);
+  if (!lookup.coveredByML || !lookup.mappedMarket) {
+    return {
+      coveredByML: false,
+      mlProbability: null,
+      expectedGoals: null,
+      matchDate: null,
+      league: null,
+    };
+  }
+  const { candidates, expectedGoals } = buildCandidatesForMatchOrTeams(
+    lookup.matchedMatch,
+    lookup.homeMatchedTeam,
+    lookup.awayMatchedTeam,
+    matches,
+    teams,
+    teamsMap
+  );
+  const matchedCandidate = candidates.find(c => c.market === lookup.mappedMarket) || null;
+  return {
+    coveredByML: true,
+    mlProbability: matchedCandidate ? matchedCandidate.prob : null,
+    expectedGoals,
+    matchDate: lookup.matchedMatch?.date ?? null,
+    league:
+      lookup.matchedMatch?.league ??
+      lookup.homeMatchedTeam?.league ??
+      lookup.awayMatchedTeam?.league ??
+      null,
+  };
+}
+
 export function buildSlipOptimizationReport(
   slip: AnalyzedBetSlip,
   matches: Match[],
   teams: Team[],
   teamsMap: Map<string, Team>,
-  geminiAssessments?: Map<number, GeminiMissingLegAssessment>
+  geminiAssessments?: Map<number, GeminiMissingLegAssessment>,
+  liveGroundingAssessments?: Map<number, LiveLegGroundingAssessment>
 ): SlipOptimizationReport {
   const legAnalyses: LegOptimizationAnalysis[] = slip.legs.map((leg, index) => {
     const lookup = findPredictorMatchForLeg(leg, matches, teams);
     const { matchedMatch, homeMatchedTeam, awayMatchedTeam, mappedMarket, coveredByML } =
       lookup;
 
-    // 1. Primary path: Predictor ML handles every matched fixture/team pair
+    // 1. Primary path: Predictor ML handles every matched fixture/team pair (+ optional 30% Search Grounding)
     if (coveredByML && mappedMarket) {
       const { candidates, expectedGoals, pillarContextNote } = buildCandidatesForMatchOrTeams(
         matchedMatch,
@@ -581,7 +631,13 @@ export function buildSlipOptimizationReport(
       );
 
       const matchedCandidate = candidates.find(c => c.market === mappedMarket) || null;
-      const modelProb = matchedCandidate ? matchedCandidate.prob : null;
+      const mlBaseProb = matchedCandidate ? matchedCandidate.prob : null;
+      const grounding = liveGroundingAssessments?.get(index) ?? null;
+
+      const modelProb =
+        mlBaseProb !== null && grounding && grounding.hasLiveInfo
+          ? grounding.adjusted_probability
+          : mlBaseProb;
 
       const fairOdds =
         modelProb !== null && modelProb > 0
@@ -652,18 +708,28 @@ export function buildSlipOptimizationReport(
       }
 
       const isLowProb = modelProb !== null && modelProb < 60;
-      const isWeakLeg = contradictsTopModel || isLowProb;
+      const groundedAvoid = Boolean(grounding?.hasLiveInfo && grounding.verdict === 'avoid');
+      const groundedRisky = Boolean(
+        grounding?.hasLiveInfo &&
+          grounding.verdict === 'risky' &&
+          (isLowProb || (mlBaseProb !== null && grounding.adjusted_probability <= mlBaseProb - 4))
+      );
+      const isWeakLeg = contradictsTopModel || isLowProb || groundedAvoid || groundedRisky;
 
       let weakReason: string | null = null;
-      if (contradictsTopModel && modelTop1X2) {
+      if (groundedAvoid && grounding) {
+        weakReason = `Live Search Grounding flags AVOID: ${grounding.reason}`;
+      } else if (contradictsTopModel && modelTop1X2) {
         weakReason = `Predictor ML disagrees: favors ${modelTop1X2.label} (${modelTop1X2.prob}%) over your pick.`;
+      } else if (groundedRisky && grounding) {
+        weakReason = `Live context downgrades pick (${mlBaseProb}% → ${modelProb}%): ${grounding.reason}`;
       } else if (isLowProb && modelProb !== null) {
         weakReason = `Predictor ML flags elevated risk (${modelProb}% win probability).`;
       }
 
       let recommendedAction: LegOptimizationAnalysis['recommendedAction'] = null;
       if (isWeakLeg && bestGoalOrDcSwap && modelProb !== null) {
-        if (bestGoalOrDcSwap.prob >= 68 && bestGoalOrDcSwap.prob - modelProb >= 8) {
+        if (!groundedAvoid && bestGoalOrDcSwap.prob >= 68 && bestGoalOrDcSwap.prob - modelProb >= 8) {
           recommendedAction = {
             type: 'SWAP',
             title: `Swap to ${bestGoalOrDcSwap.selection}`,
@@ -678,8 +744,10 @@ export function buildSlipOptimizationReport(
         } else {
           recommendedAction = {
             type: 'REMOVE',
-            title: 'Remove Risky Leg',
-            rationale: `Predictor ML rates this at ${modelProb}% with no high-confidence hedge; removing strengthens the slip.`,
+            title: groundedAvoid ? 'Remove Compromised Leg' : 'Remove Risky Leg',
+            rationale: groundedAvoid && grounding
+              ? `Live search context flagged severe risk (${grounding.risk_factors[0] || grounding.grounding_summary}); removing protects the slip.`
+              : `Predictor ML rates this at ${modelProb}% with no high-confidence hedge; removing strengthens the slip.`,
           };
         }
       }
@@ -690,6 +758,13 @@ export function buildSlipOptimizationReport(
         importableLeg = leg.odds ? { ...built, odds: leg.odds } : built;
       }
 
+      const sourceReasoning =
+        modelProb !== null
+          ? grounding && grounding.hasLiveInfo
+            ? `${pillarContextNote || 'Predictor ML calibrated Dixon-Coles/Elo'}: ${mlBaseProb}% base → ${modelProb}% after live grounding (${grounding.grounding_summary})`
+            : `${pillarContextNote || 'Predictor ML calibrated Dixon-Coles/Elo'}: ${modelProb}%`
+          : null;
+
       return {
         index,
         leg,
@@ -698,6 +773,7 @@ export function buildSlipOptimizationReport(
         homeMatchedTeam,
         awayMatchedTeam,
         mappedMarket,
+        mlBaseProb,
         modelProb,
         fairOdds,
         evPercent,
@@ -713,16 +789,14 @@ export function buildSlipOptimizationReport(
         contradictsTopModel,
         isWeakLeg,
         weakReason,
-        sourceReasoning:
-          modelProb !== null
-            ? `${pillarContextNote || 'Predictor ML calibrated Dixon-Coles/Elo'}: ${modelProb}%`
-            : null,
+        sourceReasoning,
+        liveGrounding: grounding,
         recommendedAction,
         importableLeg,
       };
     }
 
-    // 2. Collaborative fallback: Gemini evaluates ONLY fixtures unavailable in Predictor ML
+    // 2. Collaborative fallback: Gemini + Search Grounding evaluates fixtures unavailable in Predictor ML
     const geminiItem = geminiAssessments?.get(index);
     if (geminiItem) {
       const modelProb = geminiItem.estimated_win_prob;
@@ -734,7 +808,11 @@ export function buildSlipOptimizationReport(
           : null;
 
       const contradictsTopModel = geminiItem.verdict === 'CONTRADICTS';
-      const isWeakLeg = !geminiItem.is_high_chance || geminiItem.verdict !== 'PASS' || modelProb < 60;
+      const isWeakLeg =
+        !geminiItem.is_high_chance ||
+        geminiItem.verdict !== 'PASS' ||
+        geminiItem.grounding_verdict === 'avoid' ||
+        modelProb < 60;
 
       let weakReason: string | null = null;
       if (isWeakLeg) {
@@ -767,6 +845,31 @@ export function buildSlipOptimizationReport(
         }
       }
 
+      const liveGrounding: LiveGroundingContext | null =
+        geminiItem.grounding_summary || geminiItem.sources?.length
+          ? {
+              verdict:
+                geminiItem.grounding_verdict ||
+                (geminiItem.verdict === 'PASS'
+                  ? 'value'
+                  : geminiItem.verdict === 'CONTRADICTS'
+                  ? 'avoid'
+                  : 'risky'),
+              ml_probability: modelProb,
+              adjusted_probability: modelProb,
+              confidence: geminiItem.confidence || 'medium',
+              grounding_summary: geminiItem.grounding_summary || 'No live info found',
+              team_news: geminiItem.team_news || 'No live info found',
+              player_news: geminiItem.player_news || 'No live info found',
+              match_conditions: geminiItem.match_conditions || 'No live info found',
+              h2h_analysis: geminiItem.h2h_analysis || 'No live info found',
+              reason: geminiItem.reasoning,
+              risk_factors: geminiItem.risk_factors || [],
+              sources: geminiItem.sources || [],
+              hasLiveInfo: Boolean(geminiItem.hasLiveInfo),
+            }
+          : null;
+
       return {
         index,
         leg,
@@ -775,6 +878,7 @@ export function buildSlipOptimizationReport(
         homeMatchedTeam,
         awayMatchedTeam,
         mappedMarket,
+        mlBaseProb: null,
         modelProb,
         fairOdds,
         evPercent,
@@ -791,6 +895,7 @@ export function buildSlipOptimizationReport(
         isWeakLeg,
         weakReason,
         sourceReasoning: geminiItem.reasoning,
+        liveGrounding,
         recommendedAction,
         importableLeg: null,
       };
@@ -806,6 +911,7 @@ export function buildSlipOptimizationReport(
       homeMatchedTeam,
       awayMatchedTeam,
       mappedMarket,
+      mlBaseProb: null,
       modelProb: null,
       fairOdds: null,
       evPercent: null,
@@ -817,6 +923,7 @@ export function buildSlipOptimizationReport(
         ? `High-variance price (@${leg.odds?.toFixed(2)}) outside Predictor ML dataset.`
         : null,
       sourceReasoning: null,
+      liveGrounding: null,
       recommendedAction: isHighRiskOdds
         ? {
             type: 'REMOVE',
@@ -830,6 +937,7 @@ export function buildSlipOptimizationReport(
 
   const mlCoveredCount = legAnalyses.filter(a => a.analysisSource === 'PREDICTOR_ML').length;
   const geminiCoveredCount = legAnalyses.filter(a => a.analysisSource === 'GEMINI_AI').length;
+  const groundedLegsCount = legAnalyses.filter(a => a.liveGrounding !== null).length;
   const unverifiedCount = legAnalyses.filter(a => a.analysisSource === 'UNVERIFIED').length;
 
   const assessedAnalyses = legAnalyses.filter(a => a.modelProb !== null);
@@ -1026,6 +1134,7 @@ export function buildSlipOptimizationReport(
     healthSummary,
     mlCoveredCount,
     geminiCoveredCount,
+    groundedLegsCount,
     unverifiedCount,
     combinedWinProb,
     combinedOdds,

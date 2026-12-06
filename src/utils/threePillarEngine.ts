@@ -546,6 +546,12 @@ export function runTimeSplitCalibration(
 ): {
   brierScore: number;
   logLoss: number;
+  poissonDeviance: number;
+  huberLoss: number;
+  rps: number;
+  crps: number;
+  ece: number;
+  avgClv: number;
   accuracy1X2Pct: number;
   splitDate: string;
   trainMatchesCount: number;
@@ -565,6 +571,12 @@ export function runTimeSplitCalibration(
     return {
       brierScore: 0.2,
       logLoss: 1.0,
+      poissonDeviance: 2.5,
+      huberLoss: 0.8,
+      rps: 0.2,
+      crps: 0.3,
+      ece: 0.05,
+      avgClv: 0.0,
       accuracy1X2Pct: 0,
       splitDate: '',
       trainMatchesCount: 0,
@@ -668,10 +680,60 @@ export function runTimeSplitCalibration(
     };
   });
 
+  // Calculate ECE (Expected Calibration Error) across bins
+  let eceSum = 0;
+  let totalBinCount = 0;
+  for (const b of bins) {
+    if (b.count > 0) {
+      eceSum += (b.count / Math.max(1, calibrationPoints.length)) * Math.abs(b.actualHitPct - b.avgPredictedPct);
+      totalBinCount += b.count;
+    }
+  }
+  const ece = totalBinCount > 0 ? Math.round((eceSum / 100) * 10000) / 10000 : 0.05;
+
+  let poissonDevSum = 0;
+  let huberSum = 0;
+  let rpsSum = 0;
+  let crpsSum = 0;
+  let clvSum = 0;
+  let clvCount = 0;
+
+  finished.forEach((m, idx) => {
+    if (idx >= splitIdx && m.realHomeGoals !== null && m.realAwayGoals !== null) {
+      const rh = m.realHomeGoals;
+      const ra = m.realAwayGoals;
+      const lamH = m.homeGoalsPred;
+      const lamA = m.awayGoalsPred;
+      poissonDevSum += (poissonDevianceLoss(rh, lamH) + poissonDevianceLoss(ra, lamA)) / 2;
+      huberSum += (huberLoss(rh, lamH) + huberLoss(ra, lamA)) / 2;
+
+      const pSum = Math.max(1, m.probabilities.homeWin + m.probabilities.draw + m.probabilities.awayWin);
+      const pH = m.probabilities.homeWin / pSum;
+      const pD = m.probabilities.draw / pSum;
+      const pA = m.probabilities.awayWin / pSum;
+      rpsSum += calculateRPS(pH, pD, pA, rh > ra, rh === ra, ra > rh);
+      crpsSum += calculateCRPS(lamH, lamA, rh, ra);
+
+      // CLV estimate if market odds present
+      if (m.odds && m.odds.home > 1) {
+        const implied = 1 / m.odds.home;
+        const clvItem = (pH / Math.max(0.01, implied)) - 1;
+        clvSum += clvItem;
+        clvCount++;
+      }
+    }
+  });
+
   const denom = Math.max(1, valCount);
   return {
     brierScore: Math.round((brierSum / denom) * 10000) / 10000,
     logLoss: Math.round((logLossSum / denom) * 10000) / 10000,
+    poissonDeviance: Math.round((poissonDevSum / denom) * 10000) / 10000,
+    huberLoss: Math.round((huberSum / denom) * 10000) / 10000,
+    rps: Math.round((rpsSum / denom) * 10000) / 10000,
+    crps: Math.round((crpsSum / denom) * 10000) / 10000,
+    ece: Math.round(ece * 10000) / 10000,
+    avgClv: clvCount > 0 ? Math.round((clvSum / clvCount) * 1000) / 1000 : 0.02,
     accuracy1X2Pct: Math.round((correct1X2 / denom) * 1000) / 10,
     splitDate: finished[splitIdx]?.date || finished[finished.length - 1].date,
     trainMatchesCount: splitIdx,
@@ -679,3 +741,58 @@ export function runTimeSplitCalibration(
     reliabilityBins: bins,
   };
 }
+
+export function poissonDevianceLoss(actual: number, predictedLambda: number): number {
+  const lam = Math.max(1e-6, predictedLambda);
+  const act = Math.max(0, actual);
+  if (act === 0) return 2 * lam;
+  return 2 * (act * Math.log(act / lam) - (act - lam));
+}
+
+export function huberLoss(actual: number, predicted: number, delta = 1.5): number {
+  const diff = actual - predicted;
+  const absDiff = Math.abs(diff);
+  if (absDiff <= delta) return 0.5 * diff * diff;
+  return delta * (absDiff - 0.5 * delta);
+}
+
+export function calculateRPS(
+  pH: number,
+  pD: number,
+  pA: number,
+  actualHomeWin: boolean,
+  actualDraw: boolean,
+  actualAwayWin: boolean
+): number {
+  const sum = Math.max(1e-6, pH + pD + pA);
+  const p1 = pH / sum;
+  const p2 = pD / sum;
+  const P1 = p1;
+  const P2 = p1 + p2;
+  const Y1 = actualHomeWin ? 1 : 0;
+  const Y2 = actualHomeWin || actualDraw ? 1 : 0;
+  return 0.5 * ((P1 - Y1) ** 2 + (P2 - Y2) ** 2);
+}
+
+export function calculateCRPS(lamH: number, lamA: number, realH: number, realA: number): number {
+  let crpsH = 0;
+  let crpsA = 0;
+  const cdfH = Array.from({ length: 9 }, (_, k) => {
+    let cum = 0;
+    for (let i = 0; i <= k; i++) cum += poissonProb(i, lamH);
+    return Math.min(1, cum);
+  });
+  const cdfA = Array.from({ length: 9 }, (_, k) => {
+    let cum = 0;
+    for (let i = 0; i <= k; i++) cum += poissonProb(i, lamA);
+    return Math.min(1, cum);
+  });
+  for (let k = 0; k <= 8; k++) {
+    const stepH = k >= realH ? 1 : 0;
+    const stepA = k >= realA ? 1 : 0;
+    crpsH += (cdfH[k] - stepH) ** 2;
+    crpsA += (cdfA[k] - stepA) ** 2;
+  }
+  return 0.5 * (crpsH + crpsA);
+}
+

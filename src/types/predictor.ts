@@ -150,6 +150,33 @@ export interface ThreePillarMatchAnalysis {
   };
 }
 
+export interface GroundingSource {
+  title: string;
+  uri: string;
+}
+
+export interface LiveGroundingContext {
+  verdict: 'value' | 'risky' | 'avoid';
+  ml_probability: number; // 0 - 100 percentage
+  adjusted_probability: number; // 0 - 100 percentage
+  confidence: 'low' | 'medium' | 'high';
+  grounding_summary: string;
+  team_news: string;
+  player_news: string;
+  match_conditions: string;
+  h2h_analysis: string;
+  reason: string;
+  risk_factors: string[];
+  sources: GroundingSource[];
+  hasLiveInfo: boolean;
+}
+
+export interface LiveLegGroundingAssessment extends LiveGroundingContext {
+  legIndex: number;
+  home_team: string;
+  away_team: string;
+}
+
 export interface GeminiAnalystBrief {
   headline: string;
   verdict: 'STRONG_VALUE' | 'PLAYABLE_EDGE' | 'FAIR_LINE' | 'PASS_RISK';
@@ -158,6 +185,8 @@ export interface GeminiAnalystBrief {
   riskWarnings: string[];
   recommendedMarket: string;
   generatedAt: string;
+  groundingSummary?: string;
+  sources?: GroundingSource[];
 }
 
 export interface ReliabilityBin {
@@ -245,6 +274,12 @@ export interface BacktestResult {
   equityCurve: { matchIndex: number; date: string; balance: number }[];
   brierScore?: number;
   logLoss?: number;
+  poissonDeviance?: number;
+  huberLoss?: number;
+  rps?: number;
+  crps?: number;
+  ece?: number;
+  avgClv?: number;
   accuracy1X2Pct?: number;
   splitDate?: string;
   trainMatchesCount?: number;
@@ -493,4 +528,14 @@ export interface GeminiMissingLegAssessment {
     estimated_odds: number | null;
     rationale: string;
   } | null;
+  grounding_verdict?: 'value' | 'risky' | 'avoid';
+  confidence?: 'low' | 'medium' | 'high';
+  grounding_summary?: string;
+  team_news?: string;
+  player_news?: string;
+  match_conditions?: string;
+  h2h_analysis?: string;
+  risk_factors?: string[];
+  sources?: GroundingSource[];
+  hasLiveInfo?: boolean;
 }

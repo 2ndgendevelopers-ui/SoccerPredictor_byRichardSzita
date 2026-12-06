@@ -1,11 +1,11 @@
-import { Type, type GenerateContentResponse } from '@google/genai';
+import type { GenerateContentResponse } from '@google/genai';
 import type {
   AnalystContextOverride,
   GeminiAnalystBrief,
   ThreePillarMatchAnalysis,
 } from '../types/predictor.ts';
 import { runWithGeminiFallback } from './geminiClient.ts';
-
+import { extractGroundingSources } from './betSlipAnalyzerService.ts';
 
 export interface AnalystBriefInput {
   match: {
@@ -24,8 +24,11 @@ export async function generateAnalystBrief(
   input: AnalystBriefInput
 ): Promise<GeminiAnalystBrief> {
   const { match, analysis, override } = input;
-  const prompt = `You are a senior quantitative football analyst writing an institutional-grade pre-match dossier.
-Synthesize ALL THREE analytical pillars below into a sharp, concise analyst brief.
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const prompt = `Today's date: ${todayStr}
+You are a senior quantitative football analyst writing an institutional-grade pre-match dossier.
+Synthesize ALL THREE analytical pillars below AND verify live team/player news, weather/match conditions, and recent H2H using Google Search.
+NEVER invent lineups, injuries, suspensions, or weather. If Google Search finds no verified live news, set "groundingSummary" to "No live info found".
 
 FIXTURE:
 - Match: ${match.homeTeam} (Home) vs ${match.awayTeam} (Away)
@@ -56,51 +59,25 @@ PILLAR C (Dixon-Coles Bivariate Poisson Output, rho=${analysis.rho}):
 - Top Dixon-Coles Scorelines: ${analysis.pillarC.topScores.map(s => `${s.score} (${s.prob}%)`).join(', ')}
 
 INSTRUCTIONS:
-- Return ONLY valid JSON matching the schema.
-- "verdict":
-  - "STRONG_VALUE" if bestValueEdgePct >= 5 and probability & context align strongly.
-  - "PLAYABLE_EDGE" if bestValueEdgePct >= 2.5 or a safer derivative market (Double Chance / O1.5 / U3.5) offers strong edge.
-  - "FAIR_LINE" if probabilities closely match bookmaker odds with minimal mispricing.
-  - "PASS_RISK" if high variance, key injuries, or negative value edge dominate.
-- Keep "headline" punchy (under 14 words).
-- Provide 3 crisp "keyDrivers" citing actual xG, rest, split ratings, or value-edge numbers from above.
-- Provide 2 concrete "riskWarnings" (e.g., xG regression, schedule fatigue, variance, or draw compression).
-- Specify the sharpest single "recommendedMarket" (e.g., "Double Chance 1X", "Over 2.5 Goals", "Home Win (1)", or "Pass / No Bet").`;
+- Return ONLY raw valid JSON (no markdown fences, no extra prose) matching this exact structure:
+{
+  "headline": "punchy headline under 14 words",
+  "verdict": "STRONG_VALUE | PLAYABLE_EDGE | FAIR_LINE | PASS_RISK",
+  "confidenceLabel": "High Conviction | Solid Edge | Balanced | High Variance",
+  "keyDrivers": ["driver 1 citing numbers", "driver 2", "driver 3"],
+  "riskWarnings": ["concrete risk 1", "concrete risk 2"],
+  "recommendedMarket": "Double Chance 1X",
+  "groundingSummary": "1-2 sentences of verified live team news/injuries/weather/H2H, or 'No live info found'"
+}`;
 
   const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
     ai.models.generateContent({
       model: 'gemini-4-hydrogen',
       contents: prompt,
       config: {
-        responseMimeType: 'application/json',
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            headline: { type: Type.STRING },
-            verdict: {
-              type: Type.STRING,
-              enum: ['STRONG_VALUE', 'PLAYABLE_EDGE', 'FAIR_LINE', 'PASS_RISK'],
-            },
-            confidenceLabel: { type: Type.STRING },
-            keyDrivers: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            riskWarnings: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING },
-            },
-            recommendedMarket: { type: Type.STRING },
-          },
-          required: [
-            'headline',
-            'verdict',
-            'confidenceLabel',
-            'keyDrivers',
-            'riskWarnings',
-            'recommendedMarket',
-          ],
-        },
+        systemInstruction:
+          'You are a senior quantitative football analyst. Combine the 3-pillar quantitative data with verified Google Search live news. Never invent injuries, lineups, or weather. Output ONLY valid JSON.',
+        tools: [{ googleSearch: {} }],
       },
     })
   );
@@ -111,9 +88,17 @@ INSTRUCTIONS:
     parsed = JSON.parse(jsonText) as Record<string, unknown>;
   } catch {
     const cleaned = jsonText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
-    parsed = JSON.parse(cleaned) as Record<string, unknown>;
+    const firstObj = cleaned.indexOf('{');
+    const lastObj = cleaned.lastIndexOf('}');
+    const candidate = firstObj !== -1 && lastObj > firstObj ? cleaned.slice(firstObj, lastObj + 1) : cleaned;
+    try {
+      parsed = JSON.parse(candidate) as Record<string, unknown>;
+    } catch {
+      parsed = {};
+    }
   }
 
+  const sources = extractGroundingSources(response);
   const rawVerdict = typeof parsed.verdict === 'string' ? parsed.verdict.toUpperCase() : '';
   const verdict: GeminiAnalystBrief['verdict'] =
     rawVerdict === 'STRONG_VALUE' ||
@@ -146,5 +131,11 @@ INSTRUCTIONS:
         ? parsed.recommendedMarket.trim()
         : analysis.pillarB.bestValueMarket,
     generatedAt: new Date().toISOString(),
+    groundingSummary:
+      typeof parsed.groundingSummary === 'string' && parsed.groundingSummary.trim()
+        ? parsed.groundingSummary.trim()
+        : 'No live info found',
+    sources,
   };
 }
+

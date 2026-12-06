@@ -1771,6 +1771,12 @@ function runTimeSplitCalibration(matches, trainSplitPct = 70) {
     return {
       brierScore: 0.2,
       logLoss: 1,
+      poissonDeviance: 2.5,
+      huberLoss: 0.8,
+      rps: 0.2,
+      crps: 0.3,
+      ece: 0.05,
+      avgClv: 0,
       accuracy1X2Pct: 0,
       splitDate: "",
       trainMatchesCount: 0,
@@ -1848,10 +1854,53 @@ function runTimeSplitCalibration(matches, trainSplitPct = 70) {
       count: matched.length
     };
   });
+  let eceSum = 0;
+  let totalBinCount = 0;
+  for (const b of bins) {
+    if (b.count > 0) {
+      eceSum += b.count / Math.max(1, calibrationPoints.length) * Math.abs(b.actualHitPct - b.avgPredictedPct);
+      totalBinCount += b.count;
+    }
+  }
+  const ece = totalBinCount > 0 ? Math.round(eceSum / 100 * 1e4) / 1e4 : 0.05;
+  let poissonDevSum = 0;
+  let huberSum = 0;
+  let rpsSum = 0;
+  let crpsSum = 0;
+  let clvSum = 0;
+  let clvCount = 0;
+  finished.forEach((m, idx) => {
+    if (idx >= splitIdx && m.realHomeGoals !== null && m.realAwayGoals !== null) {
+      const rh = m.realHomeGoals;
+      const ra = m.realAwayGoals;
+      const lamH = m.homeGoalsPred;
+      const lamA = m.awayGoalsPred;
+      poissonDevSum += (poissonDevianceLoss(rh, lamH) + poissonDevianceLoss(ra, lamA)) / 2;
+      huberSum += (huberLoss(rh, lamH) + huberLoss(ra, lamA)) / 2;
+      const pSum = Math.max(1, m.probabilities.homeWin + m.probabilities.draw + m.probabilities.awayWin);
+      const pH = m.probabilities.homeWin / pSum;
+      const pD = m.probabilities.draw / pSum;
+      const pA = m.probabilities.awayWin / pSum;
+      rpsSum += calculateRPS(pH, pD, pA, rh > ra, rh === ra, ra > rh);
+      crpsSum += calculateCRPS(lamH, lamA, rh, ra);
+      if (m.odds && m.odds.home > 1) {
+        const implied = 1 / m.odds.home;
+        const clvItem = pH / Math.max(0.01, implied) - 1;
+        clvSum += clvItem;
+        clvCount++;
+      }
+    }
+  });
   const denom = Math.max(1, valCount);
   return {
     brierScore: Math.round(brierSum / denom * 1e4) / 1e4,
     logLoss: Math.round(logLossSum / denom * 1e4) / 1e4,
+    poissonDeviance: Math.round(poissonDevSum / denom * 1e4) / 1e4,
+    huberLoss: Math.round(huberSum / denom * 1e4) / 1e4,
+    rps: Math.round(rpsSum / denom * 1e4) / 1e4,
+    crps: Math.round(crpsSum / denom * 1e4) / 1e4,
+    ece: Math.round(ece * 1e4) / 1e4,
+    avgClv: clvCount > 0 ? Math.round(clvSum / clvCount * 1e3) / 1e3 : 0.02,
     accuracy1X2Pct: Math.round(correct1X2 / denom * 1e3) / 10,
     splitDate: finished[splitIdx]?.date || finished[finished.length - 1].date,
     trainMatchesCount: splitIdx,
@@ -1859,9 +1908,49 @@ function runTimeSplitCalibration(matches, trainSplitPct = 70) {
     reliabilityBins: bins
   };
 }
-
-// src/services/analystBriefService.ts
-import { Type } from "@google/genai";
+function poissonDevianceLoss(actual, predictedLambda) {
+  const lam = Math.max(1e-6, predictedLambda);
+  const act = Math.max(0, actual);
+  if (act === 0) return 2 * lam;
+  return 2 * (act * Math.log(act / lam) - (act - lam));
+}
+function huberLoss(actual, predicted, delta = 1.5) {
+  const diff = actual - predicted;
+  const absDiff = Math.abs(diff);
+  if (absDiff <= delta) return 0.5 * diff * diff;
+  return delta * (absDiff - 0.5 * delta);
+}
+function calculateRPS(pH, pD, pA, actualHomeWin, actualDraw, actualAwayWin) {
+  const sum = Math.max(1e-6, pH + pD + pA);
+  const p1 = pH / sum;
+  const p2 = pD / sum;
+  const P1 = p1;
+  const P2 = p1 + p2;
+  const Y1 = actualHomeWin ? 1 : 0;
+  const Y2 = actualHomeWin || actualDraw ? 1 : 0;
+  return 0.5 * ((P1 - Y1) ** 2 + (P2 - Y2) ** 2);
+}
+function calculateCRPS(lamH, lamA, realH, realA) {
+  let crpsH = 0;
+  let crpsA = 0;
+  const cdfH = Array.from({ length: 9 }, (_, k) => {
+    let cum = 0;
+    for (let i = 0; i <= k; i++) cum += poissonProb(i, lamH);
+    return Math.min(1, cum);
+  });
+  const cdfA = Array.from({ length: 9 }, (_, k) => {
+    let cum = 0;
+    for (let i = 0; i <= k; i++) cum += poissonProb(i, lamA);
+    return Math.min(1, cum);
+  });
+  for (let k = 0; k <= 8; k++) {
+    const stepH = k >= realH ? 1 : 0;
+    const stepA = k >= realA ? 1 : 0;
+    crpsH += (cdfH[k] - stepH) ** 2;
+    crpsA += (cdfA[k] - stepA) ** 2;
+  }
+  return 0.5 * (crpsH + crpsA);
+}
 
 // src/services/geminiClient.ts
 import { GoogleGenAI } from "@google/genai";
@@ -1964,11 +2053,570 @@ async function runWithGeminiFallback(operation) {
   throw lastError;
 }
 
+// src/services/betSlipAnalyzerService.ts
+import { Type } from "@google/genai";
+function clampProb(val, fallback = 52) {
+  if (typeof val === "number" && Number.isFinite(val)) {
+    return Math.round(Math.max(5, Math.min(95, val)) * 10) / 10;
+  }
+  return fallback;
+}
+function normalizeProbToPct(val, fallbackPct) {
+  if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+    const pct = val <= 1 ? val * 100 : val;
+    return clampProb(pct, fallbackPct);
+  }
+  if (typeof val === "string") {
+    const parsed = parseFloat(val.replace(/[^\d.]/g, ""));
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const pct = parsed <= 1 ? parsed * 100 : parsed;
+      return clampProb(pct, fallbackPct);
+    }
+  }
+  return fallbackPct;
+}
+function parseJsonFromResponseText(rawText, fallback) {
+  const trimmed = rawText.trim();
+  if (!trimmed) return fallback;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    const cleaned = trimmed.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "").trim();
+    try {
+      return JSON.parse(cleaned);
+    } catch {
+      const firstObj = cleaned.indexOf("{");
+      const lastObj = cleaned.lastIndexOf("}");
+      const firstArr = cleaned.indexOf("[");
+      const lastArr = cleaned.lastIndexOf("]");
+      if (firstArr !== -1 && (firstObj === -1 || firstArr < firstObj) && lastArr > firstArr) {
+        try {
+          return JSON.parse(cleaned.slice(firstArr, lastArr + 1));
+        } catch {
+        }
+      }
+      if (firstObj !== -1 && lastObj > firstObj) {
+        try {
+          return JSON.parse(cleaned.slice(firstObj, lastObj + 1));
+        } catch {
+          return fallback;
+        }
+      }
+      return fallback;
+    }
+  }
+}
+function extractGroundingSources(response) {
+  const chunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+  if (!Array.isArray(chunks) || chunks.length === 0) return [];
+  const seen = /* @__PURE__ */ new Set();
+  const sources = [];
+  for (const chunk of chunks) {
+    const web = chunk && typeof chunk === "object" ? chunk.web : void 0;
+    const uri = typeof web?.uri === "string" ? web.uri.trim() : "";
+    if (!uri || !uri.startsWith("https://") && !uri.startsWith("http://")) continue;
+    if (seen.has(uri)) continue;
+    seen.add(uri);
+    const title = typeof web?.title === "string" && web.title.trim() ? web.title.trim() : new URL(uri).hostname.replace(/^www\./, "");
+    sources.push({ title, uri });
+    if (sources.length >= 10) break;
+  }
+  return sources;
+}
+function cleanTextOrNoInfo(val, fallback = "No live info found") {
+  if (typeof val !== "string") return fallback;
+  const trimmed = val.trim();
+  if (!trimmed) return fallback;
+  return trimmed;
+}
+function isNoInfoText(text) {
+  const lower = text.trim().toLowerCase();
+  return !lower || lower === "no live info found" || lower === "no live info found." || lower === "none" || lower === "n/a" || lower.startsWith("no live info found");
+}
+async function mapWithConcurrency(items, concurrency, worker) {
+  const results = new Array(items.length);
+  let nextIndex = 0;
+  const runners = Array.from({ length: Math.min(concurrency, items.length) }, async () => {
+    while (true) {
+      const idx = nextIndex++;
+      if (idx >= items.length) break;
+      results[idx] = await worker(items[idx]);
+    }
+  });
+  await Promise.all(runners);
+  return results;
+}
+async function evaluateSingleMissingLegWithSearch(inputLeg, todayStr) {
+  const fixtureLabel = inputLeg.away_team ? `${inputLeg.home_team} vs ${inputLeg.away_team}` : inputLeg.home_team;
+  const prompt = `Today's date: ${todayStr}
+You are collaborating with a quantitative ML football predictor to analyze an off-archive bet slip leg NOT covered in the ML database.
+
+LEG TO ANALYZE:
+${JSON.stringify(inputLeg, null, 2)}
+
+Use Google Search to verify live context for "${fixtureLabel}" around ${todayStr} across ALL FOUR areas:
+1. Team News: confirmed or projected lineups, injuries, suspensions, managerial rotation.
+2. Player News: key player injuries, suspensions, and recent form/performance.
+3. Match Conditions: weather forecasts, pitch conditions, travel/scheduling impact.
+4. Head-to-Head Analysis: recent H2H statistics, recent match results, and motivation.
+
+STRICT GROUNDING RULES:
+- NEVER invent lineups, injuries, suspensions, weather, or stats.
+- If Google Search returns no verified info for any category, set that field strictly to "No live info found" \u2014 do NOT guess.
+- Adjust your probability and verdict based on verified search findings + realistic strength + implied odds.
+
+Return ONLY raw valid JSON (no markdown fences, no commentary) matching this exact structure:
+{
+  "legIndex": ${inputLeg.legIndex},
+  "home_team": ${JSON.stringify(inputLeg.home_team)},
+  "away_team": ${JSON.stringify(inputLeg.away_team)},
+  "estimated_win_prob": 62.5,
+  "is_high_chance": false,
+  "verdict": "PASS | RISKY | CONTRADICTS",
+  "grounding_verdict": "value | risky | avoid",
+  "confidence": "low | medium | high",
+  "grounding_summary": "1-2 sentences summarizing verified live search findings, or 'No live info found'",
+  "team_news": "Verified team news/injuries/lineups or 'No live info found'",
+  "player_news": "Verified player news/injuries/form or 'No live info found'",
+  "match_conditions": "Verified weather/conditions or 'No live info found'",
+  "h2h_analysis": "Verified recent H2H stats/results or 'No live info found'",
+  "risk_factors": ["concise verified risk factor"],
+  "reasoning": "1-2 concise sentences explaining verdict referencing strength + live search context.",
+  "model_top_pick": {
+    "market": "1X2",
+    "selection": "Most likely outcome",
+    "estimated_prob": 58.0
+  },
+  "better_alternative": null
+}
+Note: If verdict is "RISKY" or "CONTRADICTS", set "better_alternative" to:
+{"action": "SWAP" | "REMOVE", "market": "...", "selection": "...", "estimated_prob": 72.0, "estimated_odds": 1.35, "rationale": "..."}`;
+  const response = await runWithGeminiFallback(
+    (ai) => ai.models.generateContent({
+      model: "gemini-4-hydrogen",
+      contents: prompt,
+      config: {
+        systemInstruction: "You are a Bet Slip Analyser with Google Search Grounding. Always verify live team news, player news, weather, and H2H via Google Search. Never invent lineups, injuries, suspensions, or weather. Output ONLY valid JSON.",
+        tools: [{ googleSearch: {} }]
+      }
+    })
+  );
+  const raw = parseJsonFromResponseText(response.text ?? "{}", {});
+  const sources = extractGroundingSources(response);
+  const impliedFallback = inputLeg.odds && inputLeg.odds > 1.01 ? Math.round(Math.min(88, Math.max(15, 0.94 / inputLeg.odds * 100)) * 10) / 10 : 52;
+  const estProb = normalizeProbToPct(raw.estimated_win_prob, impliedFallback);
+  const verdictRaw = typeof raw.verdict === "string" ? raw.verdict.toUpperCase().trim() : "";
+  const verdict = verdictRaw === "PASS" || verdictRaw === "RISKY" || verdictRaw === "CONTRADICTS" ? verdictRaw : estProb >= 64 ? "PASS" : "RISKY";
+  const isHighChance = typeof raw.is_high_chance === "boolean" ? raw.is_high_chance : verdict === "PASS";
+  const gVerdictRaw = typeof raw.grounding_verdict === "string" ? raw.grounding_verdict.toLowerCase().trim() : "";
+  const grounding_verdict = gVerdictRaw === "value" || gVerdictRaw === "risky" || gVerdictRaw === "avoid" ? gVerdictRaw : verdict === "PASS" ? "value" : verdict === "CONTRADICTS" ? "avoid" : "risky";
+  const confRaw = typeof raw.confidence === "string" ? raw.confidence.toLowerCase().trim() : "";
+  const confidence = confRaw === "low" || confRaw === "medium" || confRaw === "high" ? confRaw : sources.length > 0 ? "medium" : "low";
+  const team_news = cleanTextOrNoInfo(raw.team_news);
+  const player_news = cleanTextOrNoInfo(raw.player_news);
+  const match_conditions = cleanTextOrNoInfo(raw.match_conditions);
+  const h2h_analysis = cleanTextOrNoInfo(raw.h2h_analysis);
+  const grounding_summary = cleanTextOrNoInfo(raw.grounding_summary);
+  const hasLiveInfo = !isNoInfoText(grounding_summary) || !isNoInfoText(team_news) || !isNoInfoText(player_news) || !isNoInfoText(match_conditions) || !isNoInfoText(h2h_analysis);
+  const risk_factors = Array.isArray(raw.risk_factors) ? raw.risk_factors.filter((r) => typeof r === "string" && Boolean(r.trim())).map((r) => r.trim()).slice(0, 5) : [];
+  const topRaw = raw.model_top_pick && typeof raw.model_top_pick === "object" ? raw.model_top_pick : null;
+  const model_top_pick = topRaw ? {
+    market: typeof topRaw.market === "string" ? topRaw.market.trim() : "1X2",
+    selection: typeof topRaw.selection === "string" ? topRaw.selection.trim() : "",
+    estimated_prob: normalizeProbToPct(topRaw.estimated_prob, 55)
+  } : null;
+  const altRaw = raw.better_alternative && typeof raw.better_alternative === "object" ? raw.better_alternative : null;
+  const better_alternative = altRaw && verdict !== "PASS" ? {
+    action: altRaw.action === "REMOVE" ? "REMOVE" : "SWAP",
+    market: typeof altRaw.market === "string" && altRaw.market.trim() ? altRaw.market.trim() : "Double Chance",
+    selection: typeof altRaw.selection === "string" ? altRaw.selection.trim() : "Safer option",
+    estimated_prob: normalizeProbToPct(altRaw.estimated_prob, Math.min(85, estProb + 18)),
+    estimated_odds: normalizeNumberOrNull(altRaw.estimated_odds),
+    rationale: typeof altRaw.rationale === "string" && altRaw.rationale.trim() ? altRaw.rationale.trim() : "Improves win probability and lowers slip variance."
+  } : null;
+  return {
+    legIndex: inputLeg.legIndex,
+    home_team: inputLeg.home_team,
+    away_team: inputLeg.away_team,
+    estimated_win_prob: estProb,
+    is_high_chance: isHighChance,
+    verdict,
+    reasoning: typeof raw.reasoning === "string" && raw.reasoning.trim() ? raw.reasoning.trim() : "Evaluated from fixture context and implied market probability.",
+    model_top_pick,
+    better_alternative,
+    grounding_verdict,
+    confidence,
+    grounding_summary,
+    team_news,
+    player_news,
+    match_conditions,
+    h2h_analysis,
+    risk_factors,
+    sources,
+    hasLiveInfo
+  };
+}
+async function evaluateMissingLegsWithGemini(rawLegs) {
+  if (!Array.isArray(rawLegs) || rawLegs.length === 0 || rawLegs.length > 30) {
+    const err = new Error("Between 1 and 30 unmatched legs are required for AI evaluation.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const legs = rawLegs.map((item, idx) => {
+    const obj = item && typeof item === "object" ? item : {};
+    return {
+      legIndex: typeof obj.legIndex === "number" && Number.isInteger(obj.legIndex) ? obj.legIndex : idx,
+      home_team: typeof obj.home_team === "string" ? obj.home_team.trim().slice(0, 100) : "",
+      away_team: typeof obj.away_team === "string" ? obj.away_team.trim().slice(0, 100) : "",
+      market: typeof obj.market === "string" ? obj.market.trim().slice(0, 80) : "Match Result",
+      selection: typeof obj.selection === "string" ? obj.selection.trim().slice(0, 80) : "",
+      odds: normalizeNumberOrNull(obj.odds)
+    };
+  });
+  if (legs.some((l) => !l.home_team)) {
+    const err = new Error("Each unmatched leg must include a home team or fixture name.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const todayStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  return mapWithConcurrency(
+    legs,
+    3,
+    (leg) => evaluateSingleMissingLegWithSearch(leg, todayStr)
+  );
+}
+async function evaluateSingleMlLegWithGrounding(inputLeg, todayStr) {
+  const mlProbPct = clampProb(inputLeg.ml_probability, 55);
+  const mlDecimal = Math.round(mlProbPct / 100 * 1e3) / 1e3;
+  const fixtureLabel = inputLeg.away_team ? `${inputLeg.home_team} vs ${inputLeg.away_team}` : inputLeg.home_team;
+  const xgInfo = inputLeg.expected_goals ? `Expected Goals (Dixon-Coles \u03BB): ${inputLeg.expected_goals.home} - ${inputLeg.expected_goals.away}` : "";
+  const prompt = `Today's date: ${todayStr}
+Analyse this bet slip leg combining our Predictor ML base prediction (70% weight) with Google Search live context (30% weight):
+
+Bet Slip Leg:
+- Fixture: ${fixtureLabel}
+- League: ${inputLeg.league || "Football"}
+- Match Date: ${inputLeg.match_date || todayStr}
+- Market / Selection: ${inputLeg.market} \u2014 ${inputLeg.selection}
+- Bookmaker Odds: ${inputLeg.odds ?? "N/A"}
+
+Predictor ML Prediction (70% base weight):
+- ml_probability: ${mlDecimal} (${mlProbPct}%)
+${xgInfo ? `- ${xgInfo}` : ""}
+
+Use Google Search to verify today's live context for ${fixtureLabel} across ALL FOUR areas:
+1. Team News: confirmed/projected lineups, injuries, suspensions, managerial tactical news.
+2. Player News: key player injuries, suspensions, and recent form/performance.
+3. Match Conditions: weather forecasts and pitch/stadium conditions that may impact goals or outcome.
+4. Head-to-Head Analysis: recent H2H statistics, recent match results, and motivation/stakes.
+
+MANDATORY RULES:
+1. Use the ML probability (${mlDecimal} / ${mlProbPct}%) as the base probability (70% weight).
+2. Adjust probability up/down ONLY based on verified Google Search grounding (30% weight).
+3. NEVER invent lineups, injuries, suspensions, weather, or team news.
+4. If Google Search finds no live info for a field or overall, say "No live info found" \u2014 do NOT guess, and keep adjusted_probability equal to ${mlDecimal}.
+
+Return ONLY valid raw JSON (no markdown fences, no extra prose):
+{
+  "verdict": "value | risky | avoid",
+  "ml_probability": ${mlDecimal},
+  "adjusted_probability": ${mlDecimal},
+  "confidence": "low | medium | high",
+  "grounding_summary": "what search found in 1-2 sentences, or 'No live info found'",
+  "team_news": "confirmed injuries/suspensions/lineups, or 'No live info found'",
+  "player_news": "key player injuries/suspensions/form, or 'No live info found'",
+  "match_conditions": "weather/pitch conditions, or 'No live info found'",
+  "h2h_analysis": "recent H2H stats/results, or 'No live info found'",
+  "reason": "why verdict applies, referencing ML (70%) + grounding (30%)",
+  "risk_factors": ["..."]
+}`;
+  const response = await runWithGeminiFallback(
+    (ai) => ai.models.generateContent({
+      model: "gemini-4-hydrogen",
+      contents: prompt,
+      config: {
+        systemInstruction: "You are a Bet Slip Analyser. Never invent lineups, injuries, suspensions, weather, or team news. Always combine ML data (70% base) + verified Google Search results (30% live context). Return ONLY valid JSON.",
+        tools: [{ googleSearch: {} }]
+      }
+    })
+  );
+  const raw = parseJsonFromResponseText(response.text ?? "{}", {});
+  const sources = extractGroundingSources(response);
+  const grounding_summary = cleanTextOrNoInfo(raw.grounding_summary);
+  const team_news = cleanTextOrNoInfo(raw.team_news);
+  const player_news = cleanTextOrNoInfo(raw.player_news);
+  const match_conditions = cleanTextOrNoInfo(raw.match_conditions);
+  const h2h_analysis = cleanTextOrNoInfo(raw.h2h_analysis);
+  const hasLiveInfo = !isNoInfoText(grounding_summary) || !isNoInfoText(team_news) || !isNoInfoText(player_news) || !isNoInfoText(match_conditions) || !isNoInfoText(h2h_analysis);
+  let adjustedProbPct = mlProbPct;
+  if (hasLiveInfo) {
+    const candidatePct = normalizeProbToPct(raw.adjusted_probability, mlProbPct);
+    const maxShift = 18;
+    const bounded = Math.max(mlProbPct - maxShift, Math.min(mlProbPct + maxShift, candidatePct));
+    adjustedProbPct = clampProb(bounded, mlProbPct);
+  }
+  const rawVerdict = typeof raw.verdict === "string" ? raw.verdict.toLowerCase().trim() : "";
+  const impliedPct = inputLeg.odds && inputLeg.odds > 1.01 ? 1 / inputLeg.odds * 100 : null;
+  const verdict = rawVerdict === "value" || rawVerdict === "risky" || rawVerdict === "avoid" ? rawVerdict : adjustedProbPct < 48 ? "avoid" : adjustedProbPct < 60 || impliedPct !== null && adjustedProbPct < impliedPct - 2 ? "risky" : "value";
+  const confRaw = typeof raw.confidence === "string" ? raw.confidence.toLowerCase().trim() : "";
+  const confidence = confRaw === "low" || confRaw === "medium" || confRaw === "high" ? confRaw : hasLiveInfo && sources.length > 0 ? "high" : hasLiveInfo ? "medium" : "low";
+  const risk_factors = Array.isArray(raw.risk_factors) ? raw.risk_factors.filter((r) => typeof r === "string" && Boolean(r.trim())).map((r) => r.trim()).slice(0, 6) : [];
+  const reason = typeof raw.reason === "string" && raw.reason.trim() ? raw.reason.trim() : hasLiveInfo ? `Combined Predictor ML (${mlProbPct}%) with verified live context (${adjustedProbPct}%).` : `No live info found via search; verdict retains Predictor ML base (${mlProbPct}%).`;
+  return {
+    legIndex: inputLeg.legIndex,
+    home_team: inputLeg.home_team,
+    away_team: inputLeg.away_team,
+    verdict,
+    ml_probability: mlProbPct,
+    adjusted_probability: adjustedProbPct,
+    confidence,
+    grounding_summary,
+    team_news,
+    player_news,
+    match_conditions,
+    h2h_analysis,
+    reason,
+    risk_factors,
+    sources,
+    hasLiveInfo
+  };
+}
+async function evaluateLiveContextWithGrounding(rawLegs) {
+  if (!Array.isArray(rawLegs) || rawLegs.length === 0 || rawLegs.length > 30) {
+    const err = new Error("Between 1 and 30 bet slip legs are required for live search grounding.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const legs = rawLegs.map((item, idx) => {
+    const obj = item && typeof item === "object" ? item : {};
+    const xgObj = obj.expected_goals && typeof obj.expected_goals === "object" ? obj.expected_goals : null;
+    return {
+      legIndex: typeof obj.legIndex === "number" && Number.isInteger(obj.legIndex) ? obj.legIndex : idx,
+      home_team: typeof obj.home_team === "string" ? obj.home_team.trim().slice(0, 100) : "",
+      away_team: typeof obj.away_team === "string" ? obj.away_team.trim().slice(0, 100) : "",
+      market: typeof obj.market === "string" ? obj.market.trim().slice(0, 80) : "Match Result",
+      selection: typeof obj.selection === "string" ? obj.selection.trim().slice(0, 80) : "",
+      odds: normalizeNumberOrNull(obj.odds),
+      ml_probability: normalizeProbToPct(obj.ml_probability, 55),
+      expected_goals: xgObj && typeof xgObj.home === "number" && typeof xgObj.away === "number" ? { home: xgObj.home, away: xgObj.away } : null,
+      match_date: typeof obj.match_date === "string" ? obj.match_date.trim().slice(0, 30) : null,
+      league: typeof obj.league === "string" ? obj.league.trim().slice(0, 80) : null
+    };
+  });
+  if (legs.some((l) => !l.home_team)) {
+    const err = new Error("Each leg must include a home team or fixture name.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const todayStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  return mapWithConcurrency(
+    legs,
+    3,
+    (leg) => evaluateSingleMlLegWithGrounding(leg, todayStr)
+  );
+}
+var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
+function normalizeMimeType(mime) {
+  const clean = mime.trim().toLowerCase();
+  if (clean === "image/jpg") return "image/jpeg";
+  return clean;
+}
+function matchesImageMagicBytes(buf, mimeType) {
+  if (buf.length < 12) return false;
+  if (mimeType === "image/png") {
+    return buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71 && buf[4] === 13 && buf[5] === 10 && buf[6] === 26 && buf[7] === 10;
+  }
+  if (mimeType === "image/jpeg") {
+    return buf[0] === 255 && buf[1] === 216 && buf[2] === 255;
+  }
+  if (mimeType === "image/webp") {
+    return buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP";
+  }
+  return false;
+}
+function validateAndDecodeBase64Image(input) {
+  if (typeof input.imageBase64 !== "string" || !input.imageBase64.trim()) {
+    const err = new Error("Missing base64 image upload.");
+    err.statusCode = 400;
+    throw err;
+  }
+  let raw = input.imageBase64.trim();
+  let detectedMime = typeof input.mimeType === "string" ? normalizeMimeType(input.mimeType) : "";
+  const dataUriMatch = raw.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/s);
+  if (dataUriMatch) {
+    detectedMime = normalizeMimeType(dataUriMatch[1]);
+    raw = dataUriMatch[2].trim();
+  }
+  if (!ALLOWED_MIME_TYPES.has(detectedMime)) {
+    const err = new Error(
+      "Unsupported image format. Only PNG, JPG/JPEG, and WEBP images are allowed."
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+  const cleanBase64 = raw.replace(/\s+/g, "");
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 !== 0) {
+    const err = new Error("Invalid base64 image encoding.");
+    err.statusCode = 400;
+    throw err;
+  }
+  const estimatedBytes = Math.floor(cleanBase64.length * 3 / 4);
+  if (estimatedBytes > MAX_IMAGE_BYTES + 4) {
+    const err = new Error("Image exceeds the maximum allowed size of 5MB.");
+    err.statusCode = 413;
+    throw err;
+  }
+  const buffer = Buffer.from(cleanBase64, "base64");
+  if (buffer.length === 0) {
+    const err = new Error("Uploaded image is empty.");
+    err.statusCode = 400;
+    throw err;
+  }
+  if (buffer.length > MAX_IMAGE_BYTES) {
+    const err = new Error("Image exceeds the maximum allowed size of 5MB.");
+    err.statusCode = 413;
+    throw err;
+  }
+  if (!matchesImageMagicBytes(buffer, detectedMime)) {
+    const err = new Error(
+      "Uploaded file bytes do not match a valid PNG, JPG, or WEBP image."
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+  return {
+    mimeType: detectedMime,
+    data: cleanBase64,
+    byteLength: buffer.length
+  };
+}
+function normalizeNumberOrNull(val) {
+  if (typeof val === "number" && Number.isFinite(val) && val > 0) {
+    return Math.round(val * 1e3) / 1e3;
+  }
+  if (typeof val === "string") {
+    const parsed = parseFloat(val.replace(/[^\d.]/g, ""));
+    if (Number.isFinite(parsed) && parsed > 0) {
+      return Math.round(parsed * 1e3) / 1e3;
+    }
+  }
+  return null;
+}
+function normalizeSlipResult(raw) {
+  const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
+  const rawType = typeof obj.slip_type === "string" ? obj.slip_type.toLowerCase().trim() : "";
+  const slip_type = rawType === "single" || rawType === "accumulator" || rawType === "system" ? rawType : Array.isArray(obj.legs) && obj.legs.length > 1 ? "accumulator" : "single";
+  const legsInput = Array.isArray(obj.legs) ? obj.legs : [];
+  const legs = legsInput.filter((item) => Boolean(item && typeof item === "object")).map((item) => {
+    const conf = typeof item.confidence === "string" && item.confidence.toLowerCase().trim() === "low" ? "low" : "high";
+    return {
+      home_team: typeof item.home_team === "string" ? item.home_team.trim() : "Unknown Home",
+      away_team: typeof item.away_team === "string" ? item.away_team.trim() : "Unknown Away",
+      market: typeof item.market === "string" ? item.market.trim() : "Match Result",
+      selection: typeof item.selection === "string" ? item.selection.trim() : "",
+      odds: normalizeNumberOrNull(item.odds),
+      confidence: conf
+    };
+  });
+  return {
+    slip_type,
+    total_odds: normalizeNumberOrNull(obj.total_odds),
+    legs
+  };
+}
+var SLIP_EXTRACTION_PROMPT = `You are a precision sportsbook bet slip OCR and structured data extraction engine.
+Examine the uploaded bet slip screenshot or photo carefully and extract every single bet leg visible on the ticket.
+
+Rules:
+- Return ONLY valid JSON matching the exact schema with no extra prose, markdown, or explanation.
+- "slip_type": classify strictly as "single" (1 leg), "accumulator" (multiple legs combined / parlay / multi), or "system" (system / round-robin / permutation bet).
+- "total_odds": decimal total odds if shown on the slip (convert fractional/American odds if needed, or null if not visible).
+- "legs": array containing every bet leg on the slip in order:
+  - "home_team": home / first team name exactly as written (clean club name without score noise). If an outright/non-team event, put the participant/event name.
+  - "away_team": away / second team name (or empty string "" if single competitor/outright).
+  - "market": betting market name (e.g. "1X2", "Match Result", "Double Chance", "Over/Under 2.5", "Both Teams To Score", "Asian Handicap", "Draw No Bet", "Total Goals").
+  - "selection": exact pick chosen on the ticket (e.g. "Home", "Draw", "Away", "1X", "Over 2.5", "Yes", "Arsenal").
+  - "odds": decimal odds for that leg as a number, or null if not shown/illegible.
+  - "confidence": "high" if team names, market, selection, and odds are clearly legible; "low" if cropped, blurry, obscured, or uncertain.
+- If the image does not contain any betting legs, return { "slip_type": "single", "total_odds": null, "legs": [] }.`;
+async function analyzeBetSlipImage(input) {
+  const { mimeType, data } = validateAndDecodeBase64Image(input);
+  const imagePart = {
+    inlineData: {
+      mimeType,
+      data
+    }
+  };
+  const textPart = {
+    text: SLIP_EXTRACTION_PROMPT
+  };
+  const response = await runWithGeminiFallback(
+    (ai) => ai.models.generateContent({
+      model: "gemini-4-hydrogen",
+      contents: { parts: [imagePart, textPart] },
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            slip_type: {
+              type: Type.STRING,
+              description: "One of: single, accumulator, system",
+              enum: ["single", "accumulator", "system"]
+            },
+            total_odds: {
+              type: Type.NUMBER,
+              description: "Total decimal odds of the bet slip, or null if unavailable",
+              nullable: true
+            },
+            legs: {
+              type: Type.ARRAY,
+              description: "Every extracted bet leg on the slip",
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  home_team: { type: Type.STRING },
+                  away_team: { type: Type.STRING },
+                  market: { type: Type.STRING },
+                  selection: { type: Type.STRING },
+                  odds: { type: Type.NUMBER, nullable: true },
+                  confidence: {
+                    type: Type.STRING,
+                    enum: ["high", "low"]
+                  }
+                },
+                required: ["home_team", "away_team", "market", "selection", "confidence"]
+              }
+            }
+          },
+          required: ["slip_type", "legs"]
+        }
+      }
+    })
+  );
+  const jsonText = (response.text ?? "").trim();
+  if (!jsonText) {
+    throw new Error("Vision model returned an empty response.");
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(jsonText);
+  } catch {
+    const cleaned = jsonText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
+    parsed = JSON.parse(cleaned);
+  }
+  return normalizeSlipResult(parsed);
+}
+
 // src/services/analystBriefService.ts
 async function generateAnalystBrief(input) {
   const { match, analysis, override } = input;
-  const prompt = `You are a senior quantitative football analyst writing an institutional-grade pre-match dossier.
-Synthesize ALL THREE analytical pillars below into a sharp, concise analyst brief.
+  const todayStr = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const prompt = `Today's date: ${todayStr}
+You are a senior quantitative football analyst writing an institutional-grade pre-match dossier.
+Synthesize ALL THREE analytical pillars below AND verify live team/player news, weather/match conditions, and recent H2H using Google Search.
+NEVER invent lineups, injuries, suspensions, or weather. If Google Search finds no verified live news, set "groundingSummary" to "No live info found".
 
 FIXTURE:
 - Match: ${match.homeTeam} (Home) vs ${match.awayTeam} (Away)
@@ -1999,50 +2647,23 @@ PILLAR C (Dixon-Coles Bivariate Poisson Output, rho=${analysis.rho}):
 - Top Dixon-Coles Scorelines: ${analysis.pillarC.topScores.map((s) => `${s.score} (${s.prob}%)`).join(", ")}
 
 INSTRUCTIONS:
-- Return ONLY valid JSON matching the schema.
-- "verdict":
-  - "STRONG_VALUE" if bestValueEdgePct >= 5 and probability & context align strongly.
-  - "PLAYABLE_EDGE" if bestValueEdgePct >= 2.5 or a safer derivative market (Double Chance / O1.5 / U3.5) offers strong edge.
-  - "FAIR_LINE" if probabilities closely match bookmaker odds with minimal mispricing.
-  - "PASS_RISK" if high variance, key injuries, or negative value edge dominate.
-- Keep "headline" punchy (under 14 words).
-- Provide 3 crisp "keyDrivers" citing actual xG, rest, split ratings, or value-edge numbers from above.
-- Provide 2 concrete "riskWarnings" (e.g., xG regression, schedule fatigue, variance, or draw compression).
-- Specify the sharpest single "recommendedMarket" (e.g., "Double Chance 1X", "Over 2.5 Goals", "Home Win (1)", or "Pass / No Bet").`;
+- Return ONLY raw valid JSON (no markdown fences, no extra prose) matching this exact structure:
+{
+  "headline": "punchy headline under 14 words",
+  "verdict": "STRONG_VALUE | PLAYABLE_EDGE | FAIR_LINE | PASS_RISK",
+  "confidenceLabel": "High Conviction | Solid Edge | Balanced | High Variance",
+  "keyDrivers": ["driver 1 citing numbers", "driver 2", "driver 3"],
+  "riskWarnings": ["concrete risk 1", "concrete risk 2"],
+  "recommendedMarket": "Double Chance 1X",
+  "groundingSummary": "1-2 sentences of verified live team news/injuries/weather/H2H, or 'No live info found'"
+}`;
   const response = await runWithGeminiFallback(
     (ai) => ai.models.generateContent({
       model: "gemini-4-hydrogen",
       contents: prompt,
       config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
-          properties: {
-            headline: { type: Type.STRING },
-            verdict: {
-              type: Type.STRING,
-              enum: ["STRONG_VALUE", "PLAYABLE_EDGE", "FAIR_LINE", "PASS_RISK"]
-            },
-            confidenceLabel: { type: Type.STRING },
-            keyDrivers: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING }
-            },
-            riskWarnings: {
-              type: Type.ARRAY,
-              items: { type: Type.STRING }
-            },
-            recommendedMarket: { type: Type.STRING }
-          },
-          required: [
-            "headline",
-            "verdict",
-            "confidenceLabel",
-            "keyDrivers",
-            "riskWarnings",
-            "recommendedMarket"
-          ]
-        }
+        systemInstruction: "You are a senior quantitative football analyst. Combine the 3-pillar quantitative data with verified Google Search live news. Never invent injuries, lineups, or weather. Output ONLY valid JSON.",
+        tools: [{ googleSearch: {} }]
       }
     })
   );
@@ -2052,8 +2673,16 @@ INSTRUCTIONS:
     parsed = JSON.parse(jsonText);
   } catch {
     const cleaned = jsonText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-    parsed = JSON.parse(cleaned);
+    const firstObj = cleaned.indexOf("{");
+    const lastObj = cleaned.lastIndexOf("}");
+    const candidate = firstObj !== -1 && lastObj > firstObj ? cleaned.slice(firstObj, lastObj + 1) : cleaned;
+    try {
+      parsed = JSON.parse(candidate);
+    } catch {
+      parsed = {};
+    }
   }
+  const sources = extractGroundingSources(response);
   const rawVerdict = typeof parsed.verdict === "string" ? parsed.verdict.toUpperCase() : "";
   const verdict = rawVerdict === "STRONG_VALUE" || rawVerdict === "PLAYABLE_EDGE" || rawVerdict === "FAIR_LINE" || rawVerdict === "PASS_RISK" ? rawVerdict : analysis.pillarB.bestValueEdgePct >= 4 ? "PLAYABLE_EDGE" : "FAIR_LINE";
   return {
@@ -2063,7 +2692,9 @@ INSTRUCTIONS:
     keyDrivers: Array.isArray(parsed.keyDrivers) ? parsed.keyDrivers.filter((d) => typeof d === "string").slice(0, 4) : analysis.pillarB.keyFactors.slice(0, 3),
     riskWarnings: Array.isArray(parsed.riskWarnings) ? parsed.riskWarnings.filter((w) => typeof w === "string").slice(0, 3) : ["Monitor confirmed starting lineups 60 minutes before kickoff."],
     recommendedMarket: typeof parsed.recommendedMarket === "string" && parsed.recommendedMarket.trim() ? parsed.recommendedMarket.trim() : analysis.pillarB.bestValueMarket,
-    generatedAt: (/* @__PURE__ */ new Date()).toISOString()
+    generatedAt: (/* @__PURE__ */ new Date()).toISOString(),
+    groundingSummary: typeof parsed.groundingSummary === "string" && parsed.groundingSummary.trim() ? parsed.groundingSummary.trim() : "No live info found",
+    sources
   };
 }
 
@@ -4180,11 +4811,150 @@ function getTeamCrestUrl(teamName) {
   }
   return null;
 }
+var KNOWN_TEAM_TLAS = {
+  // English Premier League & Championship
+  "Arsenal": "ARS",
+  "Aston Villa": "AVL",
+  "AFC Bournemouth": "BOU",
+  "Bournemouth": "BOU",
+  "Brentford": "BRE",
+  "Brighton & Hove Albion": "BHA",
+  "Brighton": "BHA",
+  "Chelsea": "CHE",
+  "Crystal Palace": "CRY",
+  "Everton": "EVE",
+  "Fulham": "FUL",
+  "Hull City": "HUL",
+  "Ipswich Town": "IPS",
+  "Ipswich": "IPS",
+  "Leicester City": "LEI",
+  "Leicester": "LEI",
+  "Liverpool": "LIV",
+  "Manchester City": "MCI",
+  "Man City": "MCI",
+  "Manchester United": "MUN",
+  "Man United": "MUN",
+  "Newcastle United": "NEW",
+  "Newcastle": "NEW",
+  "Nottingham Forest": "NFO",
+  "Southampton": "SOU",
+  "Tottenham Hotspur": "TOT",
+  "Tottenham": "TOT",
+  "Spurs": "TOT",
+  "West Ham United": "WHU",
+  "West Ham": "WHU",
+  "Wolverhampton Wanderers": "WOL",
+  "Wolves": "WOL",
+  "Leeds United": "LEE",
+  "Burnley": "BUR",
+  "Sheffield United": "SHU",
+  // Spanish La Liga
+  "Real Madrid": "RMA",
+  "Barcelona": "BAR",
+  "FC Barcelona": "BAR",
+  "Atletico Madrid": "ATM",
+  "Atl\xE9tico Madrid": "ATM",
+  "Athletic Club": "ATH",
+  "Athletic Bilbao": "ATH",
+  "Real Sociedad": "RSO",
+  "Real Betis": "BET",
+  "Villarreal": "VIL",
+  "Sevilla": "SEV",
+  "Valencia": "VAL",
+  "Girona": "GIR",
+  "Celta Vigo": "CEL",
+  "Osasuna": "OSA",
+  "Mallorca": "MLL",
+  "Getafe": "GET",
+  "Las Palmas": "LPA",
+  "Rayo Vallecano": "RAY",
+  "Alaves": "ALA",
+  "Espanyol": "ESP",
+  "Leganes": "LEG",
+  "Valladolid": "VLL",
+  // German Bundesliga
+  "Bayern Munich": "BAY",
+  "FC Bayern M\xFCnchen": "BAY",
+  "Borussia Dortmund": "DOR",
+  "Bayer Leverkusen": "B04",
+  "RB Leipzig": "RBL",
+  "Eintracht Frankfurt": "SGE",
+  "VfB Stuttgart": "VFB",
+  "Borussia M\xF6nchengladbach": "BMG",
+  "Wolfsburg": "WOB",
+  "Freiburg": "SCF",
+  "Hoffenheim": "TSG",
+  "Augsburg": "FCA",
+  "Werder Bremen": "SVW",
+  "Union Berlin": "FCU",
+  "Mainz 05": "M05",
+  "St. Pauli": "STP",
+  "Heidenheim": "FCH",
+  "Bochum": "BOC",
+  "Holstein Kiel": "KSV",
+  // Italian Serie A
+  "Inter": "INT",
+  "Inter Milan": "INT",
+  "Milan": "MIL",
+  "AC Milan": "MIL",
+  "Juventus": "JUV",
+  "Napoli": "NAP",
+  "Atalanta": "ATA",
+  "Roma": "ROM",
+  "AS Roma": "ROM",
+  "Lazio": "LAZ",
+  "Fiorentina": "FIO",
+  "Bologna": "BOL",
+  "Torino": "TOR",
+  "Monza": "MON",
+  "Genoa": "GEN",
+  "Udinese": "UDI",
+  "Cagliari": "CAG",
+  "Empoli": "EMP",
+  "Parma": "PAR",
+  "Verona": "VER",
+  "Como": "COM",
+  "Venezia": "VEN",
+  "Lecce": "LEC",
+  // French Ligue 1
+  "Paris Saint-Germain": "PSG",
+  "Paris SG": "PSG",
+  "Monaco": "ASM",
+  "AS Monaco": "ASM",
+  "Marseille": "OM",
+  "Olympique de Marseille": "OM",
+  "Lille": "LOS",
+  "Lyon": "OL",
+  "Olympique Lyonnais": "OL",
+  "Lens": "RCL",
+  "Nice": "NIC",
+  "Rennes": "REN",
+  "Toulouse": "TOU",
+  "Strasbourg": "RCS",
+  "Reims": "SDR",
+  "Nantes": "FCN",
+  "Brest": "SB29",
+  "Auxerre": "AJA",
+  "Angers": "SCO",
+  "Saint-Etienne": "ASSE",
+  "Le Havre": "HAC",
+  "Montpellier": "MHSC"
+};
 function getTeamShortCode(name) {
-  const words = name.replace(/[^a-zA-Z0-9\s]/g, " ").trim().split(/\s+/).filter((w) => !STRIP_WORDS.has(w.toLowerCase()));
-  if (words.length === 0) return name.slice(0, 4).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 6).toUpperCase();
-  return words[0].length <= 4 ? words[0].toUpperCase() : (words[0][0] + words[1][0] + (words[2]?.[0] ?? "")).toUpperCase();
+  if (!name) return "TBD";
+  const trimmed = name.trim();
+  if (KNOWN_TEAM_TLAS[trimmed]) {
+    return KNOWN_TEAM_TLAS[trimmed];
+  }
+  const lower = trimmed.toLowerCase();
+  for (const [k, v] of Object.entries(KNOWN_TEAM_TLAS)) {
+    if (k.toLowerCase() === lower) return v;
+  }
+  const words = trimmed.replace(/[^a-zA-Z0-9\s]/g, " ").trim().split(/\s+/).filter((w) => !STRIP_WORDS.has(w.toLowerCase()));
+  if (words.length === 0) return trimmed.slice(0, 3).toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  if (words.length === 2) return (words[0].slice(0, 2) + words[1][0]).toUpperCase();
+  return (words[0][0] + words[1][0] + words[2][0]).toUpperCase();
 }
 var LEAGUE_LOGOS = {
   "UEFA Champions League": "https://a.espncdn.com/i/leaguelogos/soccer/500/2.png",
@@ -4707,363 +5477,6 @@ async function getCombinedDuelPhotos(forceRefresh = false) {
   };
 }
 
-// src/services/betSlipAnalyzerService.ts
-import { Type as Type2 } from "@google/genai";
-var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
-function normalizeMimeType(mime) {
-  const clean = mime.trim().toLowerCase();
-  if (clean === "image/jpg") return "image/jpeg";
-  return clean;
-}
-function matchesImageMagicBytes(buf, mimeType) {
-  if (buf.length < 12) return false;
-  if (mimeType === "image/png") {
-    return buf[0] === 137 && buf[1] === 80 && buf[2] === 78 && buf[3] === 71 && buf[4] === 13 && buf[5] === 10 && buf[6] === 26 && buf[7] === 10;
-  }
-  if (mimeType === "image/jpeg") {
-    return buf[0] === 255 && buf[1] === 216 && buf[2] === 255;
-  }
-  if (mimeType === "image/webp") {
-    return buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP";
-  }
-  return false;
-}
-function validateAndDecodeBase64Image(input) {
-  if (typeof input.imageBase64 !== "string" || !input.imageBase64.trim()) {
-    const err = new Error("Missing base64 image upload.");
-    err.statusCode = 400;
-    throw err;
-  }
-  let raw = input.imageBase64.trim();
-  let detectedMime = typeof input.mimeType === "string" ? normalizeMimeType(input.mimeType) : "";
-  const dataUriMatch = raw.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/s);
-  if (dataUriMatch) {
-    detectedMime = normalizeMimeType(dataUriMatch[1]);
-    raw = dataUriMatch[2].trim();
-  }
-  if (!ALLOWED_MIME_TYPES.has(detectedMime)) {
-    const err = new Error(
-      "Unsupported image format. Only PNG, JPG/JPEG, and WEBP images are allowed."
-    );
-    err.statusCode = 400;
-    throw err;
-  }
-  const cleanBase64 = raw.replace(/\s+/g, "");
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 !== 0) {
-    const err = new Error("Invalid base64 image encoding.");
-    err.statusCode = 400;
-    throw err;
-  }
-  const estimatedBytes = Math.floor(cleanBase64.length * 3 / 4);
-  if (estimatedBytes > MAX_IMAGE_BYTES + 4) {
-    const err = new Error("Image exceeds the maximum allowed size of 5MB.");
-    err.statusCode = 413;
-    throw err;
-  }
-  const buffer = Buffer.from(cleanBase64, "base64");
-  if (buffer.length === 0) {
-    const err = new Error("Uploaded image is empty.");
-    err.statusCode = 400;
-    throw err;
-  }
-  if (buffer.length > MAX_IMAGE_BYTES) {
-    const err = new Error("Image exceeds the maximum allowed size of 5MB.");
-    err.statusCode = 413;
-    throw err;
-  }
-  if (!matchesImageMagicBytes(buffer, detectedMime)) {
-    const err = new Error(
-      "Uploaded file bytes do not match a valid PNG, JPG, or WEBP image."
-    );
-    err.statusCode = 400;
-    throw err;
-  }
-  return {
-    mimeType: detectedMime,
-    data: cleanBase64,
-    byteLength: buffer.length
-  };
-}
-function normalizeNumberOrNull(val) {
-  if (typeof val === "number" && Number.isFinite(val) && val > 0) {
-    return Math.round(val * 1e3) / 1e3;
-  }
-  if (typeof val === "string") {
-    const parsed = parseFloat(val.replace(/[^\d.]/g, ""));
-    if (Number.isFinite(parsed) && parsed > 0) {
-      return Math.round(parsed * 1e3) / 1e3;
-    }
-  }
-  return null;
-}
-function normalizeSlipResult(raw) {
-  const obj = raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-  const rawType = typeof obj.slip_type === "string" ? obj.slip_type.toLowerCase().trim() : "";
-  const slip_type = rawType === "single" || rawType === "accumulator" || rawType === "system" ? rawType : Array.isArray(obj.legs) && obj.legs.length > 1 ? "accumulator" : "single";
-  const legsInput = Array.isArray(obj.legs) ? obj.legs : [];
-  const legs = legsInput.filter((item) => Boolean(item && typeof item === "object")).map((item) => {
-    const conf = typeof item.confidence === "string" && item.confidence.toLowerCase().trim() === "low" ? "low" : "high";
-    return {
-      home_team: typeof item.home_team === "string" ? item.home_team.trim() : "Unknown Home",
-      away_team: typeof item.away_team === "string" ? item.away_team.trim() : "Unknown Away",
-      market: typeof item.market === "string" ? item.market.trim() : "Match Result",
-      selection: typeof item.selection === "string" ? item.selection.trim() : "",
-      odds: normalizeNumberOrNull(item.odds),
-      confidence: conf
-    };
-  });
-  return {
-    slip_type,
-    total_odds: normalizeNumberOrNull(obj.total_odds),
-    legs
-  };
-}
-var SLIP_EXTRACTION_PROMPT = `You are a precision sportsbook bet slip OCR and structured data extraction engine.
-Examine the uploaded bet slip screenshot or photo carefully and extract every single bet leg visible on the ticket.
-
-Rules:
-- Return ONLY valid JSON matching the exact schema with no extra prose, markdown, or explanation.
-- "slip_type": classify strictly as "single" (1 leg), "accumulator" (multiple legs combined / parlay / multi), or "system" (system / round-robin / permutation bet).
-- "total_odds": decimal total odds if shown on the slip (convert fractional/American odds if needed, or null if not visible).
-- "legs": array containing every bet leg on the slip in order:
-  - "home_team": home / first team name exactly as written (clean club name without score noise). If an outright/non-team event, put the participant/event name.
-  - "away_team": away / second team name (or empty string "" if single competitor/outright).
-  - "market": betting market name (e.g. "1X2", "Match Result", "Double Chance", "Over/Under 2.5", "Both Teams To Score", "Asian Handicap", "Draw No Bet", "Total Goals").
-  - "selection": exact pick chosen on the ticket (e.g. "Home", "Draw", "Away", "1X", "Over 2.5", "Yes", "Arsenal").
-  - "odds": decimal odds for that leg as a number, or null if not shown/illegible.
-  - "confidence": "high" if team names, market, selection, and odds are clearly legible; "low" if cropped, blurry, obscured, or uncertain.
-- If the image does not contain any betting legs, return { "slip_type": "single", "total_odds": null, "legs": [] }.`;
-async function analyzeBetSlipImage(input) {
-  const { mimeType, data } = validateAndDecodeBase64Image(input);
-  const imagePart = {
-    inlineData: {
-      mimeType,
-      data
-    }
-  };
-  const textPart = {
-    text: SLIP_EXTRACTION_PROMPT
-  };
-  const response = await runWithGeminiFallback(
-    (ai) => ai.models.generateContent({
-      model: "gemini-4-hydrogen",
-      contents: { parts: [imagePart, textPart] },
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type2.OBJECT,
-          properties: {
-            slip_type: {
-              type: Type2.STRING,
-              description: "One of: single, accumulator, system",
-              enum: ["single", "accumulator", "system"]
-            },
-            total_odds: {
-              type: Type2.NUMBER,
-              description: "Total decimal odds of the bet slip, or null if unavailable",
-              nullable: true
-            },
-            legs: {
-              type: Type2.ARRAY,
-              description: "Every extracted bet leg on the slip",
-              items: {
-                type: Type2.OBJECT,
-                properties: {
-                  home_team: { type: Type2.STRING },
-                  away_team: { type: Type2.STRING },
-                  market: { type: Type2.STRING },
-                  selection: { type: Type2.STRING },
-                  odds: { type: Type2.NUMBER, nullable: true },
-                  confidence: {
-                    type: Type2.STRING,
-                    enum: ["high", "low"]
-                  }
-                },
-                required: ["home_team", "away_team", "market", "selection", "confidence"]
-              }
-            }
-          },
-          required: ["slip_type", "legs"]
-        }
-      }
-    })
-  );
-  const jsonText = (response.text ?? "").trim();
-  if (!jsonText) {
-    throw new Error("Vision model returned an empty response.");
-  }
-  let parsed;
-  try {
-    parsed = JSON.parse(jsonText);
-  } catch {
-    const cleaned = jsonText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-    parsed = JSON.parse(cleaned);
-  }
-  return normalizeSlipResult(parsed);
-}
-function clampProb(val, fallback = 52) {
-  if (typeof val === "number" && Number.isFinite(val)) {
-    return Math.round(Math.max(5, Math.min(95, val)) * 10) / 10;
-  }
-  return fallback;
-}
-async function evaluateMissingLegsWithGemini(rawLegs) {
-  if (!Array.isArray(rawLegs) || rawLegs.length === 0 || rawLegs.length > 30) {
-    const err = new Error("Between 1 and 30 unmatched legs are required for AI evaluation.");
-    err.statusCode = 400;
-    throw err;
-  }
-  const legs = rawLegs.map((item, idx) => {
-    const obj = item && typeof item === "object" ? item : {};
-    return {
-      legIndex: typeof obj.legIndex === "number" && Number.isInteger(obj.legIndex) ? obj.legIndex : idx,
-      home_team: typeof obj.home_team === "string" ? obj.home_team.trim().slice(0, 100) : "",
-      away_team: typeof obj.away_team === "string" ? obj.away_team.trim().slice(0, 100) : "",
-      market: typeof obj.market === "string" ? obj.market.trim().slice(0, 80) : "Match Result",
-      selection: typeof obj.selection === "string" ? obj.selection.trim().slice(0, 80) : "",
-      odds: normalizeNumberOrNull(obj.odds)
-    };
-  });
-  if (legs.some((l) => !l.home_team)) {
-    const err = new Error("Each unmatched leg must include a home team or fixture name.");
-    err.statusCode = 400;
-    throw err;
-  }
-  const prompt = `You are collaborating with a quantitative ML football predictor to analyze ONLY the bet slip legs whose fixtures are NOT covered in the ML database.
-
-Evaluate each unmatched leg below objectively using realistic football strength, home/away advantage, competition context, and bookmaker implied probability (if odds are provided):
-${JSON.stringify(legs, null, 2)}
-
-Instructions for each leg:
-- Preserve the exact "legIndex" from the input.
-- "estimated_win_prob": realistic percentage probability (5 to 95) that the user's chosen "selection" wins.
-- "is_high_chance": true ONLY if the pick has a strong probability of winning (estimated_win_prob >= 64) and aligns with the expected match dynamic; false otherwise.
-- "verdict":
-  - "PASS" if estimated_win_prob >= 64 and the pick is solid/safe.
-  - "RISKY" if probability is moderate/low (below 64%) or carries elevated upset/variance risk.
-  - "CONTRADICTS" if the pick goes against the stronger side or likely match profile.
-- "reasoning": 1 concise tactical sentence explaining the evaluation.
-- "model_top_pick": the most likely primary outcome for this match (market, selection, estimated_prob).
-- "better_alternative":
-  - If verdict is "PASS", set "better_alternative" to null.
-  - If verdict is "RISKY" or "CONTRADICTS", suggest either:
-    - action: "SWAP" with a materially safer market & selection for this same fixture (e.g. Double Chance 1X/X2, Over 1.5 Goals, Under 3.5 Goals, or the favored outcome) and realistic estimated_prob & estimated_odds, OR
-    - action: "REMOVE" if the match is too volatile even on safer markets.
-Return ONLY valid JSON matching the schema.`;
-  const response = await runWithGeminiFallback(
-    (ai) => ai.models.generateContent({
-      model: "gemini-4-hydrogen",
-      contents: prompt,
-      config: {
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type2.ARRAY,
-          items: {
-            type: Type2.OBJECT,
-            properties: {
-              legIndex: { type: Type2.INTEGER },
-              home_team: { type: Type2.STRING },
-              away_team: { type: Type2.STRING },
-              estimated_win_prob: { type: Type2.NUMBER },
-              is_high_chance: { type: Type2.BOOLEAN },
-              verdict: {
-                type: Type2.STRING,
-                enum: ["PASS", "RISKY", "CONTRADICTS"]
-              },
-              reasoning: { type: Type2.STRING },
-              model_top_pick: {
-                type: Type2.OBJECT,
-                nullable: true,
-                properties: {
-                  market: { type: Type2.STRING },
-                  selection: { type: Type2.STRING },
-                  estimated_prob: { type: Type2.NUMBER }
-                },
-                required: ["market", "selection", "estimated_prob"]
-              },
-              better_alternative: {
-                type: Type2.OBJECT,
-                nullable: true,
-                properties: {
-                  action: { type: Type2.STRING, enum: ["SWAP", "REMOVE"] },
-                  market: { type: Type2.STRING },
-                  selection: { type: Type2.STRING },
-                  estimated_prob: { type: Type2.NUMBER },
-                  estimated_odds: { type: Type2.NUMBER, nullable: true },
-                  rationale: { type: Type2.STRING }
-                },
-                required: ["action", "market", "selection", "estimated_prob", "rationale"]
-              }
-            },
-            required: [
-              "legIndex",
-              "home_team",
-              "away_team",
-              "estimated_win_prob",
-              "is_high_chance",
-              "verdict",
-              "reasoning"
-            ]
-          }
-        }
-      }
-    })
-  );
-  const jsonText = (response.text ?? "[]").trim();
-  let parsed;
-  try {
-    parsed = JSON.parse(jsonText);
-  } catch {
-    const cleaned = jsonText.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "").trim();
-    parsed = JSON.parse(cleaned);
-  }
-  const arr = Array.isArray(parsed) ? parsed : [];
-  const byIndex = /* @__PURE__ */ new Map();
-  for (const item of arr) {
-    if (item && typeof item === "object") {
-      const obj = item;
-      if (typeof obj.legIndex === "number") {
-        byIndex.set(obj.legIndex, obj);
-      }
-    }
-  }
-  return legs.map((inputLeg) => {
-    const raw = byIndex.get(inputLeg.legIndex) || {};
-    const impliedFallback = inputLeg.odds && inputLeg.odds > 1.01 ? Math.round(Math.min(88, Math.max(15, 0.94 / inputLeg.odds * 100)) * 10) / 10 : 52;
-    const estProb = clampProb(raw.estimated_win_prob, impliedFallback);
-    const verdictRaw = typeof raw.verdict === "string" ? raw.verdict.toUpperCase() : "";
-    const verdict = verdictRaw === "PASS" || verdictRaw === "RISKY" || verdictRaw === "CONTRADICTS" ? verdictRaw : estProb >= 64 ? "PASS" : "RISKY";
-    const isHighChance = typeof raw.is_high_chance === "boolean" ? raw.is_high_chance : verdict === "PASS";
-    const topRaw = raw.model_top_pick && typeof raw.model_top_pick === "object" ? raw.model_top_pick : null;
-    const model_top_pick = topRaw ? {
-      market: typeof topRaw.market === "string" ? topRaw.market.trim() : "1X2",
-      selection: typeof topRaw.selection === "string" ? topRaw.selection.trim() : "",
-      estimated_prob: clampProb(topRaw.estimated_prob, 55)
-    } : null;
-    const altRaw = raw.better_alternative && typeof raw.better_alternative === "object" ? raw.better_alternative : null;
-    const better_alternative = altRaw && verdict !== "PASS" ? {
-      action: altRaw.action === "REMOVE" ? "REMOVE" : "SWAP",
-      market: typeof altRaw.market === "string" && altRaw.market.trim() ? altRaw.market.trim() : "Double Chance",
-      selection: typeof altRaw.selection === "string" ? altRaw.selection.trim() : "Safer option",
-      estimated_prob: clampProb(altRaw.estimated_prob, Math.min(85, estProb + 18)),
-      estimated_odds: normalizeNumberOrNull(altRaw.estimated_odds),
-      rationale: typeof altRaw.rationale === "string" && altRaw.rationale.trim() ? altRaw.rationale.trim() : "Improves win probability and lowers slip variance."
-    } : null;
-    return {
-      legIndex: inputLeg.legIndex,
-      home_team: inputLeg.home_team,
-      away_team: inputLeg.away_team,
-      estimated_win_prob: estProb,
-      is_high_chance: isHighChance,
-      verdict,
-      reasoning: typeof raw.reasoning === "string" && raw.reasoning.trim() ? raw.reasoning.trim() : "Evaluated from fixture context and implied market probability.",
-      model_top_pick,
-      better_alternative
-    };
-  });
-}
-
 // server.ts
 var __filename = fileURLToPath(import.meta.url);
 var __dirname = path2.dirname(__filename);
@@ -5132,6 +5545,28 @@ app.post("/api/bet-slip/optimize-missing", async (req, res) => {
       return res.status(429).json({ error: "AI rate limit reached. Please wait a moment and try again." });
     }
     return res.status(500).json({ error: "Failed to evaluate missing fixtures with AI." });
+  }
+});
+app.post("/api/bet-slip/ground-context", async (req, res) => {
+  try {
+    const body = req.body;
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return res.status(400).json({ error: "Invalid request payload." });
+    }
+    const assessments = await evaluateLiveContextWithGrounding(body.legs);
+    return res.json({ assessments });
+  } catch (error) {
+    const errObj = error;
+    const status = typeof errObj?.statusCode === "number" ? errObj.statusCode : typeof errObj?.status === "number" ? errObj.status : 500;
+    const safeStatus = status >= 400 && status < 600 ? status : 500;
+    console.error("Bet slip Search Grounding failed:", errObj?.message || error);
+    if (safeStatus === 400 || safeStatus === 503) {
+      return res.status(safeStatus).json({ error: errObj?.message || "Unable to fetch live search context." });
+    }
+    if (safeStatus === 429) {
+      return res.status(429).json({ error: "Search grounding rate limit reached. Please wait a moment and try again." });
+    }
+    return res.status(500).json({ error: "Failed to fetch live search context for bet slip legs." });
   }
 });
 function resolveDataFile(filename) {
