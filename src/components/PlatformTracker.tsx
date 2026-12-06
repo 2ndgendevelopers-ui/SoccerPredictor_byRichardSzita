@@ -307,39 +307,42 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
           {/* Category Switcher & Filters */}
           <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 space-y-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div className="grid grid-cols-3 gap-1.5 bg-[#0E110B] p-1 rounded-full border border-[#262B20]">
+              <div className="glass-tabs">
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'LOCK_PICK'}
                   onClick={() => setViewMode('LOCK_PICK')}
-                  className={`flat-press px-3 py-2 text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer ${
-                    viewMode === 'LOCK_PICK'
-                      ? 'bg-[#AEFF00] text-[#0A0C08]'
-                      : 'text-[#8E9587] hover:text-white'
+                  className={`glass-tab font-sport text-xs font-extrabold uppercase tracking-wider ${
+                    viewMode === 'LOCK_PICK' ? 'is-active' : ''
                   }`}
                 >
-                  <Lock className="w-3.5 h-3.5" />
-                  Best Locks ({lockSettledCount})
+                  <Lock className="w-3.5 h-3.5 text-[#AEFF00]" />
+                  <span>Best Locks ({lockSettledCount})</span>
                 </button>
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'OUTCOME_1X2'}
                   onClick={() => setViewMode('OUTCOME_1X2')}
-                  className={`flat-press px-3 py-2 text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer ${
-                    viewMode === 'OUTCOME_1X2'
-                      ? 'bg-[#AEFF00] text-[#0A0C08]'
-                      : 'text-[#8E9587] hover:text-white'
+                  className={`glass-tab font-sport text-xs font-extrabold uppercase tracking-wider ${
+                    viewMode === 'OUTCOME_1X2' ? 'is-active' : ''
                   }`}
                 >
-                  <ShieldCheck className="w-3.5 h-3.5" />
-                  1X2 History ({outcomeSettledCount})
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#AEFF00]" />
+                  <span>1X2 History ({outcomeSettledCount})</span>
                 </button>
                 <button
+                  type="button"
+                  role="tab"
+                  aria-selected={viewMode === 'SLIPS'}
                   onClick={() => setViewMode('SLIPS')}
-                  className={`flat-press px-3 py-2 text-xs font-bold rounded-full flex items-center justify-center gap-1.5 cursor-pointer ${
-                    viewMode === 'SLIPS'
-                      ? 'bg-[#AEFF00] text-[#0A0C08]'
-                      : 'text-[#8E9587] hover:text-white'
+                  className={`glass-tab font-sport text-xs font-extrabold uppercase tracking-wider ${
+                    viewMode === 'SLIPS' ? 'is-active' : ''
                   }`}
                 >
-                  <Receipt className="w-3.5 h-3.5" />
-                  Slips ({ledger.slips.length})
+                  <Receipt className="w-3.5 h-3.5 text-[#AEFF00]" />
+                  <span>Slips ({ledger.slips.length})</span>
                 </button>
               </div>
 

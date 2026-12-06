@@ -141,31 +141,69 @@ export const Header: React.FC<HeaderProps> = ({
           </div>
         </div>
 
-        {/* Slide-Down Mobile Menu Drawer (hidden inside 3-dash button) */}
+        {/* Mobile Horizontal Scrolling Tabs in Smoked Glass Bar */}
+        <div className="px-3 py-2 border-t border-white/5 bg-[#0A0D07]/90">
+          <nav
+            aria-label="Mobile Primary Navigation Tabs"
+            className="glass-tabs w-full"
+          >
+            {navItems.map(item => {
+              const isActive = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  onClick={() => {
+                    setActiveTab(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`glass-tab !py-2 !px-3.5 font-sport text-xs font-extrabold uppercase tracking-wider ${
+                    isActive ? 'is-active' : ''
+                  }`}
+                >
+                  <span>{item.label}</span>
+                  {item.suffix && (
+                    <span
+                      className={`font-mono text-[10px] tabular-nums font-bold ${
+                        isActive ? 'text-[#0A0C08]' : 'text-[#AEFF00]'
+                      }`}
+                    >
+                      {item.suffix}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Slide-Down Mobile Menu Drawer (inside 3-dash button) */}
         {mobileMenuOpen && (
           <div className="absolute top-full inset-x-0 bg-[#0E110B]/98 backdrop-blur-xl border-b border-[#262B20] shadow-2xl px-4 py-4 space-y-3 z-50 animate-flat-reveal">
-            <nav aria-label="Mobile Navigation" className="grid grid-cols-1 gap-1.5">
+            <nav aria-label="Mobile Navigation Drawer" className="flex flex-col gap-1.5">
               {navItems.map(item => {
                 const isActive = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
                     type="button"
+                    role="tab"
+                    aria-selected={isActive}
                     onClick={() => {
                       setActiveTab(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full min-h-[44px] px-4 py-2.5 rounded-2xl flex items-center justify-between text-sm font-semibold cursor-pointer transition-colors ${
-                      isActive
-                        ? 'bg-[#AEFF00] text-[#0A0C08] font-bold'
-                        : 'bg-[#151812] text-[#C8CEC0] border border-[#262B20] hover:text-white'
+                    className={`glass-tab !justify-between !w-full !px-4 !py-3 rounded-2xl font-sport text-base font-extrabold uppercase tracking-wider border border-white/5 ${
+                      isActive ? 'is-active' : ''
                     }`}
                   >
                     <span>{item.label}</span>
                     {item.suffix && (
                       <span
-                        className={`font-mono text-xs tabular-nums ${
-                          isActive ? 'text-[#0A0C08] font-bold' : 'text-[#AEFF00]'
+                        className={`font-mono text-xs tabular-nums font-bold ${
+                          isActive ? 'text-[#0A0C08]' : 'text-[#AEFF00]'
                         }`}
                       >
                         {item.suffix}
@@ -250,32 +288,35 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </button>
 
-        {/* Zone 2: Clean Single-Line Nav Links */}
+        {/* Zone 2: Smoked Glass Tab Bar */}
         <nav
           aria-label="Primary Navigation"
-          className="flex items-center gap-5 lg:gap-7 overflow-x-auto scrollbar-none h-full"
+          className="glass-tabs"
         >
           {navItems.map(item => {
             const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
                 onClick={() => setActiveTab(item.id)}
-                className={`relative h-full flex items-center gap-1.5 text-sm font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-[#AEFF00] ${
-                  isActive ? 'text-white' : 'text-[#8E9587] hover:text-white'
+                className={`glass-tab font-sport text-base font-extrabold uppercase tracking-wider ${
+                  isActive ? 'is-active' : ''
                 }`}
               >
                 <span>{item.label}</span>
                 {item.suffix && (
-                  <span className="font-mono text-[11px] text-[#AEFF00] tabular-nums">
+                  <span
+                    className={`font-mono text-xs tabular-nums font-bold px-1.5 py-0.5 rounded-full border transition-all ${
+                      isActive
+                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00]'
+                        : 'bg-[#161B12] text-[#AEFF00] border-[#29321F]'
+                    }`}
+                  >
                     {item.suffix}
                   </span>
-                )}
-                {isActive && (
-                  <span
-                    className="absolute bottom-0 left-0 right-0 h-0.5 bg-[#AEFF00]"
-                    aria-hidden="true"
-                  />
                 )}
               </button>
             );

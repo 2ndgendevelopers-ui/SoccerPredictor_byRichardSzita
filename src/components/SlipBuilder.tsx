@@ -595,28 +595,30 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className={`${hasSideColumn ? 'lg:col-span-7' : 'lg:col-span-12'} space-y-4`}>
           {/* Tab Switcher */}
-          <div className="bg-[#12160E] border border-[#242D1C] rounded-2xl p-1.5 grid grid-cols-2 gap-1.5">
+          <div className="glass-tabs">
             <button
+              type="button"
+              role="tab"
+              aria-selected={leftTab === 'LOCKS'}
               onClick={() => setLeftTab('LOCKS')}
-              className={`py-2.5 px-3 text-xs font-black uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                leftTab === 'LOCKS'
-                  ? 'bg-[#AEFF00] text-[#0A0C08] shadow-[0_0_15px_rgba(174,255,0,0.3)]'
-                  : 'text-[#8E9587] hover:text-white'
+              className={`glass-tab font-sport text-sm font-extrabold uppercase tracking-wider ${
+                leftTab === 'LOCKS' ? 'is-active' : ''
               }`}
             >
-              <Sparkles className="w-3.5 h-3.5" />
-              Top Lock Legs ({lockGeneration.topCandidates.length})
+              <Sparkles className="w-3.5 h-3.5 text-[#AEFF00]" />
+              <span>Top Lock Legs ({lockGeneration.topCandidates.length})</span>
             </button>
             <button
+              type="button"
+              role="tab"
+              aria-selected={leftTab === 'FIXTURES'}
               onClick={() => setLeftTab('FIXTURES')}
-              className={`py-2.5 px-3 text-xs font-black uppercase tracking-wider rounded-xl flex items-center justify-center gap-1.5 cursor-pointer transition-all ${
-                leftTab === 'FIXTURES'
-                  ? 'bg-[#AEFF00] text-[#0A0C08] shadow-[0_0_15px_rgba(174,255,0,0.3)]'
-                  : 'text-[#8E9587] hover:text-white'
+              className={`glass-tab font-sport text-sm font-extrabold uppercase tracking-wider ${
+                leftTab === 'FIXTURES' ? 'is-active' : ''
               }`}
             >
-              <Layers className="w-3.5 h-3.5" />
-              All Fixtures (O/U 0.5–3.5)
+              <Layers className="w-3.5 h-3.5 text-[#AEFF00]" />
+              <span>All Fixtures (O/U 0.5–3.5)</span>
             </button>
           </div>
 

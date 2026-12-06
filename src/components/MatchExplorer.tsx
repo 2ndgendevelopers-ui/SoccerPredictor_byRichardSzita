@@ -479,9 +479,9 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   key={tab.id}
                   type="button"
                   onClick={() => setOutcomeFilter(tab.id)}
-                  className={`flat-press px-3.5 py-2 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer border ${
+                  className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border ${
                     outcomeFilter === tab.id
-                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
+                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.3)]'
                       : 'bg-[#1D2218] text-[#8E9587] hover:text-white border-[#262B20]'
                   }`}
                 >

@@ -2,14 +2,14 @@ import React, { useState, useMemo, useEffect, useRef } from 'react';
 import {
   Search,
   SlidersHorizontal,
-  ChevronRight,
   ChevronLeft,
   Calendar,
 } from 'lucide-react';
 import type { Match, SlipLeg, SlipMarket, Team } from '../types/predictor';
 import { computeMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
 import { getTeamShortCode } from '../utils/teamMedia';
-import { ClubCrest, LeagueEmblem, LiveDuelShowcase } from './SportsVisuals';
+import { ClubCrest, LeagueEmblem } from './SportsVisuals';
+import { PreMatchPosterHero } from './PreMatchPosterHero';
 import { MatchMarketsModal } from './MatchMarketsModal';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
 
@@ -33,153 +33,6 @@ function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
   };
 }
 
-interface TopEventNotchBackdropProps {
-  variant: 'tongue-bottom' | 'cradle-top';
-  width: number;
-  height: number;
-}
-
-const NOTCH_DEPTH = 22;
-
-const TopEventNotchBackdrop: React.FC<TopEventNotchBackdropProps> = ({
-  variant,
-  width,
-  height,
-}) => {
-  const w = Math.max(240, Math.round(width));
-  const h = Math.max(160, Math.round(height));
-  const r = 28;
-  const cx = w / 2;
-
-  if (variant === 'tongue-bottom') {
-    const baseY = h - NOTCH_DEPTH;
-    const halfSpan = Math.min(64, w * 0.185);
-    const sx1 = cx + halfSpan;
-    const sx2 = cx - halfSpan;
-    const d = [
-      `M ${r} 0`,
-      `L ${w - r} 0`,
-      `A ${r} ${r} 0 0 1 ${w} ${r}`,
-      `L ${w} ${baseY - r}`,
-      `A ${r} ${r} 0 0 1 ${w - r} ${baseY}`,
-      `L ${sx1} ${baseY}`,
-      `C ${cx + halfSpan * 0.52} ${baseY}, ${cx + halfSpan * 0.4} ${h}, ${cx} ${h}`,
-      `C ${cx - halfSpan * 0.4} ${h}, ${cx - halfSpan * 0.52} ${baseY}, ${sx2} ${baseY}`,
-      `L ${r} ${baseY}`,
-      `A ${r} ${r} 0 0 1 0 ${baseY - r}`,
-      `L 0 ${r}`,
-      `A ${r} ${r} 0 0 1 ${r} 0`,
-      'Z',
-    ].join(' ');
-
-    return (
-      <svg
-        viewBox={`0 0 ${w} ${h}`}
-        className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
-        aria-hidden="true"
-      >
-        <path d={d} fill="#AEFF00" />
-      </svg>
-    );
-  }
-
-  // Concave cradle-top path matching the lime card's bottom tongue with a uniform ~11px gap
-  const halfSpan = Math.min(75, w * 0.215);
-  const sx1 = cx - halfSpan;
-  const sx2 = cx + halfSpan;
-  const s = 0.5;
-  const d = [
-    `M ${r} ${s}`,
-    `L ${sx1} ${s}`,
-    `C ${cx - halfSpan * 0.54} ${s}, ${cx - halfSpan * 0.42} ${NOTCH_DEPTH + s}, ${cx} ${NOTCH_DEPTH + s}`,
-    `C ${cx + halfSpan * 0.42} ${NOTCH_DEPTH + s}, ${cx + halfSpan * 0.54} ${s}, ${sx2} ${s}`,
-    `L ${w - r} ${s}`,
-    `A ${r - s} ${r - s} 0 0 1 ${w - s} ${r}`,
-    `L ${w - s} ${h - r}`,
-    `A ${r - s} ${r - s} 0 0 1 ${w - r} ${h - s}`,
-    `L ${r} ${h - s}`,
-    `A ${r - s} ${r - s} 0 0 1 ${s} ${h - r}`,
-    `L ${s} ${r}`,
-    `A ${r - s} ${r - s} 0 0 1 ${r} ${s}`,
-    'Z',
-  ].join(' ');
-
-  return (
-    <svg
-      viewBox={`0 0 ${w} ${h}`}
-      className="absolute inset-0 w-full h-full pointer-events-none drop-shadow-[0_14px_24px_rgba(0,0,0,0.45)]"
-      aria-hidden="true"
-    >
-      <path d={d} fill="#161913" stroke="#262B20" strokeWidth={1.25} />
-    </svg>
-  );
-};
-
-interface NotchedTopEventCardProps {
-  variant: 'tongue-bottom' | 'cradle-top' | 'plain';
-  isLime: boolean;
-  onClick: () => void;
-  children: React.ReactNode;
-}
-
-const NotchedTopEventCard: React.FC<NotchedTopEventCardProps> = ({
-  variant,
-  isLime,
-  onClick,
-  children,
-}) => {
-  const cardRef = useRef<HTMLDivElement | null>(null);
-  const [dims, setDims] = useState<{ width: number; height: number }>({
-    width: 360,
-    height: 230,
-  });
-
-  useEffect(() => {
-    const el = cardRef.current;
-    if (!el || variant === 'plain') return;
-    const update = () => {
-      const rect = el.getBoundingClientRect();
-      if (rect.width > 0 && rect.height > 0) {
-        setDims({ width: rect.width, height: rect.height });
-      }
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [variant]);
-
-  if (variant === 'plain') {
-    return (
-      <div
-        onClick={onClick}
-        className={`relative rounded-[28px] p-5 cursor-pointer transition-transform active:scale-[0.99] shadow-xl ${
-          isLime
-            ? 'bg-[#AEFF00] text-[#0A0C08]'
-            : 'bg-[#161913] text-white border border-[#262B20]'
-        }`}
-      >
-        {children}
-      </div>
-    );
-  }
-
-  return (
-    <div
-      ref={cardRef}
-      onClick={onClick}
-      className={`relative cursor-pointer transition-transform active:scale-[0.99] ${
-        variant === 'tongue-bottom'
-          ? 'px-5 pt-5 pb-[42px] text-[#0A0C08] z-10'
-          : 'px-5 pt-5 pb-5 text-white -mt-[11px]'
-      }`}
-    >
-      <TopEventNotchBackdrop variant={variant} width={dims.width} height={dims.height} />
-      <div className="relative z-10">{children}</div>
-    </div>
-  );
-};
-
 export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   matches,
   teams = [],
@@ -194,7 +47,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'UPCOMING' | 'VALUE'>('ALL');
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [visibleCount, setVisibleCount] = useState<number>(20);
-  const [spotlightId, setSpotlightId] = useState<string | null>(null);
   const [expandedMatch, setExpandedMatch] = useState<Match | null>(null);
 
   const liveScoreRef = useRef<HTMLElement | null>(null);
@@ -237,21 +89,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
     });
   }, [matches, selectedLeague, selectedDate, searchQuery, outcomeFilter]);
 
-  useEffect(() => {
-    if (!spotlightId && filteredMatches.length > 0) {
-      setSpotlightId(filteredMatches[0].id);
-    }
-  }, [filteredMatches, spotlightId]);
-
-  const spotlightMatch =
-    filteredMatches.find(m => m.id === spotlightId) || filteredMatches[0] || matches[0] || null;
-
-  const featuredPrimary = spotlightMatch || matches[0] || null;
-  const featuredSecondary =
-    filteredMatches.find(m => m.id !== featuredPrimary?.id) ||
-    matches.find(m => m.id !== featuredPrimary?.id) ||
-    null;
-
   const scrollToSearch = () => {
     liveScoreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     setTimeout(() => {
@@ -259,121 +96,9 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
     }, 350);
   };
 
-  // Render Slide 1 Featured Card (Electric Lime or Charcoal)
-  const renderSlide1TopEvent = (
-    match: Match | null,
-    isLime: boolean,
-    notchVariant: 'tongue-bottom' | 'cradle-top' | 'plain' = 'plain'
-  ) => {
-    if (!match) return null;
-    const mkts = computeMatchMarkets(match);
-    const activeLeg = slipLegs.find(l => l.matchId === match.id);
-
-    const quickChips: { market: SlipMarket; short: string; prob: number }[] = [
-      { market: 'HOME_WIN', short: '1', prob: mkts.homeWin },
-      { market: 'DRAW', short: 'X', prob: mkts.draw },
-      { market: 'AWAY_WIN', short: '2', prob: mkts.awayWin },
-      { market: 'DC_1X', short: '1X', prob: mkts.dc1X },
-      { market: 'DC_X2', short: 'X2', prob: mkts.dcX2 },
-      { market: 'OVER_05', short: 'O0.5', prob: mkts.over05 },
-      { market: 'OVER_15', short: 'O1.5', prob: mkts.over15 },
-      { market: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
-    ];
-
-    return (
-      <NotchedTopEventCard
-        variant={notchVariant}
-        isLime={isLime}
-        onClick={() => setExpandedMatch(match)}
-      >
-        {/* Top Row: League + Status Badge */}
-        <div className="flex items-center justify-between gap-2">
-          <span
-            className={`font-sport text-sm font-bold tracking-tight truncate ${
-              isLime ? 'text-[#0A0C08]' : 'text-white'
-            }`}
-          >
-            {match.league}
-          </span>
-          <span
-            className={`px-3 py-1 rounded-full text-[11px] font-bold shrink-0 ${
-              isLime
-                ? 'bg-[#0A0C08] text-white'
-                : 'bg-[#22271D] text-[#C8CEC0] border border-white/10'
-            }`}
-          >
-            Up Coming
-          </span>
-        </div>
-
-        {/* Center 3-Column Crest Matchup matching Slide 1 */}
-        <div
-          className={`grid grid-cols-3 items-center gap-2 ${
-            notchVariant === 'cradle-top' ? 'pt-6 pb-4' : 'py-4'
-          }`}
-        >
-          <div className="flex flex-col items-center text-center gap-1.5">
-            <ClubCrest name={match.homeTeam} size="xl" variant="home" onLight={isLime} />
-            <span className="font-sport text-sm font-extrabold tracking-tight line-clamp-1">
-              {getTeamShortCode(match.homeTeam)}
-            </span>
-          </div>
-
-          <div className="flex flex-col items-center justify-center text-center">
-            <span
-              className={`text-[11px] font-medium ${
-                isLime ? 'text-[#2C3612]' : 'text-[#8E9587]'
-              }`}
-            >
-              {match.date}
-            </span>
-            <span className="font-sport text-2xl sm:text-3xl font-black tracking-tight tabular-nums leading-tight my-0.5">
-              VS
-            </span>
-          </div>
-
-          <div className="flex flex-col items-center text-center gap-1.5">
-            <ClubCrest name={match.awayTeam} size="xl" variant="away" onLight={isLime} />
-            <span className="font-sport text-sm font-extrabold tracking-tight line-clamp-1">
-              {getTeamShortCode(match.awayTeam)}
-            </span>
-          </div>
-        </div>
-
-        {/* Quick 1X2 / DC / O/U Pills with % */}
-        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
-          {quickChips.map(qc => {
-            const sel = activeLeg?.market === qc.market;
-            return (
-              <button
-                key={qc.market}
-                type="button"
-                onClick={e => {
-                  e.stopPropagation();
-                  onToggleLeg(buildLegFromMatch(match, qc.market));
-                }}
-                className={`flat-press px-2.5 py-1.5 rounded-full font-mono text-[10px] font-bold whitespace-nowrap shrink-0 tabular-nums cursor-pointer ${
-                  isLime
-                    ? sel
-                      ? 'bg-[#0A0C08] text-[#AEFF00]'
-                      : 'bg-black/10 text-[#0A0C08] hover:bg-[#0A0C08] hover:text-white'
-                    : sel
-                    ? 'bg-[#AEFF00] text-[#0A0C08]'
-                    : 'bg-[#22271D] text-white hover:bg-[#AEFF00] hover:text-[#0A0C08]'
-                }`}
-              >
-                {qc.short} {qc.prob}%
-              </button>
-            );
-          })}
-        </div>
-      </NotchedTopEventCard>
-    );
-  };
-
   return (
     <div className="space-y-7 pb-8 animate-flat-reveal">
-      {/* ==================== SLIDE 1: GREETING, HERO HEADLINE & TOP EVENTS ==================== */}
+      {/* ==================== SLIDE 1: GREETING, HERO HEADLINE & AUTOMATED PRE-MATCH POSTER ==================== */}
       <section className="space-y-4">
         {/* Slide 1 Top Search Row */}
         <div className="flex items-center justify-end">
@@ -430,56 +155,10 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
           })}
         </div>
 
-        {/* Top Events Header + Stacked Lime & Dark Cards */}
-        <div className="space-y-3 pt-1">
-          <div className="flex items-center justify-between px-0.5">
-            <h2 className="font-sport text-lg font-bold text-white">Top Events</h2>
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedLeague('ALL');
-                setSelectedDate('ALL');
-                setOutcomeFilter('ALL');
-                liveScoreRef.current?.scrollIntoView({ behavior: 'smooth' });
-              }}
-              className="text-xs font-medium text-[#8E9587] hover:text-[#AEFF00] cursor-pointer"
-            >
-              View All
-            </button>
-          </div>
-
-          <div className="flex flex-col">
-            {renderSlide1TopEvent(
-              featuredPrimary,
-              true,
-              featuredSecondary ? 'tongue-bottom' : 'plain'
-            )}
-            {renderSlide1TopEvent(featuredSecondary, false, 'cradle-top')}
-          </div>
+        {/* Automated Pre-Match Poster Engine (same live auto-switching poster as PC version) */}
+        <div className="pt-1">
+          <PreMatchPosterHero />
         </div>
-      </section>
-
-      {/* ==================== SLIDE 3: REPOSITIONED SWITCHING ACTION PHOTOGRAPHY ==================== */}
-      <section className="space-y-3">
-        <div className="flex items-center justify-between px-0.5">
-          <h2 className="font-sport text-lg font-bold text-white">Live Action Spotlight</h2>
-        </div>
-
-        <LiveDuelShowcase
-          match={spotlightMatch}
-          variant="mobile"
-          onOpenMatch={m => setExpandedMatch(m)}
-          onQuickPick={m => {
-            const mkts = computeMatchMarkets(m);
-            const bestMkt: SlipMarket =
-              mkts.over15 >= mkts.dc1X && mkts.over15 >= mkts.dcX2
-                ? 'OVER_15'
-                : mkts.dc1X >= mkts.dcX2
-                ? 'DC_1X'
-                : 'DC_X2';
-            onToggleLeg(buildLegFromMatch(m, bestMkt));
-          }}
-        />
       </section>
 
       {/* ==================== SLIDE 2: LIVE SCORE, SEARCH, 7-DAY SCROLLER & CARDS ==================== */}
@@ -545,9 +224,9 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setOutcomeFilter(tab.id)}
-                className={`flat-press px-3.5 py-2 text-xs font-semibold rounded-full whitespace-nowrap cursor-pointer border ${
+                className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border ${
                   outcomeFilter === tab.id
-                    ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
+                    ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.3)]'
                     : 'bg-[#151812] text-[#8E9587] border-[#262B20]'
                 }`}
               >

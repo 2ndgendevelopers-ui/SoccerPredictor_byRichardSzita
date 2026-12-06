@@ -143,29 +143,29 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
 
           {/* Primary Modal Mode Switcher: 31 Markets vs 3-Pillar Analyst Breakdown */}
           <div className="flex flex-wrap items-center justify-between gap-2.5 pt-1">
-            <div className="inline-flex items-center gap-1.5 bg-[#0E110B] border border-[#262B20] p-1 rounded-full">
+            <div className="glass-tabs">
               <button
                 type="button"
+                role="tab"
+                aria-selected={modalTab === 'MARKETS'}
                 onClick={() => setModalTab('MARKETS')}
-                className={`flat-press px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-                  modalTab === 'MARKETS'
-                    ? 'bg-[#AEFF00] text-[#0A0C08]'
-                    : 'text-[#8E9587] hover:text-white'
+                className={`glass-tab !py-2 !px-3.5 font-sport text-xs font-extrabold uppercase tracking-wider ${
+                  modalTab === 'MARKETS' ? 'is-active' : ''
                 }`}
               >
-                <Layers className="w-3.5 h-3.5" />
+                <Layers className="w-3.5 h-3.5 text-[#AEFF00]" />
                 <span>31 Markets</span>
               </button>
               <button
                 type="button"
+                role="tab"
+                aria-selected={modalTab === 'ANALYST'}
                 onClick={() => setModalTab('ANALYST')}
-                className={`flat-press px-3.5 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-                  modalTab === 'ANALYST'
-                    ? 'bg-[#AEFF00] text-[#0A0C08]'
-                    : 'text-[#8E9587] hover:text-white'
+                className={`glass-tab !py-2 !px-3.5 font-sport text-xs font-extrabold uppercase tracking-wider ${
+                  modalTab === 'ANALYST' ? 'is-active' : ''
                 }`}
               >
-                <BarChart3 className="w-3.5 h-3.5" />
+                <BarChart3 className="w-3.5 h-3.5 text-[#AEFF00]" />
                 <span>3-Pillar Analyst</span>
               </button>
             </div>
@@ -190,9 +190,9 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                     key={tab.id}
                     type="button"
                     onClick={() => setCategory(tab.id)}
-                    className={`flat-press px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap border cursor-pointer ${
+                    className={`flat-press px-3 py-1.5 rounded-full font-sport text-xs font-extrabold uppercase tracking-wider whitespace-nowrap border cursor-pointer ${
                       category === tab.id
-                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
+                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-black'
                         : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
                     }`}
                   >
