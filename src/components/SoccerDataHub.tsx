@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Database,
   RefreshCw,
@@ -85,8 +85,14 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
     }
   };
 
+  const hasAutoSyncedHub = useRef(false);
+
   useEffect(() => {
     loadConfig();
+    if (!hasAutoSyncedHub.current) {
+      hasAutoSyncedHub.current = true;
+      void handleSync();
+    }
   }, []);
 
   const toggleLeague = (key: string) => {
@@ -244,14 +250,7 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
               <option value="2425">Season 2024–25</option>
             </select>
 
-            <button
-              onClick={handleSync}
-              disabled={isSyncing}
-              className="flat-press flex items-center gap-2 px-4 py-2 text-xs font-bold bg-[#AEFF00] hover:bg-[#C2FF3D] disabled:opacity-60 text-[#0A0C08] rounded-full cursor-pointer"
-            >
-              <RefreshCw className={`w-4 h-4 ${isSyncing ? 'animate-spin' : ''}`} />
-              {isSyncing ? 'Syncing...' : 'Sync Live Data'}
-            </button>
+
 
             <button
               type="button"
