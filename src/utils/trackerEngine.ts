@@ -149,9 +149,6 @@ export function reconcileTrackerLedger(
   // Drop deprecated O/U 0.5 picks and legacy sequential index IDs (sd_hist_<season>_<digits>)
   const picksByNaturalKey = new Map<string, TrackedPick>();
   for (const existing of inputLedger.picks) {
-    if (existing.market === 'OVER_05' || existing.market === 'UNDER_05') {
-      continue;
-    }
     if (/^sd_hist_\d+_\d+$/.test(existing.matchId)) {
       continue;
     }
@@ -177,7 +174,7 @@ export function reconcileTrackerLedger(
     const lockNaturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__LOCK_PICK`;
     const lockId = `${m.id}__LOCK_PICK`;
     const existingLock = picksByNaturalKey.get(lockNaturalKey);
-    if (!existingLock || existingLock.market === 'OVER_05' || existingLock.market === 'UNDER_05') {
+    if (!existingLock) {
       const generated = generateBestLockSlip([m], {
         tier: 'BANKER',
         legCount: 1,

@@ -39,9 +39,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [outcomeFilter, setOutcomeFilter] = useState<
-    'ALL' | 'UPCOMING' | 'CORRECT' | 'VALUE'
-  >('ALL');
+  const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'UPCOMING' | 'VALUE'>('ALL');
   const [showFilters, setShowFilters] = useState<boolean>(true);
   const [visibleCount, setVisibleCount] = useState<number>(24);
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
@@ -52,23 +50,11 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
     [matches]
   );
 
-  // Build 7-day horizontal date scroller matching Screen 2
+  // Build 7-day horizontal date scroller for active upcoming matchdays
   const availableDates = useMemo(() => {
-    const unique = Array.from(new Set(matches.map(m => m.date).filter(Boolean)));
-    const upcomingDates = Array.from(
-      new Set(matches.filter(m => m.status === 'UPCOMING').map(m => m.date))
-    ).sort();
-    const recentFinished = unique
-      .filter(d => !upcomingDates.includes(d))
+    return Array.from(new Set(matches.map(m => m.date).filter(Boolean)))
       .sort()
-      .reverse()
       .slice(0, 7);
-
-    const combined = [...upcomingDates.slice(0, 5), ...recentFinished]
-      .filter((v, i, a) => a.indexOf(v) === i)
-      .sort()
-      .slice(-7);
-    return combined;
   }, [matches]);
 
   const filteredMatches = useMemo(() => {
@@ -86,18 +72,11 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
         return m.status === 'UPCOMING';
       }
 
-      if (outcomeFilter !== 'ALL') {
-        if (outcomeFilter === 'VALUE') {
-          const homeEV = (m.probabilities.homeWin / 100) * m.odds.home - 1;
-          const awayEV = (m.probabilities.awayWin / 100) * m.odds.away - 1;
-          const drawEV = (m.probabilities.draw / 100) * m.odds.draw - 1;
-          if (homeEV <= 0.08 && awayEV <= 0.08 && drawEV <= 0.08) return false;
-        } else {
-          if (m.realHomeGoals === null || m.realAwayGoals === null) return false;
-          const realOutcome =
-            m.realHomeGoals > m.realAwayGoals ? 1 : m.realHomeGoals === m.realAwayGoals ? 2 : 3;
-          if (outcomeFilter === 'CORRECT' && m.outcomePred !== realOutcome) return false;
-        }
+      if (outcomeFilter === 'VALUE') {
+        const homeEV = (m.probabilities.homeWin / 100) * m.odds.home - 1;
+        const awayEV = (m.probabilities.awayWin / 100) * m.odds.away - 1;
+        const drawEV = (m.probabilities.draw / 100) * m.odds.draw - 1;
+        if (homeEV <= 0.08 && awayEV <= 0.08 && drawEV <= 0.08) return false;
       }
 
       return true;
@@ -124,22 +103,6 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
     matches.find(m => m.id !== featuredPrimary?.id) ||
     null;
 
-  const finished = useMemo(
-    () => matches.filter(m => m.realHomeGoals !== null && m.realAwayGoals !== null),
-    [matches]
-  );
-  const correctOutcomes = useMemo(() => {
-    return finished.filter(m => {
-      const real =
-        m.realHomeGoals! > m.realAwayGoals! ? 1 : m.realHomeGoals! === m.realAwayGoals! ? 2 : 3;
-      return m.outcomePred === real;
-    }).length;
-  }, [finished]);
-
-  const accuracyPct = finished.length
-    ? Math.round((correctOutcomes / finished.length) * 1000) / 10
-    : 0;
-
   const renderTopEventCard = (match: Match | null, isLime: boolean) => {
     if (!match) return null;
     const mkts = computeMatchMarkets(match);
@@ -155,6 +118,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
     ];
 
     const ouQuickRow: { market: SlipMarket; short: string; prob: number }[] = [
+      { market: 'OVER_05', short: 'O0.5', prob: mkts.over05 },
       { market: 'OVER_15', short: 'O1.5', prob: mkts.over15 },
       { market: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
       { market: 'UNDER_25', short: 'U2.5', prob: mkts.under25 },
@@ -191,7 +155,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 : 'bg-[#22271D] text-[#C8CEC0] border border-white/10'
             }`}
           >
-            {match.status === 'UPCOMING' ? 'Upcoming' : 'Settled'}
+            Upcoming
           </span>
         </div>
 
@@ -328,11 +292,11 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
               </div>
             </div>
             <div className="bg-[#151812] border border-[#262B20] rounded-2xl px-4 py-2.5">
-              <div className="text-[#8E9587]">1X2 Accuracy</div>
+              <div className="text-[#8E9587]">Active Leagues</div>
               <div className="font-sport text-xl font-bold text-[#AEFF00] tabular-nums">
-                {accuracyPct}%
+                {leagues.length}
                 <span className="text-[11px] font-mono text-[#8E9587] ml-1.5">
-                  {correctOutcomes}/{finished.length}
+                  Competitions
                 </span>
               </div>
             </div>
@@ -508,7 +472,6 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 [
                   { id: 'ALL', label: 'All Fixtures' },
                   { id: 'UPCOMING', label: `Upcoming (${upcomingCount})` },
-                  { id: 'CORRECT', label: '1X2 Won' },
                   { id: 'VALUE', label: '+EV Value' },
                 ] as const
               ).map(tab => (
@@ -565,7 +528,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                     <span className="font-semibold text-white truncate">{m.league}</span>
                   </div>
                   <span className="text-[10px] font-mono font-medium text-[#6D7466] uppercase tracking-wider">
-                    {m.status === 'UPCOMING' ? 'Upcoming' : 'Settled'}
+                    {m.date}
                   </span>
                 </div>
 

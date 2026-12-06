@@ -9,10 +9,8 @@ export type AppTab =
   | 'analyzer'
   | 'slip'
   | 'tracker'
-  | 'standings'
   | 'backtest'
-  | 'soccerdata'
-  | 'diagnostics';
+  | 'soccerdata';
 
 interface HeaderProps {
   activeTab: AppTab;
@@ -77,10 +75,8 @@ export const Header: React.FC<HeaderProps> = ({
           ? `${trackerSummary.won}W-${trackerSummary.lost}L`
           : undefined,
     },
-    { id: 'standings', label: 'Rankings' },
     { id: 'backtest', label: 'Backtest' },
     { id: 'soccerdata', label: 'Data Hub' },
-    { id: 'diagnostics', label: 'Model' },
   ];
 
   // Dedicated Compact Mobile Header: Only Slip Builder button + 3-dash menu on top-right
@@ -292,7 +288,7 @@ export const Header: React.FC<HeaderProps> = ({
             type="button"
             onClick={() => setActiveTab('slip')}
             className={`button !py-2 !px-4 !text-xs !font-bold !rounded-full whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'slip' ? '!bg-white !text-[#0A0C08]' : ''
+              activeTab === 'slip' ? 'button-active' : ''
             }`}
           >
             <div className="dots_border" />

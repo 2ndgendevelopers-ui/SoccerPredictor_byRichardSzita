@@ -159,6 +159,8 @@ export function mapExtractedMarketToCode(leg: AnalyzedBetLeg): SlipMarket | null
   const sel = leg.selection.toLowerCase().trim();
   const combined = `${mkt} ${sel}`;
 
+  if (/\bover\s*0\.?5\b|\bo\s*0\.?5\b/.test(combined)) return 'OVER_05';
+  if (/\bunder\s*0\.?5\b|\bu\s*0\.?5\b/.test(combined)) return 'UNDER_05';
   if (/\bover\s*1\.?5\b|\bo\s*1\.?5\b/.test(combined)) return 'OVER_15';
   if (/\bunder\s*1\.?5\b|\bu\s*1\.?5\b/.test(combined)) return 'UNDER_15';
   if (/\bover\s*2\.?5\b|\bo\s*2\.?5\b/.test(combined)) return 'OVER_25';
@@ -336,6 +338,14 @@ function buildCandidatesForMatchOrTeams(
           odds: mkts.odds.DC_12,
         },
         {
+          market: 'OVER_05',
+          marketName: 'Over/Under 0.5',
+          selection: 'Over 0.5',
+          label: 'Over 0.5 Goals',
+          prob: mkts.over05,
+          odds: mkts.odds.OVER_05,
+        },
+        {
           market: 'OVER_15',
           marketName: 'Over/Under 1.5',
           selection: 'Over 1.5',
@@ -412,6 +422,8 @@ function buildCandidatesForMatchOrTeams(
     const dc12 = Math.round((sim.homeWinProb + sim.awayWinProb) * 10) / 10;
     const under35 = Math.round((100 - sim.overUnder.over35) * 10) / 10;
     const under15 = Math.round((100 - sim.overUnder.over15) * 10) / 10;
+    const totalLambdaSim = Math.max(0.3, sim.expectedHomeGoals + sim.expectedAwayGoals);
+    const over05Sim = Math.round(Math.max(5, Math.min(99, (1 - Math.exp(-totalLambdaSim)) * 100)) * 10) / 10;
 
     return {
       pillarContextNote: `Team Elo + Dixon-Coles simulation (${homeTeamObj.elo} vs ${awayTeamObj.elo})`,
@@ -467,6 +479,14 @@ function buildCandidatesForMatchOrTeams(
           label: 'Double Chance 12 (No Draw)',
           prob: dc12,
           odds: derivedOdds(dc12),
+        },
+        {
+          market: 'OVER_05',
+          marketName: 'Over/Under 0.5',
+          selection: 'Over 0.5',
+          label: 'Over 0.5 Goals',
+          prob: over05Sim,
+          odds: derivedOdds(over05Sim),
         },
         {
           market: 'OVER_15',

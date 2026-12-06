@@ -1834,32 +1834,111 @@ function runTimeSplitCalibration(matches, trainSplitPct = 70) {
 }
 
 // src/services/analystBriefService.ts
-import { GoogleGenAI, Type } from "@google/genai";
-var analystRoundRobinIndex = 0;
-function getGeminiClient() {
-  const key1 = process.env.GEMINI_API_KEY?.trim();
-  const key2 = process.env.GEMINI_API_KEY_2?.trim();
-  const availableKeys = [key1, key2].filter(Boolean);
-  if (availableKeys.length === 0) {
+import { Type } from "@google/genai";
+
+// src/services/geminiClient.ts
+import { GoogleGenAI } from "@google/genai";
+var roundRobinIndex = 0;
+var invalidKeys = /* @__PURE__ */ new Set();
+function getAvailableKeys() {
+  const candidates = [
+    process.env.GEMINI_API_KEY?.trim(),
+    process.env.GEMINI_API_KEY_2?.trim()
+  ].filter((k) => Boolean(k));
+  return Array.from(new Set(candidates));
+}
+function getErrorStatus(err) {
+  if (!err || typeof err !== "object") return void 0;
+  const e = err;
+  if (typeof e.status === "number") return e.status;
+  if (typeof e.statusCode === "number") return e.statusCode;
+  if (typeof e.code === "number") return e.code;
+  return void 0;
+}
+function getErrorMessage(err) {
+  if (err instanceof Error) return err.message;
+  if (err && typeof err === "object" && "message" in err) {
+    return String(err.message);
+  }
+  return String(err);
+}
+function isInvalidApiKeyError(err) {
+  const status = getErrorStatus(err);
+  const msg = getErrorMessage(err).toUpperCase();
+  if (msg.includes("API_KEY_INVALID") || msg.includes("API KEY NOT VALID") || msg.includes("API KEY EXPIRED") || msg.includes("PERMISSION_DENIED") || msg.includes("INVALID_ARGUMENT") && msg.includes("API KEY")) {
+    return true;
+  }
+  return status === 401 || status === 403;
+}
+function isRetryableWithAlternateKey(err) {
+  if (isInvalidApiKeyError(err)) return true;
+  const status = getErrorStatus(err);
+  if (status === 400 || status === 429 || typeof status === "number" && status >= 500) {
+    return true;
+  }
+  const msg = getErrorMessage(err).toUpperCase();
+  return msg.includes("RESOURCE_EXHAUSTED") || msg.includes("QUOTA") || msg.includes("RATE");
+}
+async function runWithGeminiFallback(operation) {
+  const allKeys = getAvailableKeys();
+  if (allKeys.length === 0) {
     const err = new Error(
-      "GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add them in Settings > Secrets."
+      "GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add a valid key in Settings > Secrets."
     );
     err.statusCode = 503;
     throw err;
   }
-  const apiKey = availableKeys[analystRoundRobinIndex % availableKeys.length];
-  analystRoundRobinIndex++;
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build"
+  const healthyKeys = allKeys.filter((k) => !invalidKeys.has(k));
+  const candidatePool = healthyKeys.length > 0 ? healthyKeys : allKeys;
+  const startIdx = roundRobinIndex % candidatePool.length;
+  roundRobinIndex++;
+  const orderedKeys = [
+    ...candidatePool.slice(startIdx),
+    ...candidatePool.slice(0, startIdx),
+    ...allKeys.filter((k) => !candidatePool.includes(k))
+  ];
+  let lastError;
+  let allInvalidKeyErrors = true;
+  for (let i = 0; i < orderedKeys.length; i++) {
+    const apiKey = orderedKeys[i];
+    const ai = new GoogleGenAI({
+      apiKey,
+      httpOptions: {
+        headers: {
+          "User-Agent": "aistudio-build"
+        }
       }
+    });
+    try {
+      const result = await operation(ai);
+      invalidKeys.delete(apiKey);
+      return result;
+    } catch (err) {
+      lastError = err;
+      if (isInvalidApiKeyError(err)) {
+        invalidKeys.add(apiKey);
+      } else {
+        allInvalidKeyErrors = false;
+      }
+      const hasNextKey = i < orderedKeys.length - 1;
+      if (hasNextKey && isRetryableWithAlternateKey(err)) {
+        continue;
+      }
+      break;
     }
-  });
+  }
+  if (allInvalidKeyErrors || isInvalidApiKeyError(lastError)) {
+    const err = new Error(
+      "Configured Gemini API key is invalid or unauthorized. Please check GEMINI_API_KEY / GEMINI_API_KEY_2 in Settings > Secrets."
+    );
+    err.statusCode = 503;
+    throw err;
+  }
+  throw lastError;
 }
+
+// src/services/analystBriefService.ts
 async function generateAnalystBrief(input) {
-  const ai = getGeminiClient();
   const { match, analysis, override } = input;
   const prompt = `You are a senior quantitative football analyst writing an institutional-grade pre-match dossier.
 Synthesize ALL THREE analytical pillars below into a sharp, concise analyst brief.
@@ -1903,41 +1982,43 @@ INSTRUCTIONS:
 - Provide 3 crisp "keyDrivers" citing actual xG, rest, split ratings, or value-edge numbers from above.
 - Provide 2 concrete "riskWarnings" (e.g., xG regression, schedule fatigue, variance, or draw compression).
 - Specify the sharpest single "recommendedMarket" (e.g., "Double Chance 1X", "Over 2.5 Goals", "Home Win (1)", or "Pass / No Bet").`;
-  const response = await ai.models.generateContent({
-    model: "gemini-4-hydrogen",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          headline: { type: Type.STRING },
-          verdict: {
-            type: Type.STRING,
-            enum: ["STRONG_VALUE", "PLAYABLE_EDGE", "FAIR_LINE", "PASS_RISK"]
+  const response = await runWithGeminiFallback(
+    (ai) => ai.models.generateContent({
+      model: "gemini-4-hydrogen",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            headline: { type: Type.STRING },
+            verdict: {
+              type: Type.STRING,
+              enum: ["STRONG_VALUE", "PLAYABLE_EDGE", "FAIR_LINE", "PASS_RISK"]
+            },
+            confidenceLabel: { type: Type.STRING },
+            keyDrivers: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING }
+            },
+            riskWarnings: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING }
+            },
+            recommendedMarket: { type: Type.STRING }
           },
-          confidenceLabel: { type: Type.STRING },
-          keyDrivers: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING }
-          },
-          riskWarnings: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING }
-          },
-          recommendedMarket: { type: Type.STRING }
-        },
-        required: [
-          "headline",
-          "verdict",
-          "confidenceLabel",
-          "keyDrivers",
-          "riskWarnings",
-          "recommendedMarket"
-        ]
+          required: [
+            "headline",
+            "verdict",
+            "confidenceLabel",
+            "keyDrivers",
+            "riskWarnings",
+            "recommendedMarket"
+          ]
+        }
       }
-    }
-  });
+    })
+  );
   const jsonText = (response.text ?? "{}").trim();
   let parsed = {};
   try {
@@ -4603,32 +4684,9 @@ async function getCombinedDuelPhotos(forceRefresh = false) {
 }
 
 // src/services/betSlipAnalyzerService.ts
-import { GoogleGenAI as GoogleGenAI2, Type as Type2 } from "@google/genai";
+import { Type as Type2 } from "@google/genai";
 var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 var ALLOWED_MIME_TYPES = /* @__PURE__ */ new Set(["image/png", "image/jpeg", "image/webp"]);
-var roundRobinIndex = 0;
-function getGeminiClient2() {
-  const key1 = process.env.GEMINI_API_KEY?.trim();
-  const key2 = process.env.GEMINI_API_KEY_2?.trim();
-  const availableKeys = [key1, key2].filter(Boolean);
-  if (availableKeys.length === 0) {
-    const err = new Error(
-      "GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add them in Settings > Secrets."
-    );
-    err.statusCode = 503;
-    throw err;
-  }
-  const apiKey = availableKeys[roundRobinIndex % availableKeys.length];
-  roundRobinIndex++;
-  return new GoogleGenAI2({
-    apiKey,
-    httpOptions: {
-      headers: {
-        "User-Agent": "aistudio-build"
-      }
-    }
-  });
-}
 function normalizeMimeType(mime) {
   const clean = mime.trim().toLowerCase();
   if (clean === "image/jpg") return "image/jpeg";
@@ -4754,7 +4812,6 @@ Rules:
 - If the image does not contain any betting legs, return { "slip_type": "single", "total_odds": null, "legs": [] }.`;
 async function analyzeBetSlipImage(input) {
   const { mimeType, data } = validateAndDecodeBase64Image(input);
-  const ai = getGeminiClient2();
   const imagePart = {
     inlineData: {
       mimeType,
@@ -4764,48 +4821,50 @@ async function analyzeBetSlipImage(input) {
   const textPart = {
     text: SLIP_EXTRACTION_PROMPT
   };
-  const response = await ai.models.generateContent({
-    model: "gemini-4-hydrogen",
-    contents: { parts: [imagePart, textPart] },
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type2.OBJECT,
-        properties: {
-          slip_type: {
-            type: Type2.STRING,
-            description: "One of: single, accumulator, system",
-            enum: ["single", "accumulator", "system"]
-          },
-          total_odds: {
-            type: Type2.NUMBER,
-            description: "Total decimal odds of the bet slip, or null if unavailable",
-            nullable: true
-          },
-          legs: {
-            type: Type2.ARRAY,
-            description: "Every extracted bet leg on the slip",
-            items: {
-              type: Type2.OBJECT,
-              properties: {
-                home_team: { type: Type2.STRING },
-                away_team: { type: Type2.STRING },
-                market: { type: Type2.STRING },
-                selection: { type: Type2.STRING },
-                odds: { type: Type2.NUMBER, nullable: true },
-                confidence: {
-                  type: Type2.STRING,
-                  enum: ["high", "low"]
-                }
-              },
-              required: ["home_team", "away_team", "market", "selection", "confidence"]
+  const response = await runWithGeminiFallback(
+    (ai) => ai.models.generateContent({
+      model: "gemini-4-hydrogen",
+      contents: { parts: [imagePart, textPart] },
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type2.OBJECT,
+          properties: {
+            slip_type: {
+              type: Type2.STRING,
+              description: "One of: single, accumulator, system",
+              enum: ["single", "accumulator", "system"]
+            },
+            total_odds: {
+              type: Type2.NUMBER,
+              description: "Total decimal odds of the bet slip, or null if unavailable",
+              nullable: true
+            },
+            legs: {
+              type: Type2.ARRAY,
+              description: "Every extracted bet leg on the slip",
+              items: {
+                type: Type2.OBJECT,
+                properties: {
+                  home_team: { type: Type2.STRING },
+                  away_team: { type: Type2.STRING },
+                  market: { type: Type2.STRING },
+                  selection: { type: Type2.STRING },
+                  odds: { type: Type2.NUMBER, nullable: true },
+                  confidence: {
+                    type: Type2.STRING,
+                    enum: ["high", "low"]
+                  }
+                },
+                required: ["home_team", "away_team", "market", "selection", "confidence"]
+              }
             }
-          }
-        },
-        required: ["slip_type", "legs"]
+          },
+          required: ["slip_type", "legs"]
+        }
       }
-    }
-  });
+    })
+  );
   const jsonText = (response.text ?? "").trim();
   if (!jsonText) {
     throw new Error("Vision model returned an empty response.");
@@ -4847,7 +4906,6 @@ async function evaluateMissingLegsWithGemini(rawLegs) {
     err.statusCode = 400;
     throw err;
   }
-  const ai = getGeminiClient2();
   const prompt = `You are collaborating with a quantitative ML football predictor to analyze ONLY the bet slip legs whose fixtures are NOT covered in the ML database.
 
 Evaluate each unmatched leg below objectively using realistic football strength, home/away advantage, competition context, and bookmaker implied probability (if odds are provided):
@@ -4869,63 +4927,65 @@ Instructions for each leg:
     - action: "SWAP" with a materially safer market & selection for this same fixture (e.g. Double Chance 1X/X2, Over 1.5 Goals, Under 3.5 Goals, or the favored outcome) and realistic estimated_prob & estimated_odds, OR
     - action: "REMOVE" if the match is too volatile even on safer markets.
 Return ONLY valid JSON matching the schema.`;
-  const response = await ai.models.generateContent({
-    model: "gemini-4-hydrogen",
-    contents: prompt,
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: Type2.ARRAY,
-        items: {
-          type: Type2.OBJECT,
-          properties: {
-            legIndex: { type: Type2.INTEGER },
-            home_team: { type: Type2.STRING },
-            away_team: { type: Type2.STRING },
-            estimated_win_prob: { type: Type2.NUMBER },
-            is_high_chance: { type: Type2.BOOLEAN },
-            verdict: {
-              type: Type2.STRING,
-              enum: ["PASS", "RISKY", "CONTRADICTS"]
-            },
-            reasoning: { type: Type2.STRING },
-            model_top_pick: {
-              type: Type2.OBJECT,
-              nullable: true,
-              properties: {
-                market: { type: Type2.STRING },
-                selection: { type: Type2.STRING },
-                estimated_prob: { type: Type2.NUMBER }
+  const response = await runWithGeminiFallback(
+    (ai) => ai.models.generateContent({
+      model: "gemini-4-hydrogen",
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type2.ARRAY,
+          items: {
+            type: Type2.OBJECT,
+            properties: {
+              legIndex: { type: Type2.INTEGER },
+              home_team: { type: Type2.STRING },
+              away_team: { type: Type2.STRING },
+              estimated_win_prob: { type: Type2.NUMBER },
+              is_high_chance: { type: Type2.BOOLEAN },
+              verdict: {
+                type: Type2.STRING,
+                enum: ["PASS", "RISKY", "CONTRADICTS"]
               },
-              required: ["market", "selection", "estimated_prob"]
-            },
-            better_alternative: {
-              type: Type2.OBJECT,
-              nullable: true,
-              properties: {
-                action: { type: Type2.STRING, enum: ["SWAP", "REMOVE"] },
-                market: { type: Type2.STRING },
-                selection: { type: Type2.STRING },
-                estimated_prob: { type: Type2.NUMBER },
-                estimated_odds: { type: Type2.NUMBER, nullable: true },
-                rationale: { type: Type2.STRING }
+              reasoning: { type: Type2.STRING },
+              model_top_pick: {
+                type: Type2.OBJECT,
+                nullable: true,
+                properties: {
+                  market: { type: Type2.STRING },
+                  selection: { type: Type2.STRING },
+                  estimated_prob: { type: Type2.NUMBER }
+                },
+                required: ["market", "selection", "estimated_prob"]
               },
-              required: ["action", "market", "selection", "estimated_prob", "rationale"]
-            }
-          },
-          required: [
-            "legIndex",
-            "home_team",
-            "away_team",
-            "estimated_win_prob",
-            "is_high_chance",
-            "verdict",
-            "reasoning"
-          ]
+              better_alternative: {
+                type: Type2.OBJECT,
+                nullable: true,
+                properties: {
+                  action: { type: Type2.STRING, enum: ["SWAP", "REMOVE"] },
+                  market: { type: Type2.STRING },
+                  selection: { type: Type2.STRING },
+                  estimated_prob: { type: Type2.NUMBER },
+                  estimated_odds: { type: Type2.NUMBER, nullable: true },
+                  rationale: { type: Type2.STRING }
+                },
+                required: ["action", "market", "selection", "estimated_prob", "rationale"]
+              }
+            },
+            required: [
+              "legIndex",
+              "home_team",
+              "away_team",
+              "estimated_win_prob",
+              "is_high_chance",
+              "verdict",
+              "reasoning"
+            ]
+          }
         }
       }
-    }
-  });
+    })
+  );
   const jsonText = (response.text ?? "[]").trim();
   let parsed;
   try {
@@ -5027,18 +5087,6 @@ app.post(
     }
   }
 );
-app.use((err, req, res, next) => {
-  if (err && typeof err === "object") {
-    const e = err;
-    if (e.type === "entity.too.large" || e.status === 413) {
-      return res.status(413).json({ error: "Upload exceeds the maximum allowed payload size (5MB image)." });
-    }
-    if (e.status === 400 && req.path.startsWith("/api/")) {
-      return res.status(400).json({ error: "Malformed JSON payload." });
-    }
-  }
-  return next(err);
-});
 app.use(express.json({ limit: "512kb" }));
 app.post("/api/bet-slip/optimize-missing", async (req, res) => {
   try {
@@ -5573,10 +5621,27 @@ app.delete("/api/tracker/slip/:id", (req, res) => {
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
 });
-app.post("/api/tracker/reset", (_req, res) => {
-  trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
+app.post("/api/tracker/reset", (req, res) => {
+  const body = req.body || {};
+  const clientDate = typeof body.clientDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate) ? body.clientDate : void 0;
+  trackerLedger = reconcileTrackerLedger(createEmptyLedger(clientDate), activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
+});
+app.use("/api", (_req, res) => {
+  return res.status(404).json({ error: "API endpoint not found." });
+});
+app.use((err, req, res, next) => {
+  if (err && typeof err === "object") {
+    const e = err;
+    if (e.type === "entity.too.large" || e.status === 413) {
+      return res.status(413).json({ error: "Upload exceeds the maximum allowed payload size (5MB image)." });
+    }
+    if (e.status === 400 && req.path.startsWith("/api/")) {
+      return res.status(400).json({ error: "Malformed JSON payload." });
+    }
+  }
+  return next(err);
 });
 async function warmupTodayFixtures() {
   try {

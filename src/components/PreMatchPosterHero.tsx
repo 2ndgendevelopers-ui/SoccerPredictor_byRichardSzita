@@ -109,6 +109,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = () => {
   const [sourceNote, setSourceNote] = useState<string>('Football-Data.org API');
   const [countdownStr, setCountdownStr] = useState<string>('');
   const [isLiveNow, setIsLiveNow] = useState<boolean>(false);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
 
   const posterCardRef = useRef<HTMLDivElement | null>(null);
 
@@ -146,6 +147,15 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = () => {
     if (fixtures.length === 0) return null;
     return fixtures[selectedIdx] || fixtures[0];
   }, [fixtures, selectedIdx]);
+
+  // Automatically cycle through upcoming pre-match posters every 6 seconds
+  useEffect(() => {
+    if (fixtures.length <= 1 || isPaused) return;
+    const autoRotate = setInterval(() => {
+      setSelectedIdx(prev => (prev + 1) % fixtures.length);
+    }, 6000);
+    return () => clearInterval(autoRotate);
+  }, [fixtures.length, selectedIdx, isPaused]);
 
   // Live countdown ticker
   useEffect(() => {
@@ -374,6 +384,8 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = () => {
         ) : (
           <div
             ref={posterCardRef}
+            onMouseEnter={() => setIsPaused(true)}
+            onMouseLeave={() => setIsPaused(false)}
             className={`relative w-full overflow-hidden rounded-[32px] border border-[#2A3022] bg-[#0E120A] shadow-2xl transition-all duration-300 flex flex-col justify-between ${
               aspectRatio === '9:16'
                 ? 'max-w-md min-h-[640px] sm:min-h-[720px]'
@@ -387,16 +399,16 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = () => {
               src={currentDuelPhoto.url}
               alt="Matchday Stadium Atmosphere"
               referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover object-center opacity-20 filter blur-[0.5px] scale-105"
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-80"
             />
 
-            {/* Stadium Floodlight Radial Spotlight & Gradient Scrim */}
+            {/* Light Contrast Scrim & Atmospheric Glow */}
             <div
-              className="absolute inset-0 bg-gradient-to-t from-[#080B05] via-[#0C1008]/90 to-[#0A0D07]/85"
+              className="absolute inset-0 bg-gradient-to-t from-[#080B05]/80 via-[#0C1008]/35 to-[#0A0D07]/50"
               aria-hidden="true"
             />
             <div
-              className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[340px] bg-[#AEFF00]/12 rounded-full blur-[100px] pointer-events-none"
+              className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[340px] bg-[#AEFF00]/10 rounded-full blur-[100px] pointer-events-none"
               aria-hidden="true"
             />
 

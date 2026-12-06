@@ -53,6 +53,7 @@ interface MarketGroupOption {
 }
 
 const MARKET_GROUPS: MarketGroupOption[] = [
+  { id: 'OU_05', label: 'O/U 0.5', markets: ['OVER_05', 'UNDER_05'] },
   { id: 'OU_15', label: 'O/U 1.5', markets: ['OVER_15', 'UNDER_15'] },
   { id: 'OU_25', label: 'O/U 2.5', markets: ['OVER_25', 'UNDER_25'] },
   { id: 'OU_35', label: 'O/U 3.5', markets: ['OVER_35', 'UNDER_35'] },
@@ -74,30 +75,35 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
 }) => {
   const [tier, setTier] = useState<'ULTRA_SAFE' | 'BANKER' | 'BALANCED'>('ULTRA_SAFE');
   const [legCount, setLegCount] = useState<number>(4);
+  const [manualLegInput, setManualLegInput] = useState<string>('4');
   const [scope, setScope] = useState<'AUTO' | 'UPCOMING' | 'ALL'>('AUTO');
   const [generatorLeague, setGeneratorLeague] = useState<string>('ALL');
   const [enabledGroups, setEnabledGroups] = useState<string[]>([
+    'OU_05',
     'OU_15',
     'OU_35',
     'DC',
   ]);
-  const [selectedDate, setSelectedDate] = useState<string>('ALL');
+  const [selectedDates, setSelectedDates] = useState<string[]>([]);
 
   const availableDates = useMemo(() => {
     const unique = Array.from(new Set(matches.map(m => m.date).filter(Boolean)));
     const upcomingDates = Array.from(
       new Set(matches.filter(m => m.status === 'UPCOMING').map(m => m.date))
     ).sort();
+    if (upcomingDates.length >= 5) {
+      return upcomingDates.slice(0, 10);
+    }
     const recentFinished = unique
       .filter(d => !upcomingDates.includes(d))
       .sort()
       .reverse()
       .slice(0, 7);
 
-    return [...upcomingDates.slice(0, 5), ...recentFinished]
+    return [...upcomingDates, ...recentFinished]
       .filter((v, i, a) => a.indexOf(v) === i)
       .sort()
-      .slice(-7);
+      .slice(-10);
   }, [matches]);
 
   const [leftTab, setLeftTab] = useState<'LOCKS' | 'FIXTURES'>('LOCKS');
@@ -138,12 +144,38 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
       : ['OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'];
   }, [enabledGroups]);
 
+  const toggleDate = (dateStr: string) => {
+    setSelectedDates(prev =>
+      prev.includes(dateStr) ? prev.filter(d => d !== dateStr) : [...prev, dateStr]
+    );
+  };
+
+  const handleSelectPresetLegs = (n: number) => {
+    setLegCount(n);
+    setManualLegInput(String(n));
+  };
+
+  const handleManualLegChange = (val: string) => {
+    setManualLegInput(val);
+    const parsed = parseInt(val, 10);
+    if (!Number.isNaN(parsed) && parsed >= 1) {
+      setLegCount(Math.min(30, parsed));
+    }
+  };
+
+  const handleManualLegBlur = () => {
+    const parsed = parseInt(manualLegInput, 10);
+    const safe = Number.isNaN(parsed) ? legCount : Math.max(1, Math.min(30, parsed));
+    setLegCount(safe);
+    setManualLegInput(String(safe));
+  };
+
   const filteredGeneratorMatches = useMemo(() => {
     return matches.filter(m => {
-      if (selectedDate !== 'ALL' && m.date !== selectedDate) return false;
+      if (selectedDates.length > 0 && !selectedDates.includes(m.date)) return false;
       return true;
     });
-  }, [matches, selectedDate]);
+  }, [matches, selectedDates]);
 
   const lockGeneration = useMemo(() => {
     return generateBestLockSlip(filteredGeneratorMatches, {
@@ -165,7 +197,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   }, [matches.length, slipLegs.length, lockGeneration.slipLegs, onReplaceSlip]);
 
   const handleGenerateLockSlip = () => {
-    const res = generateBestLockSlip(matches, {
+    const res = generateBestLockSlip(filteredGeneratorMatches, {
       tier,
       legCount,
       allowedMarkets,
@@ -256,7 +288,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   const filteredMatches = useMemo(() => {
     return matches.filter(m => {
       if (selectedLeague !== 'ALL' && m.league !== selectedLeague) return false;
-      if (selectedDate !== 'ALL' && m.date !== selectedDate) return false;
+      if (selectedDates.length > 0 && !selectedDates.includes(m.date)) return false;
 
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -267,6 +299,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
       if (statusFilter === 'SAFE_ONLY') {
         const mkts = computeMatchMarkets(m);
         return (
+          mkts.over05 >= 88 ||
           mkts.over15 >= 78 ||
           mkts.under35 >= 82 ||
           mkts.dc1X >= 82 ||
@@ -275,7 +308,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
       }
       return true;
     });
-  }, [matches, selectedLeague, selectedDate, searchQuery, statusFilter]);
+  }, [matches, selectedLeague, selectedDates, searchQuery, statusFilter]);
 
   const candidatesHitSummary = useMemo(() => {
     const finished = lockGeneration.topCandidates.filter(c => c.status === 'FINISHED');
@@ -407,24 +440,44 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#8E9587] flex items-center gap-1.5 uppercase tracking-wider">
-              <SlidersHorizontal className="w-3.5 h-3.5 text-[#AEFF00]" />
-              Target Legs
+            <label className="text-xs font-bold text-[#8E9587] flex items-center justify-between gap-1.5 uppercase tracking-wider">
+              <span className="flex items-center gap-1.5">
+                <SlidersHorizontal className="w-3.5 h-3.5 text-[#AEFF00]" />
+                Target Legs
+              </span>
+              <span className="text-[10px] font-mono text-[#6D7466] normal-case">1–30 games</span>
             </label>
-            <div className="grid grid-cols-6 gap-1.5">
-              {[2, 3, 4, 5, 6, 8].map(n => (
-                <button
-                  key={n}
-                  onClick={() => setLegCount(n)}
-                  className={`py-2 text-xs font-mono font-bold rounded-xl border cursor-pointer tabular-nums transition-all ${
-                    legCount === n
-                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.3)]'
-                      : 'bg-[#0E120A]/80 text-[#8E9587] border-[#222A1A] hover:text-white hover:border-[#AEFF00]/30'
-                  }`}
-                >
-                  {n}
-                </button>
-              ))}
+            <div className="flex items-center gap-1.5">
+              <div className="grid grid-cols-6 gap-1.5 flex-1">
+                {[2, 3, 4, 5, 6, 8].map(n => (
+                  <button
+                    key={n}
+                    type="button"
+                    onClick={() => handleSelectPresetLegs(n)}
+                    className={`py-2 text-xs font-mono font-bold rounded-xl border cursor-pointer tabular-nums transition-all ${
+                      legCount === n
+                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.3)]'
+                        : 'bg-[#0E120A]/80 text-[#8E9587] border-[#222A1A] hover:text-white hover:border-[#AEFF00]/30'
+                    }`}
+                  >
+                    {n}
+                  </button>
+                ))}
+              </div>
+              <div className="relative w-16 shrink-0">
+                <input
+                  type="number"
+                  min={1}
+                  max={30}
+                  value={manualLegInput}
+                  onChange={e => handleManualLegChange(e.target.value)}
+                  onBlur={handleManualLegBlur}
+                  aria-label="Manual number of games to predict"
+                  title="Enter custom number of games (1-30)"
+                  placeholder="Custom"
+                  className="w-full py-2 px-2 text-center text-xs font-mono font-bold bg-[#0E120A] border border-[#2B3620] focus:border-[#AEFF00] rounded-xl text-[#AEFF00] placeholder-[#6D7466] focus:outline-none tabular-nums"
+                />
+              </div>
             </div>
           </div>
 
@@ -459,18 +512,25 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
           </div>
         </div>
 
-        {/* Day Picker */}
+        {/* Multi-Date Picker */}
         <div className="pt-2 border-t border-[#242D1C] space-y-2">
-          <label className="text-xs font-bold text-[#8E9587] flex items-center gap-1.5 uppercase tracking-wider">
-            <Calendar className="w-3.5 h-3.5 text-[#AEFF00]" />
-            Fixture Day Picker
-          </label>
+          <div className="flex items-center justify-between gap-2">
+            <label className="text-xs font-bold text-[#8E9587] flex items-center gap-1.5 uppercase tracking-wider">
+              <Calendar className="w-3.5 h-3.5 text-[#AEFF00]" />
+              Fixture Day Picker
+            </label>
+            <span className="text-[11px] font-mono text-[#AEFF00]">
+              {selectedDates.length === 0
+                ? 'All Dates (Tap days to multi-select)'
+                : `${selectedDates.length} ${selectedDates.length === 1 ? 'date' : 'dates'} selected`}
+            </span>
+          </div>
           <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1">
             <button
               type="button"
-              onClick={() => setSelectedDate('ALL')}
+              onClick={() => setSelectedDates([])}
               className={`flat-press min-w-[56px] py-2 px-2.5 rounded-2xl flex flex-col items-center justify-center cursor-pointer shrink-0 border ${
-                selectedDate === 'ALL'
+                selectedDates.length === 0
                   ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-black shadow-[0_0_15px_rgba(174,255,0,0.3)]'
                   : 'bg-[#0E120A]/80 text-[#8E9587] border-[#222A1A] hover:text-white'
               }`}
@@ -485,13 +545,14 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
               const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
               const dayName = dayNames[dt.getUTCDay()] || 'Day';
               const dayNum = String(parts[2]).padStart(2, '0');
-              const active = selectedDate === d;
+              const active = selectedDates.includes(d);
 
               return (
                 <button
                   key={d}
                   type="button"
-                  onClick={() => setSelectedDate(d)}
+                  onClick={() => toggleDate(d)}
+                  aria-pressed={active}
                   className={`flat-press min-w-[56px] py-2 px-2.5 rounded-2xl flex flex-col items-center justify-center cursor-pointer shrink-0 border ${
                     active
                       ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-black shadow-[0_0_15px_rgba(174,255,0,0.3)]'
@@ -555,7 +616,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              All Fixtures (O/U 1.5–3.5)
+              All Fixtures (O/U 0.5–3.5)
             </button>
           </div>
 
@@ -740,6 +801,8 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                     prob: number;
                     odds: number;
                   }[] = [
+                    { market: 'OVER_05', short: 'O0.5', prob: mkts.over05, odds: mkts.odds.OVER_05 },
+                    { market: 'UNDER_05', short: 'U0.5', prob: mkts.under05, odds: mkts.odds.UNDER_05 },
                     { market: 'OVER_15', short: 'O1.5', prob: mkts.over15, odds: mkts.odds.OVER_15 },
                     { market: 'UNDER_15', short: 'U1.5', prob: mkts.under15, odds: mkts.odds.UNDER_15 },
                     { market: 'OVER_25', short: 'O2.5', prob: mkts.over25, odds: mkts.odds.OVER_25 },
@@ -803,7 +866,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
+                      <div className="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
                         {goalButtons.map(btn => {
                           const isSelected = activeLeg?.market === btn.market;
                           return (

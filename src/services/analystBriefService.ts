@@ -1,37 +1,11 @@
-import { GoogleGenAI, Type, type GenerateContentResponse } from '@google/genai';
+import { Type, type GenerateContentResponse } from '@google/genai';
 import type {
   AnalystContextOverride,
   GeminiAnalystBrief,
   ThreePillarMatchAnalysis,
 } from '../types/predictor.ts';
+import { runWithGeminiFallback } from './geminiClient.ts';
 
-let analystRoundRobinIndex = 0;
-
-function getGeminiClient(): GoogleGenAI {
-  const key1 = process.env.GEMINI_API_KEY?.trim();
-  const key2 = process.env.GEMINI_API_KEY_2?.trim();
-
-  const availableKeys = [key1, key2].filter(Boolean) as string[];
-  if (availableKeys.length === 0) {
-    const err = new Error(
-      'GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add them in Settings > Secrets.'
-    ) as Error & { statusCode?: number };
-    err.statusCode = 503;
-    throw err;
-  }
-
-  const apiKey = availableKeys[analystRoundRobinIndex % availableKeys.length];
-  analystRoundRobinIndex++;
-
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
 
 export interface AnalystBriefInput {
   match: {
@@ -49,8 +23,6 @@ export interface AnalystBriefInput {
 export async function generateAnalystBrief(
   input: AnalystBriefInput
 ): Promise<GeminiAnalystBrief> {
-  const ai = getGeminiClient();
-
   const { match, analysis, override } = input;
   const prompt = `You are a senior quantitative football analyst writing an institutional-grade pre-match dossier.
 Synthesize ALL THREE analytical pillars below into a sharp, concise analyst brief.
@@ -95,41 +67,43 @@ INSTRUCTIONS:
 - Provide 2 concrete "riskWarnings" (e.g., xG regression, schedule fatigue, variance, or draw compression).
 - Specify the sharpest single "recommendedMarket" (e.g., "Double Chance 1X", "Over 2.5 Goals", "Home Win (1)", or "Pass / No Bet").`;
 
-  const response: GenerateContentResponse = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: prompt,
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          headline: { type: Type.STRING },
-          verdict: {
-            type: Type.STRING,
-            enum: ['STRONG_VALUE', 'PLAYABLE_EDGE', 'FAIR_LINE', 'PASS_RISK'],
+  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+    ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            headline: { type: Type.STRING },
+            verdict: {
+              type: Type.STRING,
+              enum: ['STRONG_VALUE', 'PLAYABLE_EDGE', 'FAIR_LINE', 'PASS_RISK'],
+            },
+            confidenceLabel: { type: Type.STRING },
+            keyDrivers: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            riskWarnings: {
+              type: Type.ARRAY,
+              items: { type: Type.STRING },
+            },
+            recommendedMarket: { type: Type.STRING },
           },
-          confidenceLabel: { type: Type.STRING },
-          keyDrivers: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-          },
-          riskWarnings: {
-            type: Type.ARRAY,
-            items: { type: Type.STRING },
-          },
-          recommendedMarket: { type: Type.STRING },
+          required: [
+            'headline',
+            'verdict',
+            'confidenceLabel',
+            'keyDrivers',
+            'riskWarnings',
+            'recommendedMarket',
+          ],
         },
-        required: [
-          'headline',
-          'verdict',
-          'confidenceLabel',
-          'keyDrivers',
-          'riskWarnings',
-          'recommendedMarket',
-        ],
       },
-    },
-  });
+    })
+  );
 
   const jsonText = (response.text ?? '{}').trim();
   let parsed: Record<string, unknown> = {};

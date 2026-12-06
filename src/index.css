@@ -268,7 +268,8 @@
   z-index: 2;
 }
 
-.button:is(:hover, :focus-visible) {
+.button:is(:hover, :focus-visible),
+.button.button-active {
   --active: 1;
 }
 .button:active {

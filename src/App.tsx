@@ -6,10 +6,8 @@ import { MobileMatchDashboard } from './components/MobileMatchDashboard';
 import { SlipBuilder } from './components/SlipBuilder';
 import { BetSlipAnalyzer } from './components/BetSlipAnalyzer';
 import { PlatformTracker } from './components/PlatformTracker';
-import { EloLeaderboard } from './components/EloLeaderboard';
 import { StrategyBacktester } from './components/StrategyBacktester';
 import { SoccerDataHub } from './components/SoccerDataHub';
-import { ModelArchitecture } from './components/ModelArchitecture';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
 import { testFirestoreConnection } from './services/firebase';
 import type {
@@ -68,7 +66,13 @@ export default function App() {
   }, [trackerLedger]);
 
   const dashboardMatches = useMemo(() => {
-    return matches.filter(m => !m.date || !m.date.startsWith('2024'));
+    return matches.filter(
+      m =>
+        (!m.date || !m.date.startsWith('2024')) &&
+        m.status !== 'FINISHED' &&
+        m.realHomeGoals === null &&
+        m.realAwayGoals === null
+    );
   }, [matches]);
 
   const leagues = useMemo(() => {
@@ -386,10 +390,6 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'standings' && (
-          <EloLeaderboard teams={teams} leagues={leagues} matches={matches} />
-        )}
-
         {activeTab === 'backtest' && (
           <StrategyBacktester matches={matches} />
         )}
@@ -401,10 +401,6 @@ export default function App() {
             onSyncComplete={handleSyncComplete}
             onResetArchive={handleResetArchive}
           />
-        )}
-
-        {activeTab === 'diagnostics' && (
-          <ModelArchitecture />
         )}
       </main>
     </div>

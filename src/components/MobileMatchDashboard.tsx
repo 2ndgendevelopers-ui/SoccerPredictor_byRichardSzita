@@ -191,9 +191,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'UPCOMING' | 'CORRECT' | 'VALUE'>(
-    'ALL'
-  );
+  const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'UPCOMING' | 'VALUE'>('ALL');
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [visibleCount, setVisibleCount] = useState<number>(20);
   const [spotlightId, setSpotlightId] = useState<string | null>(null);
@@ -208,20 +206,9 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   );
 
   const availableDates = useMemo(() => {
-    const unique = Array.from(new Set(matches.map(m => m.date).filter(Boolean)));
-    const upcomingDates = Array.from(
-      new Set(matches.filter(m => m.status === 'UPCOMING').map(m => m.date))
-    ).sort();
-    const recentFinished = unique
-      .filter(d => !upcomingDates.includes(d))
+    return Array.from(new Set(matches.map(m => m.date).filter(Boolean)))
       .sort()
-      .reverse()
       .slice(0, 7);
-
-    return [...upcomingDates.slice(0, 5), ...recentFinished]
-      .filter((v, i, a) => a.indexOf(v) === i)
-      .sort()
-      .slice(-7);
   }, [matches]);
 
   const filteredMatches = useMemo(() => {
@@ -239,18 +226,11 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         return m.status === 'UPCOMING';
       }
 
-      if (outcomeFilter !== 'ALL') {
-        if (outcomeFilter === 'VALUE') {
-          const homeEV = (m.probabilities.homeWin / 100) * m.odds.home - 1;
-          const awayEV = (m.probabilities.awayWin / 100) * m.odds.away - 1;
-          const drawEV = (m.probabilities.draw / 100) * m.odds.draw - 1;
-          if (homeEV <= 0.08 && awayEV <= 0.08 && drawEV <= 0.08) return false;
-        } else {
-          if (m.realHomeGoals === null || m.realAwayGoals === null) return false;
-          const realOutcome =
-            m.realHomeGoals > m.realAwayGoals ? 1 : m.realHomeGoals === m.realAwayGoals ? 2 : 3;
-          if (outcomeFilter === 'CORRECT' && m.outcomePred !== realOutcome) return false;
-        }
+      if (outcomeFilter === 'VALUE') {
+        const homeEV = (m.probabilities.homeWin / 100) * m.odds.home - 1;
+        const awayEV = (m.probabilities.awayWin / 100) * m.odds.away - 1;
+        const drawEV = (m.probabilities.draw / 100) * m.odds.draw - 1;
+        if (homeEV <= 0.08 && awayEV <= 0.08 && drawEV <= 0.08) return false;
       }
 
       return true;
@@ -295,11 +275,10 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
       { market: 'AWAY_WIN', short: '2', prob: mkts.awayWin },
       { market: 'DC_1X', short: '1X', prob: mkts.dc1X },
       { market: 'DC_X2', short: 'X2', prob: mkts.dcX2 },
+      { market: 'OVER_05', short: 'O0.5', prob: mkts.over05 },
       { market: 'OVER_15', short: 'O1.5', prob: mkts.over15 },
       { market: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
     ];
-
-    const hasRealScore = match.realHomeGoals !== null && match.realAwayGoals !== null;
 
     return (
       <NotchedTopEventCard
@@ -323,7 +302,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 : 'bg-[#22271D] text-[#C8CEC0] border border-white/10'
             }`}
           >
-            {match.status === 'UPCOMING' ? 'Up Coming' : 'Settled'}
+            Up Coming
           </span>
         </div>
 
@@ -349,7 +328,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
               {match.date}
             </span>
             <span className="font-sport text-2xl sm:text-3xl font-black tracking-tight tabular-nums leading-tight my-0.5">
-              {hasRealScore ? `${match.realHomeGoals} : ${match.realAwayGoals}` : 'VS'}
+              VS
             </span>
           </div>
 
@@ -559,7 +538,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
               [
                 { id: 'ALL', label: 'All Fixtures' },
                 { id: 'UPCOMING', label: `Upcoming (${upcomingCount})` },
-                { id: 'CORRECT', label: '1X2 Won' },
                 { id: 'VALUE', label: '+EV Value' },
               ] as const
             ).map(tab => (
@@ -653,7 +631,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
           {filteredMatches.slice(0, visibleCount).map(m => {
             const mkts = computeMatchMarkets(m);
             const activeLeg = slipLegs.find(l => l.matchId === m.id);
-            const hasScore = m.realHomeGoals !== null && m.realAwayGoals !== null;
 
             const topQuickRow: { market: SlipMarket; short: string; prob: number }[] = [
               { market: 'HOME_WIN', short: '1', prob: mkts.homeWin },
@@ -665,6 +642,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             ];
 
             const ouQuickRow: { market: SlipMarket; short: string; prob: number }[] = [
+              { market: 'OVER_05', short: 'O0.5', prob: mkts.over05 },
               { market: 'OVER_15', short: 'O1.5', prob: mkts.over15 },
               { market: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
               { market: 'UNDER_25', short: 'U2.5', prob: mkts.under25 },
@@ -685,14 +663,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                     <LeagueEmblem league={m.league} size="sm" />
                     <span className="font-sport text-sm font-bold truncate text-white">{m.league}</span>
                   </div>
-                  <span
-                    className={`px-3 py-1 rounded-full text-[11px] font-bold shrink-0 ${
-                      hasScore
-                        ? 'bg-[#22271D] text-[#C8CEC0] border border-white/10'
-                        : 'bg-[#AEFF00]/12 text-[#AEFF00] border border-[#AEFF00]/30'
-                    }`}
-                  >
-                    {hasScore ? 'Settled' : 'Upcoming'}
+                  <span className="px-3 py-1 rounded-full text-[11px] font-bold shrink-0 bg-[#AEFF00]/12 text-[#AEFF00] border border-[#AEFF00]/30">
+                    Upcoming
                   </span>
                 </div>
 
@@ -713,7 +685,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                       {m.date}
                     </span>
                     <span className="font-sport text-lg font-extrabold tracking-wide text-white">
-                      {hasScore ? `${m.realHomeGoals} - ${m.realAwayGoals}` : 'VS'}
+                      VS
                     </span>
                   </div>
 
@@ -754,7 +726,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                   </div>
 
                   {/* Over/Under Quick-Add Strip */}
-                  <div className="grid grid-cols-4 gap-1.5">
+                  <div className="grid grid-cols-5 gap-1.5">
                     {ouQuickRow.map(qm => {
                       const selected = activeLeg?.market === qm.market;
                       return (

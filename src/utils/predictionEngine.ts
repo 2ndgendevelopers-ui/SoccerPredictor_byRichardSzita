@@ -179,6 +179,8 @@ export function simulateMatch(params: SimulationParams, teamsMap?: Map<string, T
 
 export interface ComputedMatchMarkets {
   totalLambda: number;
+  over05: number;
+  under05: number;
   over15: number;
   under15: number;
   over25: number;
@@ -214,6 +216,8 @@ export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
   const p2 = poissonProb(2, totalLambda);
   const p3 = poissonProb(3, totalLambda);
 
+  const over05 = round1((1 - p0) * 100);
+  const under05 = round1(100 - over05);
   const over15 = round1((1 - p0 - p1) * 100);
   const under15 = round1(100 - over15);
   const over25 = round1((1 - p0 - p1 - p2) * 100);
@@ -236,6 +240,8 @@ export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
 
   return {
     totalLambda,
+    over05,
+    under05,
     over15,
     under15,
     over25,
@@ -250,6 +256,8 @@ export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
     awayWin,
     btts,
     odds: {
+      OVER_05: derivedOddsFromProb(over05),
+      UNDER_05: derivedOddsFromProb(under05),
       OVER_15: derivedOddsFromProb(over15),
       UNDER_15: derivedOddsFromProb(under15),
       OVER_25: derivedOddsFromProb(over25),
@@ -657,6 +665,8 @@ export function computeFullMatchMarkets(m: Match): FullMarketGroup[] {
       title: 'Over/Under (O/U)',
       category: 'GOALS',
       selections: [
+        makeSel('OVER_05', 'Over 0.5', 'Over 0.5 Goals', mkts.over05, mkts.odds.OVER_05),
+        makeSel('UNDER_05', 'Under 0.5', 'Under 0.5 Goals', mkts.under05, mkts.odds.UNDER_05),
         makeSel('OVER_15', 'Over 1.5', 'Over 1.5 Goals', mkts.over15, mkts.odds.OVER_15),
         makeSel('UNDER_15', 'Under 1.5', 'Under 1.5 Goals', mkts.under15, mkts.odds.UNDER_15),
         makeSel('OVER_25', 'Over 2.5', 'Over 2.5 Goals', mkts.over25, mkts.odds.OVER_25),
@@ -959,6 +969,16 @@ export function buildLegFromMatch(m: Match, market: SlipMarket, reason?: string)
   let odds = 1.5;
 
   switch (market) {
+    case 'OVER_05':
+      label = 'Over 0.5 Goals';
+      modelProb = mkts.over05;
+      odds = mkts.odds.OVER_05;
+      break;
+    case 'UNDER_05':
+      label = 'Under 0.5 Goals';
+      modelProb = mkts.under05;
+      odds = mkts.odds.UNDER_05;
+      break;
     case 'OVER_15':
       label = 'Over 1.5 Goals';
       modelProb = mkts.over15;
@@ -1280,6 +1300,14 @@ export function generateBestLockSlip(
       let reason = '';
 
       switch (market) {
+        case 'OVER_05':
+          prob = mkts.over05;
+          reason = `Total xG projection (${mkts.totalLambda.toFixed(2)}) → ${prob}% probability of at least 1 match goal.`;
+          break;
+        case 'UNDER_05':
+          prob = mkts.under05;
+          reason = `Low-scoring standoff (${mkts.totalLambda.toFixed(2)} xG) → ${prob}% chance of 0-0.`;
+          break;
         case 'OVER_15':
           prob = mkts.over15;
           reason = `High attacking xG (${mkts.totalLambda.toFixed(2)}) → ${prob}% probability of 2+ total goals.`;
@@ -1356,11 +1384,12 @@ export function generateBestLockSlip(
 
   candidatesPerMatch.sort((a, b) => b.score - a.score);
 
+  const safeCount = Math.max(1, Math.min(30, Math.round(legCount || 1)));
   const qualifying = candidatesPerMatch.filter(c => c.leg.modelProb >= minProb);
-  const finalPool = qualifying.length >= legCount ? qualifying : candidatesPerMatch;
+  const finalPool = qualifying.length >= safeCount ? qualifying : candidatesPerMatch;
 
-  const slipLegs = finalPool.slice(0, legCount).map(c => c.leg);
-  const topCandidates = finalPool.slice(0, 24).map(c => c.leg);
+  const slipLegs = finalPool.slice(0, safeCount).map(c => c.leg);
+  const topCandidates = finalPool.slice(0, Math.max(24, safeCount)).map(c => c.leg);
 
   return { slipLegs, topCandidates };
 }

@@ -99,19 +99,6 @@ app.post(
   }
 );
 
-app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
-  if (err && typeof err === 'object') {
-    const e = err as { type?: string; status?: number };
-    if (e.type === 'entity.too.large' || e.status === 413) {
-      return res.status(413).json({ error: 'Upload exceeds the maximum allowed payload size (5MB image).' });
-    }
-    if (e.status === 400 && req.path.startsWith('/api/')) {
-      return res.status(400).json({ error: 'Malformed JSON payload.' });
-    }
-  }
-  return next(err);
-});
-
 app.use(express.json({ limit: '512kb' }));
 
 // Gemini fallback ONLY for bet slip legs whose games are unavailable in Predictor ML
@@ -863,10 +850,34 @@ app.delete('/api/tracker/slip/:id', (req, res) => {
   res.json(trackerLedger);
 });
 
-app.post('/api/tracker/reset', (_req, res) => {
-  trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
+app.post('/api/tracker/reset', (req, res) => {
+  const body = (req.body || {}) as { clientDate?: unknown };
+  const clientDate =
+    typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
+      ? body.clientDate
+      : undefined;
+  trackerLedger = reconcileTrackerLedger(createEmptyLedger(clientDate), activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
+});
+
+// Explicit JSON 404 for unknown /api/* routes (prevents Vite/SPA HTML fallback)
+app.use('/api', (_req, res) => {
+  return res.status(404).json({ error: 'API endpoint not found.' });
+});
+
+// JSON body-parser & API error handler (placed after all /api routes)
+app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+  if (err && typeof err === 'object') {
+    const e = err as { type?: string; status?: number };
+    if (e.type === 'entity.too.large' || e.status === 413) {
+      return res.status(413).json({ error: 'Upload exceeds the maximum allowed payload size (5MB image).' });
+    }
+    if (e.status === 400 && req.path.startsWith('/api/')) {
+      return res.status(400).json({ error: 'Malformed JSON payload.' });
+    }
+  }
+  return next(err);
 });
 
 async function warmupTodayFixtures() {

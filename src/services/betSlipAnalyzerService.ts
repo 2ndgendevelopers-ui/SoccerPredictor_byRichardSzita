@@ -1,5 +1,6 @@
-import { GoogleGenAI, Type, type GenerateContentResponse } from '@google/genai';
+import { Type, type GenerateContentResponse } from '@google/genai';
 import type { GeminiMissingLegAssessment } from '../types/predictor.ts';
+import { runWithGeminiFallback } from './geminiClient.ts';
 
 export interface AnalyzedBetLeg {
   home_team: string;
@@ -19,33 +20,6 @@ export interface AnalyzedBetSlip {
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
-let roundRobinIndex = 0;
-
-function getGeminiClient(): GoogleGenAI {
-  const key1 = process.env.GEMINI_API_KEY?.trim();
-  const key2 = process.env.GEMINI_API_KEY_2?.trim();
-
-  const availableKeys = [key1, key2].filter(Boolean) as string[];
-  if (availableKeys.length === 0) {
-    const err = new Error(
-      'GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add them in Settings > Secrets.'
-    ) as Error & { statusCode?: number };
-    err.statusCode = 503;
-    throw err;
-  }
-
-  const apiKey = availableKeys[roundRobinIndex % availableKeys.length];
-  roundRobinIndex++;
-
-  return new GoogleGenAI({
-    apiKey,
-    httpOptions: {
-      headers: {
-        'User-Agent': 'aistudio-build',
-      },
-    },
-  });
-}
 
 function normalizeMimeType(mime: string): string {
   const clean = mime.trim().toLowerCase();
@@ -226,7 +200,6 @@ export async function analyzeBetSlipImage(input: {
   mimeType?: unknown;
 }): Promise<AnalyzedBetSlip> {
   const { mimeType, data } = validateAndDecodeBase64Image(input);
-  const ai = getGeminiClient();
 
   const imagePart = {
     inlineData: {
@@ -239,48 +212,50 @@ export async function analyzeBetSlipImage(input: {
     text: SLIP_EXTRACTION_PROMPT,
   };
 
-  const response: GenerateContentResponse = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: { parts: [imagePart, textPart] },
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.OBJECT,
-        properties: {
-          slip_type: {
-            type: Type.STRING,
-            description: 'One of: single, accumulator, system',
-            enum: ['single', 'accumulator', 'system'],
-          },
-          total_odds: {
-            type: Type.NUMBER,
-            description: 'Total decimal odds of the bet slip, or null if unavailable',
-            nullable: true,
-          },
-          legs: {
-            type: Type.ARRAY,
-            description: 'Every extracted bet leg on the slip',
-            items: {
-              type: Type.OBJECT,
-              properties: {
-                home_team: { type: Type.STRING },
-                away_team: { type: Type.STRING },
-                market: { type: Type.STRING },
-                selection: { type: Type.STRING },
-                odds: { type: Type.NUMBER, nullable: true },
-                confidence: {
-                  type: Type.STRING,
-                  enum: ['high', 'low'],
+  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+    ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: { parts: [imagePart, textPart] },
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            slip_type: {
+              type: Type.STRING,
+              description: 'One of: single, accumulator, system',
+              enum: ['single', 'accumulator', 'system'],
+            },
+            total_odds: {
+              type: Type.NUMBER,
+              description: 'Total decimal odds of the bet slip, or null if unavailable',
+              nullable: true,
+            },
+            legs: {
+              type: Type.ARRAY,
+              description: 'Every extracted bet leg on the slip',
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  home_team: { type: Type.STRING },
+                  away_team: { type: Type.STRING },
+                  market: { type: Type.STRING },
+                  selection: { type: Type.STRING },
+                  odds: { type: Type.NUMBER, nullable: true },
+                  confidence: {
+                    type: Type.STRING,
+                    enum: ['high', 'low'],
+                  },
                 },
+                required: ['home_team', 'away_team', 'market', 'selection', 'confidence'],
               },
-              required: ['home_team', 'away_team', 'market', 'selection', 'confidence'],
             },
           },
+          required: ['slip_type', 'legs'],
         },
-        required: ['slip_type', 'legs'],
       },
-    },
-  });
+    })
+  );
 
   const jsonText = (response.text ?? '').trim();
   if (!jsonText) {
@@ -349,8 +324,6 @@ export async function evaluateMissingLegsWithGemini(
     throw err;
   }
 
-  const ai = getGeminiClient();
-
   const prompt = `You are collaborating with a quantitative ML football predictor to analyze ONLY the bet slip legs whose fixtures are NOT covered in the ML database.
 
 Evaluate each unmatched leg below objectively using realistic football strength, home/away advantage, competition context, and bookmaker implied probability (if odds are provided):
@@ -373,63 +346,65 @@ Instructions for each leg:
     - action: "REMOVE" if the match is too volatile even on safer markets.
 Return ONLY valid JSON matching the schema.`;
 
-  const response: GenerateContentResponse = await ai.models.generateContent({
-    model: 'gemini-4-hydrogen',
-    contents: prompt,
-    config: {
-      responseMimeType: 'application/json',
-      responseSchema: {
-        type: Type.ARRAY,
-        items: {
-          type: Type.OBJECT,
-          properties: {
-            legIndex: { type: Type.INTEGER },
-            home_team: { type: Type.STRING },
-            away_team: { type: Type.STRING },
-            estimated_win_prob: { type: Type.NUMBER },
-            is_high_chance: { type: Type.BOOLEAN },
-            verdict: {
-              type: Type.STRING,
-              enum: ['PASS', 'RISKY', 'CONTRADICTS'],
-            },
-            reasoning: { type: Type.STRING },
-            model_top_pick: {
-              type: Type.OBJECT,
-              nullable: true,
-              properties: {
-                market: { type: Type.STRING },
-                selection: { type: Type.STRING },
-                estimated_prob: { type: Type.NUMBER },
+  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+    ai.models.generateContent({
+      model: 'gemini-4-hydrogen',
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              legIndex: { type: Type.INTEGER },
+              home_team: { type: Type.STRING },
+              away_team: { type: Type.STRING },
+              estimated_win_prob: { type: Type.NUMBER },
+              is_high_chance: { type: Type.BOOLEAN },
+              verdict: {
+                type: Type.STRING,
+                enum: ['PASS', 'RISKY', 'CONTRADICTS'],
               },
-              required: ['market', 'selection', 'estimated_prob'],
-            },
-            better_alternative: {
-              type: Type.OBJECT,
-              nullable: true,
-              properties: {
-                action: { type: Type.STRING, enum: ['SWAP', 'REMOVE'] },
-                market: { type: Type.STRING },
-                selection: { type: Type.STRING },
-                estimated_prob: { type: Type.NUMBER },
-                estimated_odds: { type: Type.NUMBER, nullable: true },
-                rationale: { type: Type.STRING },
+              reasoning: { type: Type.STRING },
+              model_top_pick: {
+                type: Type.OBJECT,
+                nullable: true,
+                properties: {
+                  market: { type: Type.STRING },
+                  selection: { type: Type.STRING },
+                  estimated_prob: { type: Type.NUMBER },
+                },
+                required: ['market', 'selection', 'estimated_prob'],
               },
-              required: ['action', 'market', 'selection', 'estimated_prob', 'rationale'],
+              better_alternative: {
+                type: Type.OBJECT,
+                nullable: true,
+                properties: {
+                  action: { type: Type.STRING, enum: ['SWAP', 'REMOVE'] },
+                  market: { type: Type.STRING },
+                  selection: { type: Type.STRING },
+                  estimated_prob: { type: Type.NUMBER },
+                  estimated_odds: { type: Type.NUMBER, nullable: true },
+                  rationale: { type: Type.STRING },
+                },
+                required: ['action', 'market', 'selection', 'estimated_prob', 'rationale'],
+              },
             },
+            required: [
+              'legIndex',
+              'home_team',
+              'away_team',
+              'estimated_win_prob',
+              'is_high_chance',
+              'verdict',
+              'reasoning',
+            ],
           },
-          required: [
-            'legIndex',
-            'home_team',
-            'away_team',
-            'estimated_win_prob',
-            'is_high_chance',
-            'verdict',
-            'reasoning',
-          ],
         },
       },
-    },
-  });
+    })
+  );
 
   const jsonText = (response.text ?? '[]').trim();
   let parsed: unknown;
