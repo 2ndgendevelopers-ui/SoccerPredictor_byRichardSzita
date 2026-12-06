@@ -58,16 +58,176 @@ export function getTeamCrestUrl(teamName: string): string | null {
   return null;
 }
 
+const KNOWN_TEAM_TLAS: Record<string, string> = {
+  // English Premier League & Championship
+  'Arsenal': 'ARS',
+  'Aston Villa': 'AVL',
+  'AFC Bournemouth': 'BOU',
+  'Bournemouth': 'BOU',
+  'Brentford': 'BRE',
+  'Brighton & Hove Albion': 'BHA',
+  'Brighton': 'BHA',
+  'Chelsea': 'CHE',
+  'Crystal Palace': 'CRY',
+  'Everton': 'EVE',
+  'Fulham': 'FUL',
+  'Hull City': 'HUL',
+  'Ipswich Town': 'IPS',
+  'Ipswich': 'IPS',
+  'Leicester City': 'LEI',
+  'Leicester': 'LEI',
+  'Liverpool': 'LIV',
+  'Manchester City': 'MCI',
+  'Man City': 'MCI',
+  'Manchester United': 'MUN',
+  'Man United': 'MUN',
+  'Newcastle United': 'NEW',
+  'Newcastle': 'NEW',
+  'Nottingham Forest': 'NFO',
+  'Southampton': 'SOU',
+  'Tottenham Hotspur': 'TOT',
+  'Tottenham': 'TOT',
+  'Spurs': 'TOT',
+  'West Ham United': 'WHU',
+  'West Ham': 'WHU',
+  'Wolverhampton Wanderers': 'WOL',
+  'Wolves': 'WOL',
+  'Leeds United': 'LEE',
+  'Burnley': 'BUR',
+  'Sheffield United': 'SHU',
+
+  // Spanish La Liga
+  'Real Madrid': 'RMA',
+  'Barcelona': 'BAR',
+  'FC Barcelona': 'BAR',
+  'Atletico Madrid': 'ATM',
+  'Atlético Madrid': 'ATM',
+  'Athletic Club': 'ATH',
+  'Athletic Bilbao': 'ATH',
+  'Real Sociedad': 'RSO',
+  'Real Betis': 'BET',
+  'Villarreal': 'VIL',
+  'Sevilla': 'SEV',
+  'Valencia': 'VAL',
+  'Girona': 'GIR',
+  'Celta Vigo': 'CEL',
+  'Osasuna': 'OSA',
+  'Mallorca': 'MLL',
+  'Getafe': 'GET',
+  'Las Palmas': 'LPA',
+  'Rayo Vallecano': 'RAY',
+  'Alaves': 'ALA',
+  'Espanyol': 'ESP',
+  'Leganes': 'LEG',
+  'Valladolid': 'VLL',
+
+  // German Bundesliga
+  'Bayern Munich': 'BAY',
+  'FC Bayern München': 'BAY',
+  'Borussia Dortmund': 'DOR',
+  'Bayer Leverkusen': 'B04',
+  'RB Leipzig': 'RBL',
+  'Eintracht Frankfurt': 'SGE',
+  'VfB Stuttgart': 'VFB',
+  'Borussia Mönchengladbach': 'BMG',
+  'Wolfsburg': 'WOB',
+  'Freiburg': 'SCF',
+  'Hoffenheim': 'TSG',
+  'Augsburg': 'FCA',
+  'Werder Bremen': 'SVW',
+  'Union Berlin': 'FCU',
+  'Mainz 05': 'M05',
+  'St. Pauli': 'STP',
+  'Heidenheim': 'FCH',
+  'Bochum': 'BOC',
+  'Holstein Kiel': 'KSV',
+
+  // Italian Serie A
+  'Inter': 'INT',
+  'Inter Milan': 'INT',
+  'Milan': 'MIL',
+  'AC Milan': 'MIL',
+  'Juventus': 'JUV',
+  'Napoli': 'NAP',
+  'Atalanta': 'ATA',
+  'Roma': 'ROM',
+  'AS Roma': 'ROM',
+  'Lazio': 'LAZ',
+  'Fiorentina': 'FIO',
+  'Bologna': 'BOL',
+  'Torino': 'TOR',
+  'Monza': 'MON',
+  'Genoa': 'GEN',
+  'Udinese': 'UDI',
+  'Cagliari': 'CAG',
+  'Empoli': 'EMP',
+  'Parma': 'PAR',
+  'Verona': 'VER',
+  'Como': 'COM',
+  'Venezia': 'VEN',
+  'Lecce': 'LEC',
+
+  // French Ligue 1
+  'Paris Saint-Germain': 'PSG',
+  'Paris SG': 'PSG',
+  'Monaco': 'ASM',
+  'AS Monaco': 'ASM',
+  'Marseille': 'OM',
+  'Olympique de Marseille': 'OM',
+  'Lille': 'LOS',
+  'Lyon': 'OL',
+  'Olympique Lyonnais': 'OL',
+  'Lens': 'RCL',
+  'Nice': 'NIC',
+  'Rennes': 'REN',
+  'Toulouse': 'TOU',
+  'Strasbourg': 'RCS',
+  'Reims': 'SDR',
+  'Nantes': 'FCN',
+  'Brest': 'SB29',
+  'Auxerre': 'AJA',
+  'Angers': 'SCO',
+  'Saint-Etienne': 'ASSE',
+  'Le Havre': 'HAC',
+  'Montpellier': 'MHSC',
+};
+
 export function getTeamShortCode(name: string): string {
-  const words = name
+  if (!name) return 'TBD';
+  const trimmed = name.trim();
+  if (KNOWN_TEAM_TLAS[trimmed]) {
+    return KNOWN_TEAM_TLAS[trimmed];
+  }
+
+  // Check case-insensitive match in dictionary
+  const lower = trimmed.toLowerCase();
+  for (const [k, v] of Object.entries(KNOWN_TEAM_TLAS)) {
+    if (k.toLowerCase() === lower) return v;
+  }
+
+  const words = trimmed
     .replace(/[^a-zA-Z0-9\s]/g, ' ')
     .trim()
     .split(/\s+/)
     .filter(w => !STRIP_WORDS.has(w.toLowerCase()));
-  if (words.length === 0) return name.slice(0, 4).toUpperCase();
-  if (words.length === 1) return words[0].slice(0, 6).toUpperCase();
-  return words[0].length <= 4 ? words[0].toUpperCase() : (words[0][0] + words[1][0] + (words[2]?.[0] ?? '')).toUpperCase();
+
+  if (words.length === 0) return trimmed.slice(0, 3).toUpperCase();
+  if (words.length === 1) return words[0].slice(0, 3).toUpperCase();
+  if (words.length === 2) return (words[0].slice(0, 2) + words[1][0]).toUpperCase();
+  return (words[0][0] + words[1][0] + words[2][0]).toUpperCase();
 }
+
+export function formatLeagueDisplayName(league: string): string {
+  if (!league) return '';
+  return league
+    .replace(/^ENG-/, '')
+    .replace(/^ESP-/, '')
+    .replace(/^ITA-/, '')
+    .replace(/^GER-/, '')
+    .replace(/^FRA-/, '')
+    .trim();
+}
+
 
 export const LEAGUE_LOGOS: Record<string, string> = {
   'UEFA Champions League': 'https://a.espncdn.com/i/leaguelogos/soccer/500/2.png',

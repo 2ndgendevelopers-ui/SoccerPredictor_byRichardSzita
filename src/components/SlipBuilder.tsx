@@ -653,8 +653,8 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                           : 'border-[#242D1C]'
                       }`}
                     >
-                      <div className="flex items-start justify-between gap-3">
-                        <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-start justify-between gap-4">
+                        <div className="space-y-2 min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2 text-xs text-[#8E9587]">
                             <span className="font-mono font-bold text-[#AEFF00] tabular-nums">
                               #{idx + 1}
@@ -667,46 +667,63 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                             <span aria-hidden="true">·</span>
                             <span className="font-mono tabular-nums">{leg.date}</span>
                             {res === 'WON' && (
-                              <span className="text-[#AEFF00] font-bold flex items-center gap-1">
+                              <span className="text-[#AEFF00] font-bold flex items-center gap-1 tabular-nums">
                                 <CheckCircle2 className="w-3.5 h-3.5" /> Won ({leg.realScore})
                               </span>
                             )}
                             {res === 'LOST' && (
-                              <span className="text-rose-400 font-bold flex items-center gap-1">
+                              <span className="text-rose-400 font-bold flex items-center gap-1 tabular-nums">
                                 <XCircle className="w-3.5 h-3.5" /> Lost ({leg.realScore})
                               </span>
                             )}
                           </div>
 
-                          <div className="flex items-center gap-2.5">
-                            <ClubCrest name={leg.homeTeam} size="sm" variant="home" />
-                            <span className="font-sport text-lg font-bold text-white">
-                              {leg.homeTeam} vs {leg.awayTeam}
-                            </span>
-                            <ClubCrest name={leg.awayTeam} size="sm" variant="away" />
+                          {/* Stacked Teams Clean Layout - Never Collides with Right Column */}
+                          <div className="space-y-1.5 my-2">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <ClubCrest name={leg.homeTeam} size="sm" variant="home" />
+                              <span className="font-sport text-base sm:text-lg font-bold text-white tracking-tight truncate">
+                                {leg.homeTeam}
+                              </span>
+                              <span className="text-[10px] font-mono font-medium text-[#8E9587] ml-auto shrink-0 uppercase tracking-wider">
+                                Home
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 min-w-0">
+                              <ClubCrest name={leg.awayTeam} size="sm" variant="away" />
+                              <span className="font-sport text-base sm:text-lg font-bold text-[#D2D7CC] tracking-tight truncate">
+                                {leg.awayTeam}
+                              </span>
+                              <span className="text-[10px] font-mono font-medium text-[#8E9587] ml-auto shrink-0 uppercase tracking-wider">
+                                Away
+                              </span>
+                            </div>
                           </div>
 
-                          <div className="text-xs font-bold text-[#AEFF00]">Pick: {leg.label}</div>
+                          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#AEFF00]/12 border border-[#AEFF00]/30 text-xs font-bold text-[#AEFF00] font-mono">
+                            <span>Pick: {leg.label}</span>
+                          </div>
 
                           {leg.reason && (
-                            <p className="text-xs text-[#8E9587] leading-relaxed">{leg.reason}</p>
+                            <p className="text-xs text-[#8E9587] leading-relaxed pt-0.5">{leg.reason}</p>
                           )}
                         </div>
 
-                        <div className="flex flex-col items-end gap-2 shrink-0">
+                        {/* Dedicated Right Column with Rock-Steady Tabular Numbers */}
+                        <div className="flex flex-col items-end justify-between self-stretch gap-2 shrink-0 pl-3 sm:pl-4 border-l border-white/5 min-w-[84px] sm:min-w-[100px]">
                           <div className="text-right">
-                            <div className="font-sport text-2xl font-extrabold text-white tabular-nums leading-none">
+                            <div className="font-sport text-2xl sm:text-3xl font-black text-white tabular-nums leading-none tracking-tight">
                               {leg.modelProb}%
                             </div>
-                            <div className="text-xs font-mono text-[#AEFF00] tabular-nums mt-0.5">
+                            <div className="text-xs font-mono font-bold text-[#AEFF00] tabular-nums mt-1">
                               @{leg.odds.toFixed(2)}
                             </div>
                           </div>
 
-                          {/* Modern Action Button for Candidate Card */}
+                          {/* Action Button */}
                           <button
                             onClick={() => onToggleLeg(leg)}
-                            className={`px-4 py-2 text-xs font-black tracking-wider uppercase rounded-xl cursor-pointer border transition-all duration-150 active:scale-95 flex items-center gap-1.5 ${
+                            className={`px-3.5 sm:px-4 py-2 text-xs font-black tracking-wider uppercase rounded-xl cursor-pointer border transition-all duration-150 active:scale-95 flex items-center gap-1.5 shrink-0 ${
                               isSelected
                                 ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_15px_rgba(174,255,0,0.3)]'
                                 : 'bg-[#182012] hover:bg-white hover:text-[#0A0C08] text-white border-[#2A3420] hover:border-white shadow-sm'
@@ -852,16 +869,16 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-2">
+                      <div className="flex items-center justify-between gap-2 py-1">
+                        <div className="flex items-center gap-2 min-w-0 flex-1">
                           <ClubCrest name={m.homeTeam} size="sm" variant="home" />
-                          <span className="font-sport text-lg font-bold text-white">
+                          <span className="font-sport text-base font-bold text-white truncate">
                             {m.homeTeam}
                           </span>
                         </div>
-                        <span className="font-sport text-sm text-[#AEFF00] font-bold">VS</span>
-                        <div className="flex items-center gap-2">
-                          <span className="font-sport text-lg font-bold text-white">
+                        <span className="font-sport text-xs text-[#AEFF00] font-bold px-2 shrink-0">VS</span>
+                        <div className="flex items-center justify-end gap-2 min-w-0 flex-1 text-right">
+                          <span className="font-sport text-base font-bold text-white truncate">
                             {m.awayTeam}
                           </span>
                           <ClubCrest name={m.awayTeam} size="sm" variant="away" />

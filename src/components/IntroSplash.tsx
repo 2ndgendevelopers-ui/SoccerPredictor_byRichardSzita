@@ -55,13 +55,17 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({ onEnterDashboard }) =>
         className="absolute inset-0 w-full h-full object-cover object-center scale-[1.02]"
       />
 
-      {/* Atmospheric Dark Scrim for High-Contrast Type Legibility */}
+      {/* Multi-Layer High-Contrast Dark Gradient Scrim to Ensure 100% Text Legibility Over White Football Pattern */}
       <div
-        className="absolute inset-0 bg-gradient-to-t from-[#0A0C08] via-[#0A0C08]/55 to-[#0A0C08]/45"
+        className="absolute inset-0 bg-gradient-to-t from-[#060805] via-[#080B06]/85 to-[#080B06]/40"
         aria-hidden="true"
       />
       <div
-        className="absolute inset-0 bg-gradient-to-r from-[#0A0C08]/75 via-transparent to-[#0A0C08]/50"
+        className="absolute inset-x-0 bottom-0 h-[80%] bg-gradient-to-t from-[#050704] via-[#070A05]/95 via-50% to-transparent pointer-events-none"
+        aria-hidden="true"
+      />
+      <div
+        className="absolute inset-0 bg-gradient-to-r from-[#060805]/90 via-[#070A05]/60 to-transparent pointer-events-none"
         aria-hidden="true"
       />
 
@@ -76,29 +80,27 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({ onEnterDashboard }) =>
             <span className="text-xs text-[#A1A89A]">Matchday Intelligence</span>
           </div>
         </div>
-
-
       </div>
 
       {/* Bottom Typewriter Copy + Right-Aligned Circular Arrow Button */}
       <div className="relative z-10 max-w-7xl w-full mx-auto px-6 sm:px-10 pb-12 sm:pb-16 flex flex-col sm:flex-row sm:items-end justify-between gap-8">
-        <div className="max-w-2xl space-y-3">
-          <p className="text-sm font-medium text-[#AEFF00] tracking-wide">
+        <div className="max-w-2xl space-y-3 drop-shadow-[0_2px_12px_rgba(0,0,0,0.9)]">
+          <p className="text-sm font-bold text-[#AEFF00] tracking-wide uppercase font-sport">
             Poisson xG · Dynamic ELO · Lock Slip Engine
           </p>
 
           <h1
-            className="font-sport text-4xl sm:text-6xl font-bold text-white leading-[1.06] tracking-tight min-h-[2.4em] sm:min-h-[1.2em]"
+            className="font-sport text-4xl sm:text-6xl font-black text-white leading-[1.06] tracking-tight min-h-[2.4em] sm:min-h-[1.2em] drop-shadow-[0_4px_24px_rgba(0,0,0,0.95)]"
             style={{ textWrap: 'balance' }}
           >
             <span>{typedText}</span>
             <span
-              className="inline-block w-[3px] h-[0.9em] bg-[#AEFF00] ml-1.5 align-middle animate-cursor-blink"
+              className="inline-block w-[3px] h-[0.9em] bg-[#AEFF00] ml-1.5 align-middle animate-cursor-blink shadow-[0_0_8px_#AEFF00]"
               aria-hidden="true"
             />
           </h1>
 
-          <p className="text-sm sm:text-base text-[#C8CEC0] max-w-lg leading-relaxed">
+          <p className="text-sm sm:text-base text-[#D4DAD0] max-w-lg leading-relaxed font-medium drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
             Live fixtures, probability edges, and automated Over/Under markets calibrated from real matchday data.
           </p>
         </div>
@@ -109,9 +111,9 @@ export const IntroSplash: React.FC<IntroSplashProps> = ({ onEnterDashboard }) =>
             type="button"
             onClick={handleContinue}
             aria-label="Go to Dashboard"
-            className="group w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] flex items-center justify-center shadow-[0_0_40px_rgba(174,255,0,0.3)] hover:scale-105 active:scale-95 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-4"
+            className="group w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#060805] flex items-center justify-center shadow-[0_0_40px_rgba(174,255,0,0.35)] hover:scale-105 active:scale-95 transition-all cursor-pointer focus-visible:outline-2 focus-visible:outline-white focus-visible:outline-offset-4"
           >
-            <ArrowRight className="w-7 h-7 sm:w-8 sm:h-8 stroke-[2.5] group-hover:translate-x-1 transition-transform" />
+            <ArrowRight className="w-7 h-7 sm:w-8 sm:h-8 stroke-[3] group-hover:translate-x-1 transition-transform" />
           </button>
         </div>
       </div>

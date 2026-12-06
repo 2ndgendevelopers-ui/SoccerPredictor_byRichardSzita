@@ -44,26 +44,27 @@ export const ModelArchitecture: React.FC = () => {
           </ul>
         </div>
 
-        <div className="bg-[#AEFF00] text-[#0A0C08] rounded-[28px] p-5 sm:p-6 space-y-3">
-          <div className="flex items-center justify-between border-b border-black/15 pb-2.5">
-            <span className="font-mono text-xs font-bold text-[#0A0C08]">Pillar B · Pre-Match Context</span>
-            <Sparkles className="w-4 h-4 text-[#0A0C08]" />
+        <div className="bg-[#141810] border border-[#AEFF00]/50 rounded-[28px] p-5 sm:p-6 space-y-3 relative overflow-hidden shadow-lg">
+          <div className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#AEFF00] to-transparent pointer-events-none" />
+          <div className="flex items-center justify-between border-b border-[#2B3521] pb-2.5">
+            <span className="font-mono text-xs font-bold text-[#AEFF00]">Pillar B · Pre-Match Context</span>
+            <Sparkles className="w-4 h-4 text-[#AEFF00]" />
           </div>
-          <h3 className="font-sport text-xl font-bold text-[#0A0C08]">Lineups, Rest &amp; Market Edge</h3>
-          <p className="text-xs text-[#2C3612] leading-relaxed">
+          <h3 className="font-sport text-xl font-bold text-white">Lineups, Rest &amp; Market Edge</h3>
+          <p className="text-xs text-[#9AA293] leading-relaxed">
             Applies measurable tactical and physical context adjustments before comparing calibrated probabilities against bookmaker implied prices.
           </p>
-          <ul className="text-xs text-[#0A0C08] space-y-1.5 pt-1 font-semibold">
+          <ul className="text-xs text-[#C8CEC0] space-y-1.5 pt-1 font-medium">
             <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#0A0C08] shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#AEFF00] shrink-0" />
               <span>Schedule congestion &amp; rest-day differentials</span>
             </li>
             <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#0A0C08] shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#AEFF00] shrink-0" />
               <span>Positional absences (Striker, DM, Backline, GK)</span>
             </li>
             <li className="flex items-center gap-2">
-              <CheckCircle2 className="w-3.5 h-3.5 text-[#0A0C08] shrink-0" />
+              <CheckCircle2 className="w-3.5 h-3.5 text-[#AEFF00] shrink-0" />
               <span>Opening vs closing line movement &amp; Value Edge %</span>
             </li>
           </ul>

@@ -6,7 +6,6 @@ import { MobileMatchDashboard } from './components/MobileMatchDashboard';
 import { SlipBuilder } from './components/SlipBuilder';
 import { BetSlipAnalyzer } from './components/BetSlipAnalyzer';
 import { PlatformTracker } from './components/PlatformTracker';
-import { StrategyBacktester } from './components/StrategyBacktester';
 import { SoccerDataHub } from './components/SoccerDataHub';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
 import { testFirestoreConnection } from './services/firebase';
@@ -390,9 +389,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'backtest' && (
-          <StrategyBacktester matches={matches} />
-        )}
+
 
         {activeTab === 'soccerdata' && (
           <SoccerDataHub

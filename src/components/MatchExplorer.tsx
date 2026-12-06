@@ -2,7 +2,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Search, SlidersHorizontal, ChevronRight } from 'lucide-react';
 import type { Match, SlipLeg, SlipMarket, Team } from '../types/predictor';
 import { computeMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
-import { getTeamShortCode } from '../utils/teamMedia';
+import { getTeamShortCode, formatLeagueDisplayName } from '../utils/teamMedia';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 import { MatchMarketsModal } from './MatchMarketsModal';
 import { PreMatchPosterHero } from './PreMatchPosterHero';
@@ -103,7 +103,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
     matches.find(m => m.id !== featuredPrimary?.id) ||
     null;
 
-  const renderTopEventCard = (match: Match | null, isLime: boolean) => {
+  const renderTopEventCard = (match: Match | null, isFeatured: boolean) => {
     if (!match) return null;
     const mkts = computeMatchMarkets(match);
     const activeLeg = slipLegs.find(l => l.matchId === match.id);
@@ -136,72 +136,66 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
             setExpandedMatch(match);
           }
         }}
-        className={`relative rounded-[28px] p-5 sm:p-6 transition-all cursor-pointer ${
-          isLime
-            ? 'bg-[#AEFF00] text-[#0A0C08] shadow-[0_12px_40px_rgba(174,255,0,0.14)]'
-            : 'bg-[#151812] text-white border border-[#262B20] hover:border-[#AEFF00]/50'
+        className={`relative overflow-hidden rounded-[28px] p-5 sm:p-6 transition-all cursor-pointer group ${
+          isFeatured
+            ? 'bg-[#13170F]/95 backdrop-blur-md text-white border border-[#AEFF00]/40 shadow-[0_12px_36px_rgba(0,0,0,0.5),0_0_24px_rgba(174,255,0,0.08)] hover:border-[#AEFF00]'
+            : 'bg-[#151812] text-white border border-[#262B20] hover:border-[#AEFF00]/50 shadow-lg'
         }`}
       >
+        {/* Subtle top lime glow line on featured card */}
+        {isFeatured && (
+          <div
+            className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#AEFF00] to-transparent pointer-events-none"
+            aria-hidden="true"
+          />
+        )}
+
         {/* Top Row: League & Status Pill */}
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 min-w-0">
             <LeagueEmblem league={match.league} size="sm" />
-            <span className="font-sport text-base font-bold truncate">{match.league}</span>
+            <span className="font-sport text-base font-bold truncate text-white">
+              {formatLeagueDisplayName(match.league)}
+            </span>
           </div>
           <span
-            className={`px-3.5 py-1 rounded-full text-[11px] font-bold shrink-0 ${
-              isLime
-                ? 'bg-[#0A0C08] text-white'
+            className={`px-3.5 py-1 rounded-full text-[11px] font-bold shrink-0 tabular-nums ${
+              isFeatured
+                ? 'bg-[#AEFF00]/15 text-[#AEFF00] border border-[#AEFF00]/40'
                 : 'bg-[#22271D] text-[#C8CEC0] border border-white/10'
             }`}
           >
-            Upcoming
+            {isFeatured ? 'Featured · Upcoming' : 'Upcoming'}
           </span>
         </div>
 
-        {/* Center Matchup: Home Crest — Match Info (no correct score) — Away Crest */}
+        {/* Center Matchup: Home Crest — Match Info — Away Crest */}
         <div className="grid grid-cols-3 items-center gap-3 my-5">
-          <div className="flex flex-col items-center text-center gap-2">
-            <ClubCrest name={match.homeTeam} size="xl" variant="home" onLight={isLime} />
-            <span className="font-sport text-sm sm:text-base font-bold tracking-tight line-clamp-1">
+          <div className="flex flex-col items-center text-center gap-2 min-w-0">
+            <ClubCrest name={match.homeTeam} size="xl" variant="home" />
+            <span className="font-sport text-sm sm:text-base font-bold tracking-tight line-clamp-1 text-white">
               {getTeamShortCode(match.homeTeam)}
             </span>
-            <span
-              className={`text-[11px] truncate max-w-full ${
-                isLime ? 'text-[#2C3612]' : 'text-[#8E9587]'
-              }`}
-            >
+            <span className="text-[11px] text-[#8E9587] truncate max-w-full">
               {match.homeTeam}
             </span>
           </div>
 
           <div className="flex flex-col items-center justify-center text-center gap-1">
-            <span
-              className={`text-[11px] font-medium ${
-                isLime ? 'text-[#2C3612]' : 'text-[#8E9587]'
-              }`}
-            >
+            <span className="text-[11px] font-mono font-medium text-[#8E9587] tabular-nums">
               {match.date}
             </span>
-            <span
-              className={`font-sport text-lg font-extrabold tracking-wide ${
-                isLime ? 'text-[#0A0C08]' : 'text-white'
-              }`}
-            >
+            <span className="font-sport text-lg font-extrabold tracking-wide text-white">
               VS
             </span>
           </div>
 
-          <div className="flex flex-col items-center text-center gap-2">
-            <ClubCrest name={match.awayTeam} size="xl" variant="away" onLight={isLime} />
-            <span className="font-sport text-sm sm:text-base font-bold tracking-tight line-clamp-1">
+          <div className="flex flex-col items-center text-center gap-2 min-w-0">
+            <ClubCrest name={match.awayTeam} size="xl" variant="away" />
+            <span className="font-sport text-sm sm:text-base font-bold tracking-tight line-clamp-1 text-white">
               {getTeamShortCode(match.awayTeam)}
             </span>
-            <span
-              className={`text-[11px] truncate max-w-full ${
-                isLime ? 'text-[#2C3612]' : 'text-[#8E9587]'
-              }`}
-            >
+            <span className="text-[11px] text-[#8E9587] truncate max-w-full">
               {match.awayTeam}
             </span>
           </div>
@@ -220,13 +214,11 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                     e.stopPropagation();
                     onToggleLeg(buildLegFromMatch(match, qm.market));
                   }}
-                  className={`flat-press py-1.5 px-1.5 rounded-full text-center font-mono text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${
-                    isLime
-                      ? selected
-                        ? 'bg-[#0A0C08] text-[#AEFF00]'
-                        : 'bg-black/10 hover:bg-[#0A0C08] hover:text-white text-[#0A0C08]'
-                      : selected
+                  className={`flat-press py-1.5 px-1 rounded-full text-center font-mono text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${
+                    selected
                       ? 'bg-[#AEFF00] text-[#0A0C08]'
+                      : isFeatured
+                      ? 'bg-[#1E2517] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white border border-[#2C3822]'
                       : 'bg-[#22271D] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white'
                   }`}
                 >
@@ -249,12 +241,10 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                     onToggleLeg(buildLegFromMatch(match, qm.market));
                   }}
                   className={`flat-press py-1.5 px-1 rounded-full text-center font-mono text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${
-                    isLime
-                      ? selected
-                        ? 'bg-[#0A0C08] text-[#AEFF00]'
-                        : 'bg-black/10 hover:bg-[#0A0C08] hover:text-white text-[#0A0C08]'
-                      : selected
+                    selected
                       ? 'bg-[#AEFF00] text-[#0A0C08]'
+                      : isFeatured
+                      ? 'bg-[#1E2517] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white border border-[#2C3822]'
                       : 'bg-[#22271D] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white'
                   }`}
                 >
@@ -326,19 +316,20 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
           {leagues.map(l => {
             const active = selectedLeague === l.name;
+            const displayName = formatLeagueDisplayName(l.name);
             return (
               <button
                 key={l.name}
                 type="button"
                 onClick={() => setSelectedLeague(l.name)}
-                className={`flat-press flex items-center gap-2 pl-1.5 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                className={`flat-press flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                   active
-                    ? 'bg-[#1C2117] text-white border-[#AEFF00]'
-                    : 'bg-[#151812] text-[#8E9587] border-[#262B20] hover:text-white'
+                    ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.22)]'
+                    : 'bg-[#151912]/85 backdrop-blur-md text-[#9AA293] border-white/10 hover:border-white/20 hover:text-white'
                 }`}
               >
                 <LeagueEmblem league={l.name} size="md" />
-                <span>{l.name}</span>
+                <span>{displayName}</span>
               </button>
             );
           })}
@@ -405,15 +396,15 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
         {showFilters && (
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#151812] border border-[#262B20] rounded-3xl p-4">
-            {/* 7-Day Date Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none">
+            {/* 7-Day Date Pills in Smoked Glass Container */}
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none p-1 bg-[#10140D]/70 rounded-2xl border border-white/5">
               <button
                 type="button"
                 onClick={() => setSelectedDate('ALL')}
-                className={`flat-press px-3.5 py-2.5 rounded-full text-xs font-bold whitespace-nowrap cursor-pointer ${
+                className={`flat-press px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                   selectedDate === 'ALL'
-                    ? 'bg-[#AEFF00] text-[#0A0C08]'
-                    : 'bg-[#1D2218] text-[#8E9587] hover:text-white'
+                    ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)]'
+                    : 'bg-[#151912]/80 backdrop-blur-md text-[#9AA293] hover:text-white border border-white/8 hover:border-white/20'
                 }`}
               >
                 All Days
@@ -426,13 +417,13 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                     key={d}
                     type="button"
                     onClick={() => setSelectedDate(d)}
-                    className={`flat-press min-w-[48px] py-2 px-2.5 rounded-full flex flex-col items-center justify-center cursor-pointer transition-colors ${
+                    className={`flat-press min-w-[50px] py-1.5 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
                       active
-                        ? 'bg-[#AEFF00] text-[#0A0C08] font-bold'
-                        : 'bg-[#1D2218] text-[#8E9587] hover:text-white'
+                        ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)] font-bold'
+                        : 'bg-[#151912]/80 backdrop-blur-md text-[#9AA293] hover:text-white border border-white/8 hover:border-white/20'
                     }`}
                   >
-                    <span className="text-[10px] leading-none">{dayName}</span>
+                    <span className="text-[10px] uppercase font-bold tracking-wider leading-none">{dayName}</span>
                     <span className="font-mono text-xs font-extrabold mt-1 leading-none tabular-nums">
                       {dayNum}
                     </span>

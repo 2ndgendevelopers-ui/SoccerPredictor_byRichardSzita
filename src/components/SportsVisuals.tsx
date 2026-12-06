@@ -228,8 +228,8 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
 
   return (
     <div
-      className={`relative rounded-[30px] overflow-hidden border border-[#2A3022] bg-[#12150E] flex flex-col justify-between shadow-2xl ${
-        variant === 'mobile' ? 'min-h-[420px]' : 'min-h-[430px] lg:min-h-[460px]'
+      className={`relative rounded-[26px] sm:rounded-[30px] overflow-hidden border border-[#2A3022] bg-[#12150E] flex flex-col justify-between shadow-2xl ${
+        variant === 'mobile' ? 'min-h-[240px] max-h-[290px]' : 'min-h-[260px] max-h-[320px]'
       }`}
     >
       {/* Skeleton loader until active duel image finishes decoding */}
