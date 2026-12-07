@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Search, Check, BarChart3, Layers } from 'lucide-react';
 import type { Match, MarketCategory, SlipLeg, Team } from '../types/predictor';
 import { computeFullMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
@@ -83,10 +84,12 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
   if (!match) return null;
 
   const activeLeg = slipLegs.find(l => l.matchId === match.id);
+  const safeHomeXg = Number.isFinite(match.homeGoalsPred) ? match.homeGoalsPred : 0;
+  const safeAwayXg = Number.isFinite(match.awayGoalsPred) ? match.awayGoalsPred : 0;
 
-  return (
+  const modalContent = (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
@@ -97,7 +100,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-5 sm:p-6 border-b border-[#262B20] bg-[#151812] space-y-4 shrink-0">
+        <div className="p-4 sm:p-6 border-b border-[#262B20] bg-[#151812] space-y-3.5 sm:space-y-4 shrink-0">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <LeagueEmblem league={match.league} size="sm" />
@@ -131,7 +134,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
 
             <div className="flex items-center gap-2 shrink-0 text-xs font-mono tabular-nums">
               <span className="px-3 py-1 rounded-full bg-[#0E110B] border border-[#262B20] text-[#AEFF00]">
-                λ {match.homeGoalsPred} – {match.awayGoalsPred}
+                λ {safeHomeXg} – {safeAwayXg}
               </span>
               {activeLeg && (
                 <span className="px-3 py-1 rounded-full bg-[#AEFF00] text-[#0A0C08] font-bold">
@@ -254,7 +257,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                               isSelected ? 'text-[#2C3612]' : 'text-[#6D7466]'
                             }`}
                           >
-                            @{sel.odds.toFixed(2)}
+                            @{(Number.isFinite(sel.odds) ? sel.odds : 1.9).toFixed(2)}
                           </div>
                         </div>
 
@@ -280,4 +283,6 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
       </div>
     </div>
   );
+
+  return typeof document !== 'undefined' ? createPortal(modalContent, document.body) : modalContent;
 };

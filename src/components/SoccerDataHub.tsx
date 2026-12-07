@@ -21,6 +21,7 @@ interface SoccerDataHubProps {
   lastSync: SoccerDataSyncResult | null;
   onSyncComplete: (result: SoccerDataSyncResult) => void;
   onResetArchive: (matches: Match[], teams: Team[]) => void;
+  onOpenMatch?: (match: Match) => void;
 }
 
 export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
@@ -28,6 +29,7 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
   lastSync,
   onSyncComplete,
   onResetArchive,
+  onOpenMatch,
 }) => {
   const [leaguesConfig, setLeaguesConfig] = useState<LeagueConfigEntry[]>([]);
   const [selectedLeagues, setSelectedLeagues] = useState<string[]>([
@@ -346,7 +348,18 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
             {upcomingMatches.map(m => (
               <div
                 key={m.id}
-                className="flat-hover-lift bg-[#0E110B] border border-[#262B20] rounded-2xl p-4 space-y-2.5"
+                role={onOpenMatch ? 'button' : undefined}
+                tabIndex={onOpenMatch ? 0 : undefined}
+                onClick={() => onOpenMatch?.(m)}
+                onKeyDown={e => {
+                  if (onOpenMatch && (e.key === 'Enter' || e.key === ' ')) {
+                    e.preventDefault();
+                    onOpenMatch(m);
+                  }
+                }}
+                className={`flat-hover-lift bg-[#0E110B] border border-[#262B20] rounded-2xl p-4 space-y-2.5 ${
+                  onOpenMatch ? 'cursor-pointer hover:border-[#AEFF00]/50 transition-colors' : ''
+                }`}
               >
                 <div className="flex items-center justify-between text-xs text-[#8E9587]">
                   <div className="flex items-center gap-1.5" title={m.league}>

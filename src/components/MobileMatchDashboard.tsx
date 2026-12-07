@@ -10,12 +10,13 @@ import type { Match, SlipLeg, Team } from '../types/predictor';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { LeagueEmblem } from './SportsVisuals';
 import { EventMatchCard } from './EventMatchCard';
-import { PreMatchPosterHero } from './PreMatchPosterHero';
+import { PreMatchPosterHero, resolveMatchFromPosterFixture } from './PreMatchPosterHero';
 import { MatchMarketsModal } from './MatchMarketsModal';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
 
 interface MobileMatchDashboardProps {
   matches: Match[];
+  allMatches?: Match[];
   teams?: Team[];
   leagues: { name: string; matchesCount: number }[];
   slipLegs: SlipLeg[];
@@ -36,6 +37,7 @@ function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
 
 export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   matches,
+  allMatches = [],
   teams = [],
   leagues,
   slipLegs,
@@ -150,7 +152,12 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
 
         {/* Automated Pre-Match Poster Engine (same live auto-switching poster as PC version) */}
         <div className="pt-1">
-          <PreMatchPosterHero />
+          <PreMatchPosterHero
+            onOpenFixture={fixture => {
+              const pool = allMatches.length > 0 ? allMatches : matches;
+              setExpandedMatch(resolveMatchFromPosterFixture(fixture, pool));
+            }}
+          />
         </div>
       </section>
 
@@ -378,7 +385,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
 
       <MatchMarketsModal
         match={expandedMatch}
-        allMatches={matches}
+        allMatches={allMatches.length > 0 ? allMatches : matches}
         teams={teams}
         slipLegs={slipLegs}
         onToggleLeg={onToggleLeg}

@@ -7,6 +7,7 @@ import { SlipBuilder } from './components/SlipBuilder';
 import { BetSlipAnalyzer } from './components/BetSlipAnalyzer';
 import { PlatformTracker } from './components/PlatformTracker';
 import { SoccerDataHub } from './components/SoccerDataHub';
+import { MatchMarketsModal } from './components/MatchMarketsModal';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
 import { testFirestoreConnection } from './services/firebase';
 import type {
@@ -36,6 +37,7 @@ export default function App() {
   const [lastSync, setLastSync] = useState<SoccerDataSyncResult | null>(null);
   const [slipLegs, setSlipLegs] = useState<SlipLeg[]>([]);
   const [isSyncingLive, setIsSyncingLive] = useState<boolean>(false);
+  const [globalExpandedMatch, setGlobalExpandedMatch] = useState<Match | null>(null);
 
   const [trackerLedger, setTrackerLedger] = useState<TrackerLedger>(() => {
     const initialMatches = matchesStatic as Match[];
@@ -336,6 +338,7 @@ export default function App() {
           (isMobile ? (
             <MobileMatchDashboard
               matches={dashboardMatches}
+              allMatches={matches}
               teams={teams}
               leagues={leagues}
               slipLegs={slipLegs}
@@ -345,6 +348,7 @@ export default function App() {
           ) : (
             <MatchExplorer
               matches={dashboardMatches}
+              allMatches={matches}
               teams={teams}
               leagues={leagues}
               slipLegs={slipLegs}
@@ -381,15 +385,15 @@ export default function App() {
         {activeTab === 'tracker' && (
           <PlatformTracker
             ledger={trackerLedger}
+            matches={matches}
             isSyncing={isSyncingLive}
             onSyncLive={handleSyncLive}
             onDeleteSlip={handleDeleteTrackedSlip}
             onResetTracker={handleResetTracker}
             onGoToSlipBuilder={() => setActiveTab('slip')}
+            onOpenMatch={setGlobalExpandedMatch}
           />
         )}
-
-
 
         {activeTab === 'soccerdata' && (
           <SoccerDataHub
@@ -397,9 +401,19 @@ export default function App() {
             lastSync={lastSync}
             onSyncComplete={handleSyncComplete}
             onResetArchive={handleResetArchive}
+            onOpenMatch={setGlobalExpandedMatch}
           />
         )}
       </main>
+
+      <MatchMarketsModal
+        match={globalExpandedMatch}
+        allMatches={matches}
+        teams={teams}
+        slipLegs={slipLegs}
+        onToggleLeg={handleToggleLeg}
+        onClose={() => setGlobalExpandedMatch(null)}
+      />
     </div>
   );
 }

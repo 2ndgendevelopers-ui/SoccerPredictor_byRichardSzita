@@ -12,7 +12,7 @@ import {
   RotateCcw,
   Receipt,
 } from 'lucide-react';
-import type { TrackerLedger, TrackedPick, PickCategory } from '../types/predictor';
+import type { Match, SlipLeg, TrackerLedger, TrackedPick, PickCategory } from '../types/predictor';
 import { evaluateLegResult } from '../utils/predictionEngine';
 import { getTodayIsoDate, getCurrentWeekMondayIsoDate } from '../utils/trackerEngine';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
@@ -20,20 +20,24 @@ import { TrackerSkeleton } from './SkeletonLoaders';
 
 interface PlatformTrackerProps {
   ledger: TrackerLedger;
+  matches?: Match[];
   isSyncing: boolean;
   onSyncLive: () => Promise<void>;
   onDeleteSlip: (id: string) => Promise<void>;
   onResetTracker: () => Promise<void>;
   onGoToSlipBuilder: () => void;
+  onOpenMatch?: (match: Match) => void;
 }
 
 export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   ledger,
+  matches = [],
   isSyncing,
   onSyncLive,
   onDeleteSlip,
   onResetTracker,
   onGoToSlipBuilder,
+  onOpenMatch,
 }) => {
   const [viewMode, setViewMode] = useState<'LOCK_PICK' | 'OUTCOME_1X2' | 'SLIPS'>('LOCK_PICK');
   const [resultFilter, setResultFilter] = useState<'SETTLED' | 'WON' | 'LOST' | 'PENDING'>('SETTLED');
@@ -205,6 +209,71 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     () => filteredPicks.slice(0, visibleCount),
     [filteredPicks, visibleCount]
   );
+
+  const resolveMatchForEntry = (entry: {
+    matchId: string;
+    date: string;
+    kickoffIso?: string;
+    league: string;
+    homeTeam: string;
+    awayTeam: string;
+    odds: number;
+    modelProb: number;
+    realHomeGoals: number | null;
+    realAwayGoals: number | null;
+    realScore: string | null;
+    status?: 'FINISHED' | 'UPCOMING';
+    result?: 'WON' | 'LOST' | 'PENDING';
+  }): Match => {
+    const byId = matches.find(m => m.id === entry.matchId);
+    if (byId) return byId;
+
+    const byTeams = matches.find(
+      m =>
+        m.date === entry.date &&
+        m.homeTeam.toLowerCase() === entry.homeTeam.toLowerCase() &&
+        m.awayTeam.toLowerCase() === entry.awayTeam.toLowerCase()
+    );
+    if (byTeams) return byTeams;
+
+    const prob = Math.max(15, Math.min(85, entry.modelProb || 45));
+    const rem = 100 - prob;
+    const isFinished =
+      entry.status === 'FINISHED' || entry.result === 'WON' || entry.result === 'LOST';
+
+    return {
+      id: entry.matchId,
+      date: entry.date,
+      league: entry.league,
+      homeTeam: entry.homeTeam,
+      awayTeam: entry.awayTeam,
+      homeGoalsPred: 1.45,
+      awayGoalsPred: 1.15,
+      scorePred1: '1-1',
+      scorePred2: '2-1',
+      homeGoalsPredRounded: 1,
+      awayGoalsPredRounded: 1,
+      outcomePred: 1,
+      realHomeGoals: entry.realHomeGoals,
+      realAwayGoals: entry.realAwayGoals,
+      realScore: entry.realScore,
+      status: isFinished ? 'FINISHED' : 'UPCOMING',
+      matchState: isFinished ? 'post' : 'pre',
+      kickoffIso: entry.kickoffIso,
+      odds: {
+        home: Number.isFinite(entry.odds) ? Math.max(1.1, entry.odds) : 2.1,
+        draw: 3.4,
+        away: 3.5,
+      },
+      probabilities: {
+        homeWin: Math.round(prob),
+        draw: Math.round(rem * 0.45),
+        awayWin: Math.max(5, 100 - Math.round(prob) - Math.round(rem * 0.45)),
+        over25: 52,
+        btts: 51,
+      },
+    };
+  };
 
   return (
     <div className="space-y-6 animate-flat-reveal">
@@ -491,12 +560,25 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      {slip.legs.map(leg => {
+                      {slip.legs.map((leg: SlipLeg) => {
                         const res = evaluateLegResult(leg);
                         return (
                           <div
                             key={`${slip.id}_${leg.matchId}`}
-                            className="bg-[#0E110B] border border-[#262B20] rounded-2xl p-3 flex items-center justify-between gap-2 text-xs"
+                            role={onOpenMatch ? 'button' : undefined}
+                            tabIndex={onOpenMatch ? 0 : undefined}
+                            onClick={() => onOpenMatch?.(resolveMatchForEntry(leg))}
+                            onKeyDown={e => {
+                              if (onOpenMatch && (e.key === 'Enter' || e.key === ' ')) {
+                                e.preventDefault();
+                                onOpenMatch(resolveMatchForEntry(leg));
+                              }
+                            }}
+                            className={`bg-[#0E110B] border border-[#262B20] rounded-2xl p-3 flex items-center justify-between gap-2 text-xs ${
+                              onOpenMatch
+                                ? 'cursor-pointer hover:border-[#AEFF00]/50 transition-colors'
+                                : ''
+                            }`}
                           >
                             <div className="min-w-0">
                               <div className="font-bold text-white truncate">{leg.label}</div>
@@ -561,7 +643,18 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                   return (
                     <div
                       key={pick.id}
+                      role={onOpenMatch ? 'button' : undefined}
+                      tabIndex={onOpenMatch ? 0 : undefined}
+                      onClick={() => onOpenMatch?.(resolveMatchForEntry(pick))}
+                      onKeyDown={e => {
+                        if (onOpenMatch && (e.key === 'Enter' || e.key === ' ')) {
+                          e.preventDefault();
+                          onOpenMatch(resolveMatchForEntry(pick));
+                        }
+                      }}
                       className={`flat-hover-lift bg-[#151812] border rounded-3xl p-5 flex flex-col justify-between gap-3 ${
+                        onOpenMatch ? 'cursor-pointer hover:border-[#AEFF00]/50 transition-colors' : ''
+                      } ${
                         pick.result === 'WON'
                           ? 'border-[#2D3B1D]'
                           : pick.result === 'LOST'

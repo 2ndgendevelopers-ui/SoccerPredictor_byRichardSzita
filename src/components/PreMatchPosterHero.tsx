@@ -7,13 +7,69 @@ import {
   ChevronRight,
   Trophy,
 } from 'lucide-react';
-import type { PosterFixture, PosterAspectRatio } from '../types/predictor';
+import type { Match, PosterFixture, PosterAspectRatio } from '../types/predictor';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 import { PLAYER_DUEL_PHOTOS, formatLeagueDisplayName } from '../utils/teamMedia';
 import { PosterSkeleton } from './SkeletonLoaders';
 
 interface PreMatchPosterHeroProps {
   onSelectFixtureToBet?: (matchId: string) => void;
+  onOpenFixture?: (fixture: PosterFixture) => void;
+}
+
+export function resolveMatchFromPosterFixture(fixture: PosterFixture, pool: Match[]): Match {
+  const byId = pool.find(m => m.id === fixture.id);
+  if (byId) return byId;
+
+  const homeNorm = fixture.homeTeam.name.trim().toLowerCase();
+  const awayNorm = fixture.awayTeam.name.trim().toLowerCase();
+  const byTeamsAndDate = pool.find(
+    m =>
+      m.date === fixture.dateStr &&
+      (m.homeTeam.toLowerCase() === homeNorm ||
+        m.homeTeam.toLowerCase().includes(homeNorm) ||
+        homeNorm.includes(m.homeTeam.toLowerCase())) &&
+      (m.awayTeam.toLowerCase() === awayNorm ||
+        m.awayTeam.toLowerCase().includes(awayNorm) ||
+        awayNorm.includes(m.awayTeam.toLowerCase()))
+  );
+  if (byTeamsAndDate) return byTeamsAndDate;
+
+  const homeP = fixture.probabilities.homeWin || 34;
+  const drawP = fixture.probabilities.draw || 33;
+  const awayP = fixture.probabilities.awayWin || 33;
+  const hRounded = Math.round(fixture.homeGoalsPred ?? 1);
+  const aRounded = Math.round(fixture.awayGoalsPred ?? 1);
+  const outcomePred = homeP >= awayP && homeP >= drawP ? 1 : awayP >= homeP && awayP >= drawP ? 3 : 2;
+
+  return {
+    id: fixture.id,
+    date: fixture.dateStr,
+    league: fixture.competition.name,
+    homeTeam: fixture.homeTeam.name,
+    awayTeam: fixture.awayTeam.name,
+    homeGoalsPred: fixture.homeGoalsPred ?? 1.4,
+    awayGoalsPred: fixture.awayGoalsPred ?? 1.1,
+    scorePred1: `${hRounded}-${aRounded}`,
+    scorePred2: `${Math.max(0, hRounded)}-${Math.max(0, aRounded)}`,
+    homeGoalsPredRounded: hRounded,
+    awayGoalsPredRounded: aRounded,
+    outcomePred,
+    realHomeGoals: null,
+    realAwayGoals: null,
+    realScore: null,
+    status: fixture.status === 'FINISHED' ? 'FINISHED' : 'UPCOMING',
+    matchState:
+      fixture.status === 'IN_PLAY' ? 'in' : fixture.status === 'FINISHED' ? 'post' : 'pre',
+    kickoffIso: fixture.utcDate,
+    venue: fixture.venue,
+    odds: fixture.odds ?? {
+      home: Number((100 / Math.max(10, homeP) * 0.94).toFixed(2)),
+      draw: Number((100 / Math.max(10, drawP) * 0.94).toFixed(2)),
+      away: Number((100 / Math.max(10, awayP) * 0.94).toFixed(2)),
+    },
+    probabilities: fixture.probabilities,
+  };
 }
 
 // Format local kickoff time and timezone abbreviation using Intl.DateTimeFormat
@@ -99,7 +155,10 @@ function computeCountdown(utcIso: string): {
   return { text: `${hours}h ${minutes}m to Kickoff`, isLive: false, isPast: false };
 }
 
-export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = () => {
+export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
+  onSelectFixtureToBet,
+  onOpenFixture,
+}) => {
   const [fixtures, setFixtures] = useState<PosterFixture[]>([]);
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [aspectRatio, setAspectRatio] = useState<PosterAspectRatio>('16:9');
@@ -384,6 +443,21 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = () => {
         ) : (
           <div
             ref={posterCardRef}
+            role={onOpenFixture ? 'button' : undefined}
+            tabIndex={onOpenFixture ? 0 : undefined}
+            onClick={() => {
+              if (!activeFixture) return;
+              onOpenFixture?.(activeFixture);
+              onSelectFixtureToBet?.(activeFixture.id);
+            }}
+            onKeyDown={e => {
+              if (!onOpenFixture || !activeFixture) return;
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onOpenFixture(activeFixture);
+                onSelectFixtureToBet?.(activeFixture.id);
+              }
+            }}
             onPointerEnter={e => {
               if (e.pointerType === 'mouse') setIsPaused(true);
             }}
@@ -391,6 +465,8 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = () => {
               if (e.pointerType === 'mouse') setIsPaused(false);
             }}
             className={`relative w-full overflow-hidden rounded-[26px] sm:rounded-[32px] border border-[#2A3022] bg-[#0E120A] shadow-2xl transition-all duration-300 flex flex-col justify-between ${
+              onOpenFixture ? 'cursor-pointer hover:border-[#AEFF00]/60' : ''
+            } ${
               aspectRatio === '9:16'
                 ? 'max-w-md min-h-[420px] sm:min-h-[480px]'
                 : aspectRatio === '1:1'

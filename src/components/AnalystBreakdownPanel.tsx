@@ -57,16 +57,25 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
     analyzeMatchThreePillars(match, allMatches, teams)
   );
   const [isRecalculating, setIsRecalculating] = useState(false);
+  const [hasLocalEdits, setHasLocalEdits] = useState(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const [brief, setBrief] = useState<GeminiAnalystBrief | null>(null);
   const [isGeneratingBrief, setIsGeneratingBrief] = useState(false);
   const [briefError, setBriefError] = useState<string | null>(null);
 
+  const updateOverride = (
+    updater: (prev: AnalystContextOverride) => AnalystContextOverride
+  ) => {
+    setHasLocalEdits(true);
+    setOverride(updater);
+  };
+
   useEffect(() => {
     let cancelled = false;
     const baseOverride = createDefaultContextOverride(match);
     setOverride(baseOverride);
+    setHasLocalEdits(false);
     setBrief(null);
     setBriefError(null);
     setSaveNotice(null);
@@ -99,14 +108,17 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
     return () => {
       cancelled = true;
     };
-  }, [match, allMatches, teams]);
+  }, [match.id]);
 
   const livePreviewAnalysis = useMemo(
     () => analyzeMatchThreePillars(match, allMatches, teams, override),
     [match, allMatches, teams, override]
   );
 
-  const displayed = isRecalculating ? analysis : livePreviewAnalysis.matchId === analysis.matchId ? livePreviewAnalysis : analysis;
+  const displayed =
+    !isRecalculating && hasLocalEdits && livePreviewAnalysis.matchId === match.id
+      ? livePreviewAnalysis
+      : analysis;
 
   const handleRecalculateAndSave = async () => {
     setIsRecalculating(true);
@@ -127,6 +139,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
       } else {
         setAnalysis(analyzeMatchThreePillars(match, allMatches, teams, override));
       }
+      setHasLocalEdits(false);
 
       setSaveNotice(
         persistRes.persistedTo === 'firestore'
@@ -140,6 +153,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
 
   const handleResetContext = () => {
     const fresh = createDefaultContextOverride(match);
+    setHasLocalEdits(true);
     setOverride(fresh);
     setSaveNotice(null);
   };
@@ -362,21 +376,21 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               model: pC.homeWinProb,
               implied: pB.impliedHome,
               edge: pB.valueEdgeHome,
-              odds: match.odds.home,
+              odds: match.odds?.home ?? 2.1,
             },
             {
               label: 'Draw (X)',
               model: pC.drawProb,
               implied: pB.impliedDraw,
               edge: pB.valueEdgeDraw,
-              odds: match.odds.draw,
+              odds: match.odds?.draw ?? 3.4,
             },
             {
               label: 'Away (2)',
               model: pC.awayWinProb,
               implied: pB.impliedAway,
               edge: pB.valueEdgeAway,
-              odds: match.odds.away,
+              odds: match.odds?.away ?? 3.5,
             },
           ].map(row => (
             <div
@@ -385,7 +399,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
             >
               <div className="flex items-center justify-between text-[#8E9587] text-[11px]">
                 <span>{row.label}</span>
-                <span>@{row.odds.toFixed(2)}</span>
+                <span>@{(Number.isFinite(row.odds) ? row.odds : 1.9).toFixed(2)}</span>
               </div>
               <div className="flex items-baseline justify-between">
                 <span className="text-white font-bold">{row.model}%</span>
@@ -418,7 +432,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               max="30"
               value={override.homeRestDays ?? pB.homeRestDays}
               onChange={e =>
-                setOverride(prev => ({
+                updateOverride(prev => ({
                   ...prev,
                   homeRestDays: e.target.value ? parseInt(e.target.value, 10) : null,
                 }))
@@ -437,7 +451,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               max="30"
               value={override.awayRestDays ?? pB.awayRestDays}
               onChange={e =>
-                setOverride(prev => ({
+                updateOverride(prev => ({
                   ...prev,
                   awayRestDays: e.target.value ? parseInt(e.target.value, 10) : null,
                 }))
@@ -453,7 +467,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
             <select
               value={override.stakes}
               onChange={e =>
-                setOverride(prev => ({
+                updateOverride(prev => ({
                   ...prev,
                   stakes: e.target.value as MatchStakes,
                 }))
@@ -490,7 +504,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                     key={item.key}
                     type="button"
                     onClick={() =>
-                      setOverride(prev => ({ ...prev, [item.key]: !prev[item.key] }))
+                      updateOverride(prev => ({ ...prev, [item.key]: !prev[item.key] }))
                     }
                     className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold text-left cursor-pointer transition-colors ${
                       active
@@ -525,7 +539,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                     key={item.key}
                     type="button"
                     onClick={() =>
-                      setOverride(prev => ({ ...prev, [item.key]: !prev[item.key] }))
+                      updateOverride(prev => ({ ...prev, [item.key]: !prev[item.key] }))
                     }
                     className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold text-left cursor-pointer transition-colors ${
                       active
@@ -558,7 +572,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               step="0.1"
               value={override.awayTravelFatigue}
               onChange={e =>
-                setOverride(prev => ({
+                updateOverride(prev => ({
                   ...prev,
                   awayTravelFatigue: parseFloat(e.target.value),
                 }))
@@ -577,12 +591,12 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               min="1.01"
               value={override.openingOddsHome ?? ''}
               onChange={e =>
-                setOverride(prev => ({
+                updateOverride(prev => ({
                   ...prev,
                   openingOddsHome: e.target.value ? parseFloat(e.target.value) : null,
                 }))
               }
-              placeholder={`Current @${match.odds.home.toFixed(2)}`}
+              placeholder={`Current @${(Number.isFinite(match.odds?.home) ? match.odds.home : 2.1).toFixed(2)}`}
               className="w-full px-3 py-1.5 rounded-xl bg-[#0E110B] border border-[#262B20] text-white font-mono text-xs focus:outline-none focus:border-[#AEFF00]"
             />
           </div>
@@ -596,7 +610,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               maxLength={500}
               value={override.analystNote ?? ''}
               onChange={e =>
-                setOverride(prev => ({ ...prev, analystNote: e.target.value }))
+                updateOverride(prev => ({ ...prev, analystNote: e.target.value }))
               }
               placeholder="e.g. Heavy rain or confirmed rotation..."
               className="w-full px-3 py-1.5 rounded-xl bg-[#0E110B] border border-[#262B20] text-white text-xs focus:outline-none focus:border-[#AEFF00]"

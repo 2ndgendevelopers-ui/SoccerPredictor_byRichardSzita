@@ -5,11 +5,12 @@ import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { LeagueEmblem } from './SportsVisuals';
 import { EventMatchCard } from './EventMatchCard';
 import { MatchMarketsModal } from './MatchMarketsModal';
-import { PreMatchPosterHero } from './PreMatchPosterHero';
+import { PreMatchPosterHero, resolveMatchFromPosterFixture } from './PreMatchPosterHero';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
 
 interface MatchExplorerProps {
   matches: Match[];
+  allMatches?: Match[];
   teams?: Team[];
   leagues: { name: string; matchesCount: number }[];
   slipLegs: SlipLeg[];
@@ -30,6 +31,7 @@ function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
 
 export const MatchExplorer: React.FC<MatchExplorerProps> = ({
   matches,
+  allMatches = [],
   teams = [],
   leagues,
   slipLegs,
@@ -198,7 +200,12 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
       {/* Featured Row: Pre-Match Poster + Top Events Stacked Falling Deck */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-7">
-          <PreMatchPosterHero />
+          <PreMatchPosterHero
+            onOpenFixture={fixture => {
+              const pool = allMatches.length > 0 ? allMatches : matches;
+              setExpandedMatch(resolveMatchFromPosterFixture(fixture, pool));
+            }}
+          />
         </div>
 
         {/* Main Above-the-Fold: Top Events (Stacked Falling Cards) */}
@@ -401,7 +408,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
       <MatchMarketsModal
         match={expandedMatch}
-        allMatches={matches}
+        allMatches={allMatches.length > 0 ? allMatches : matches}
         teams={teams}
         slipLegs={slipLegs}
         onToggleLeg={onToggleLeg}
