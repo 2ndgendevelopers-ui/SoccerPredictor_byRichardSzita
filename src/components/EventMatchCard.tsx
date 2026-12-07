@@ -3,6 +3,7 @@ import type { Match } from '../types/predictor';
 import { computeMatchMarkets } from '../utils/predictionEngine';
 import { getTeamShortCode, formatLeagueDisplayName } from '../utils/teamMedia';
 import { ClubCrest } from './SportsVisuals';
+import { useScrollAnimation } from '../hooks/useScrollAnimation';
 
 export function getCardStatusLabel(match: Match): 'Ongoing' | 'Finished' | 'Upcoming' {
   if (match.matchState === 'in') return 'Ongoing';
@@ -90,6 +91,11 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
   onOpenMatch,
   showExtendedMarkets = false,
 }) => {
+  const { ref: cardRef, isVisible } = useScrollAnimation<HTMLElement>({
+    threshold: 0.05,
+    rootMargin: '0px 0px -25px 0px',
+  });
+
   const mkts = computeMatchMarkets(match);
   const statusLabel = getCardStatusLabel(match);
   const matchdayLabel = getCardMatchdayLabel(match);
@@ -110,6 +116,7 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
 
   return (
     <article
+      ref={cardRef}
       role="button"
       tabIndex={0}
       onClick={() => onOpenMatch(match)}
@@ -123,7 +130,9 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
         zIndex,
         animationDelay: `${animationDelayMs}ms`,
       }}
-      className={`animate-card-fall relative rounded-[28px] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer select-none ${
+      className={`scroll-animate-item ${
+        isVisible ? 'is-visible' : ''
+      } animate-card-fall relative rounded-[28px] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer select-none ${
         isUnderOverlap ? '-mt-[14px] pt-8 pb-5 px-5 sm:px-6' : 'p-5 sm:p-6'
       } ${
         isFeaturedLime

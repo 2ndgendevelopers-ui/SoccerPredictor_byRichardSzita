@@ -4,6 +4,9 @@ import path from 'path';
 import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
+import serverless from 'serverless-http';
+import matchesStatic from './src/data/matches.json';
+import teamsStatic from './src/data/teams.json';
 import { simulateMatch, runBacktest } from './src/utils/predictionEngine.ts';
 import {
   analyzeMatchThreePillars,
@@ -58,6 +61,25 @@ app.use(
 app.use((_req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  next();
+});
+
+// Netlify & Serverless path normalization middleware: map functions path to /api
+app.use((req, _res, next) => {
+  const originalUrl = req.url || '';
+  if (originalUrl.startsWith('/.netlify/functions/api')) {
+    req.url = originalUrl.replace(/^\/\.netlify\/functions\/api/, '/api');
+    if (!req.url.startsWith('/api')) {
+      req.url = '/api' + (req.url.startsWith('/') ? req.url : '/' + req.url);
+    }
+  } else if (originalUrl.startsWith('/.netlify/functions/')) {
+    req.url = originalUrl.replace(/^\/\.netlify\/functions\/[^/?#]+/, '/api');
+  } else if (
+    (process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME) &&
+    !req.url.startsWith('/api')
+  ) {
+    req.url = '/api' + (req.url.startsWith('/') ? req.url : '/' + req.url);
+  }
   next();
 });
 
@@ -223,6 +245,20 @@ try {
   }
 } catch (err) {
   console.error('Failed to load initial match data:', err);
+}
+
+// Serverless fallback: if files were not accessible on disk, use bundled in-memory datasets
+if (archiveMatches.length === 0 && Array.isArray(matchesStatic) && matchesStatic.length > 0) {
+  archiveMatches = matchesStatic as Match[];
+  activeMatches = [...archiveMatches];
+}
+if (archiveTeams.length === 0 && Array.isArray(teamsStatic) && teamsStatic.length > 0) {
+  archiveTeams = teamsStatic as Team[];
+  activeTeams = [...archiveTeams];
+  refreshTeamsMap(activeTeams);
+}
+if ((!trackerLedger.picks || trackerLedger.picks.length === 0) && activeMatches.length > 0) {
+  trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
 }
 
 async function forwardToPythonML<T>(endpoint: string, payload: unknown): Promise<T | null> {
@@ -934,7 +970,13 @@ async function warmupTodayFixtures() {
 }
 
 async function startServer() {
-  if (process.env.VERCEL) {
+  const isDirectRun = Boolean(process.argv[1]) && (
+    process.argv[1].endsWith('server.ts') ||
+    process.argv[1].endsWith('server.js') ||
+    process.argv[1].endsWith('server.mjs')
+  );
+
+  if (process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || !isDirectRun) {
     return;
   }
 
@@ -965,4 +1007,5 @@ async function startServer() {
 
 startServer();
 
+export const handler = serverless(app);
 export default app;

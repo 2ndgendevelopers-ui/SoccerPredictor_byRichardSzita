@@ -13,6 +13,7 @@ import {
 import { auth, loginWithGoogle, logoutUser } from '../services/firebase';
 import { onAuthStateChanged, User } from 'firebase/auth';
 import { MascotIcon } from './SportsVisuals';
+import { useScrollProgress } from '../hooks/useScrollAnimation';
 
 export type AppTab =
   | 'matches'
@@ -42,6 +43,7 @@ export const Header: React.FC<HeaderProps> = ({
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const scrollProgress = useScrollProgress();
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, user => {
@@ -125,7 +127,14 @@ export const Header: React.FC<HeaderProps> = ({
   // Dedicated Mobile View: Top bar + Smoked-Glass Tab Bar + Slide-Over Drawer
   if (isMobile) {
     return (
-      <header className="border-b border-[#23281D] bg-[#0B0E08]/95 backdrop-blur-md sticky top-0 z-40">
+      <header className="border-b border-[#23281D] bg-[#0B0E08]/95 backdrop-blur-md sticky top-0 z-40 relative">
+        {scrollProgress > 0 && (
+          <div
+            className="scroll-progress-line"
+            style={{ width: `${scrollProgress}%` }}
+            aria-hidden="true"
+          />
+        )}
         <div className="px-4 h-14 flex items-center justify-between gap-3">
           {/* Brand Logo */}
           <button
@@ -352,7 +361,14 @@ export const Header: React.FC<HeaderProps> = ({
 
   // Standard PC / Desktop 3-Zone Header
   return (
-    <header className="border-b border-[#23281D] bg-[#0B0E08]/95 backdrop-blur-md sticky top-0 z-40">
+    <header className="border-b border-[#23281D] bg-[#0B0E08]/95 backdrop-blur-md sticky top-0 z-40 relative">
+      {scrollProgress > 0 && (
+        <div
+          className="scroll-progress-line"
+          style={{ width: `${scrollProgress}%` }}
+          aria-hidden="true"
+        />
+      )}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
         {/* Zone 1: Mascot App Icon + Brand Wordmark */}
         <button

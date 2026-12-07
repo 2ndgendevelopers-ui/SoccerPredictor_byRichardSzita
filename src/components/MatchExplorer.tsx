@@ -151,11 +151,11 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
         </div>
 
         {/* League Selector Pills */}
-        <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-none pb-1">
+        <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-none pb-1 scroll-snap-x">
           <button
             type="button"
             onClick={() => setSelectedLeague('ALL')}
-            className={`flat-press flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+            className={`flat-press scroll-snap-item flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               selectedLeague === 'ALL'
                 ? 'bg-[#1C2117] text-white border-[#AEFF00]'
                 : 'bg-[#151812] text-[#8E9587] border-[#262B20] hover:text-white'
@@ -175,7 +175,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 type="button"
                 onClick={() => setSelectedLeague(l.name)}
                 title={formatLeagueDisplayName(l.name)}
-                className={`flat-press p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
+                className={`flat-press scroll-snap-item p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
                     ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)]'
                     : 'bg-[#151912]/85 backdrop-blur-md border-white/10 hover:border-white/20'
@@ -299,11 +299,11 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
         {showFilters && (
           <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#151812] border border-[#262B20] rounded-3xl p-4">
             {/* 7-Day Date Pills in Smoked Glass Container */}
-            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none p-1 bg-[#10140D]/70 rounded-2xl border border-white/5">
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none p-1 bg-[#10140D]/70 rounded-2xl border border-white/5 scroll-snap-x">
               <button
                 type="button"
                 onClick={() => setSelectedDate('ALL')}
-                className={`flat-press px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
+                className={`flat-press scroll-snap-item px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                   selectedDate === 'ALL'
                     ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)]'
                     : 'bg-[#151912]/80 backdrop-blur-md text-[#9AA293] hover:text-white border border-white/8 hover:border-white/20'
@@ -319,7 +319,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                     key={d}
                     type="button"
                     onClick={() => setSelectedDate(d)}
-                    className={`flat-press min-w-[50px] py-1.5 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
+                    className={`flat-press scroll-snap-item min-w-[50px] py-1.5 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
                       active
                         ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)] font-bold'
                         : 'bg-[#151912]/80 backdrop-blur-md text-[#9AA293] hover:text-white border border-white/8 hover:border-white/20'
