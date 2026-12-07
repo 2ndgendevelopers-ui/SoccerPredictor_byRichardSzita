@@ -201,8 +201,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
               showBottomDip={Boolean(featuredSecondary)}
               zIndex={20}
               animationDelayMs={0}
-              slipLegs={slipLegs}
-              onToggleLeg={onToggleLeg}
               onOpenMatch={setExpandedMatch}
             />
             {featuredSecondary && (
@@ -213,8 +211,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 isUnderOverlap={true}
                 zIndex={10}
                 animationDelayMs={75}
-                slipLegs={slipLegs}
-                onToggleLeg={onToggleLeg}
                 onOpenMatch={setExpandedMatch}
               />
             )}
@@ -360,8 +356,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 isUnderOverlap={idx > 0}
                 zIndex={visibleSlice.length - idx + 1}
                 animationDelayMs={Math.min(idx * 40, 240)}
-                slipLegs={slipLegs}
-                onToggleLeg={onToggleLeg}
                 onOpenMatch={setExpandedMatch}
               />
             ));

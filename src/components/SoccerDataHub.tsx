@@ -1,22 +1,15 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
-  Database,
-  RefreshCw,
   CheckCircle2,
   AlertCircle,
   Globe,
-  ArrowRightLeft,
   Calendar,
-  Trash2,
-  Plus,
-  Search,
   RotateCcw,
   Activity,
 } from 'lucide-react';
 import type {
   LeagueConfigEntry,
   Match,
-  SoccerDataCacheEntryInfo,
   SoccerDataSyncResult,
   Team,
 } from '../types/predictor';
@@ -61,25 +54,12 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
   } | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [teamMappings, setTeamMappings] = useState<Record<string, string[]>>({});
-  const [mappingSearch, setMappingSearch] = useState<string>('');
-  const [newCanonical, setNewCanonical] = useState<string>('');
-  const [newAlias, setNewAlias] = useState<string>('');
-  const [cacheInfo, setCacheInfo] = useState<{
-    entries: SoccerDataCacheEntryInfo[];
-    hits: number;
-    misses: number;
-    totalBytes: number;
-  }>({ entries: [], hits: 0, misses: 0, totalBytes: 0 });
-
   const loadConfig = async () => {
     try {
       const res = await fetch('/api/soccerdata/config');
       if (!res.ok) return;
       const data = await res.json();
       setLeaguesConfig(data.leagues || []);
-      setTeamMappings(data.teamMappings || {});
-      if (data.cache) setCacheInfo(data.cache);
     } catch {
       // Ignore if offline
     }
@@ -130,7 +110,6 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
         throw new Error(data?.error || `Sync failed (${res.status})`);
       }
       onSyncComplete(data);
-      if (data.cache) setCacheInfo(data.cache);
     } catch (err: unknown) {
       setErrorMsg(err instanceof Error ? err.message : 'Sync error');
     } finally {
@@ -165,18 +144,6 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
     }
   };
 
-  const handleClearCache = async () => {
-    try {
-      const res = await fetch('/api/soccerdata/cache/clear', { method: 'POST' });
-      if (res.ok) {
-        const data = await res.json();
-        if (data.cache) setCacheInfo(data.cache);
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
   const handleReset = async () => {
     try {
       const res = await fetch('/api/soccerdata/reset', { method: 'POST' });
@@ -189,41 +156,10 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
     }
   };
 
-  const handleAddMapping = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCanonical.trim() || !newAlias.trim()) return;
-    try {
-      const res = await fetch('/api/soccerdata/team-mappings', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ canonical: newCanonical, alias: newAlias }),
-      });
-      if (res.ok) {
-        const data = await res.json();
-        setTeamMappings(data.teamMappings || {});
-        setNewCanonical('');
-        setNewAlias('');
-      }
-    } catch {
-      // Ignore
-    }
-  };
-
   const upcomingMatches = useMemo(
     () => matches.filter(m => m.status === 'UPCOMING').slice(0, 9),
     [matches]
   );
-
-  const filteredMappings = useMemo(() => {
-    const q = mappingSearch.trim().toLowerCase();
-    const entries = Object.entries(teamMappings);
-    if (!q) return entries.slice(0, 24);
-    return entries.filter(
-      ([canonical, aliases]) =>
-        canonical.toLowerCase().includes(q) ||
-        aliases.some(a => a.toLowerCase().includes(q))
-    );
-  }, [teamMappings, mappingSearch]);
 
   return (
     <div className="space-y-6 animate-flat-reveal">
@@ -457,145 +393,42 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
         )}
       </div>
 
-      {/* Registry & Team Name Standardizer */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="bg-[#151812] border border-[#262B20] rounded-[28px] p-5 sm:p-6 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#262B20] pb-3">
-            <div className="flex items-center gap-2">
-              <Globe className="w-4 h-4 text-[#AEFF00]" />
-              <span className="font-sport text-lg font-bold text-white tracking-tight">
-                League Registry
-              </span>
-            </div>
-            <span className="text-xs font-mono text-[#8E9587] tabular-nums">
-              {leaguesConfig.length} leagues
-            </span>
-          </div>
-
-          <div className="overflow-x-auto max-h-80 overflow-y-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-[#0E110B] text-[#8E9587] sticky top-0">
-                <tr>
-                  <th className="py-2 px-2.5">Key</th>
-                  <th className="py-2 px-2">MatchHistory</th>
-                  <th className="py-2 px-2">ESPN</th>
-                  <th className="py-2 px-2">Understat</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#262B20] font-mono">
-                {leaguesConfig.map(l => (
-                  <tr key={l.key} className="hover:bg-[#1C2117]/60">
-                    <td className="py-2 px-2.5 font-sans font-semibold text-white">{l.key}</td>
-                    <td className="py-2 px-2 text-[#AEFF00]">{l.MatchHistory}</td>
-                    <td className="py-2 px-2 text-[#C8CEC0]">{l.ESPN}</td>
-                    <td className="py-2 px-2 text-[#8E9587]">{l.Understat}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <div className="bg-[#151812] border border-[#262B20] rounded-[28px] p-5 sm:p-6 space-y-3">
-          <div className="flex items-center justify-between border-b border-[#262B20] pb-3">
-            <div className="flex items-center gap-2">
-              <ArrowRightLeft className="w-4 h-4 text-[#AEFF00]" />
-              <span className="font-sport text-lg font-bold text-white tracking-tight">
-                Team Name Standardizer
-              </span>
-            </div>
-            <span className="text-xs font-mono text-[#8E9587] tabular-nums">
-              {Object.keys(teamMappings).length} clubs
-            </span>
-          </div>
-
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5 text-[#8E9587]" />
-            <input
-              type="text"
-              value={mappingSearch}
-              onChange={e => setMappingSearch(e.target.value)}
-              placeholder="Search canonical or alias name..."
-              className="w-full pl-9 pr-3 py-2 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white placeholder-[#6D7466] focus:outline-none focus:border-[#AEFF00]"
-            />
-          </div>
-
-          <div className="max-h-48 overflow-y-auto divide-y divide-[#262B20] pr-1">
-            {filteredMappings.map(([canonical, aliases]) => (
-              <div
-                key={canonical}
-                className="flex items-center justify-between gap-2 py-2 text-xs"
-              >
-                <span className="font-semibold text-white">{canonical}</span>
-                <span className="font-mono text-[11px] text-[#AEFF00] text-right">
-                  {aliases.join(' · ')}
-                </span>
-              </div>
-            ))}
-          </div>
-
-          <form onSubmit={handleAddMapping} className="pt-2 border-t border-[#262B20] flex gap-2">
-            <input
-              type="text"
-              value={newCanonical}
-              onChange={e => setNewCanonical(e.target.value)}
-              placeholder="Canonical name"
-              className="flex-1 px-3 py-1.5 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white placeholder-[#6D7466] focus:outline-none focus:border-[#AEFF00]"
-            />
-            <input
-              type="text"
-              value={newAlias}
-              onChange={e => setNewAlias(e.target.value)}
-              placeholder="Provider alias"
-              className="flex-1 px-3 py-1.5 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white placeholder-[#6D7466] focus:outline-none focus:border-[#AEFF00]"
-            />
-            <button
-              type="submit"
-              className="flat-press px-4 py-1.5 text-xs font-bold bg-[#AEFF00] text-[#0A0C08] rounded-full flex items-center gap-1 cursor-pointer"
-            >
-              <Plus className="w-3.5 h-3.5" />
-              Add
-            </button>
-          </form>
-        </div>
-      </div>
-
-      {/* Cache Inspector */}
+      {/* League Registry */}
       <div className="bg-[#151812] border border-[#262B20] rounded-[28px] p-5 sm:p-6 space-y-3">
         <div className="flex items-center justify-between border-b border-[#262B20] pb-3">
-          <span className="font-sport text-base font-bold text-white tracking-tight">
-            Provider Response Cache ({cacheInfo.entries.length} entries ·{' '}
-            {(cacheInfo.totalBytes / 1024).toFixed(1)} KB)
+          <div className="flex items-center gap-2">
+            <Globe className="w-4 h-4 text-[#AEFF00]" />
+            <span className="font-sport text-lg font-bold text-white tracking-tight">
+              League Registry
+            </span>
+          </div>
+          <span className="text-xs font-mono text-[#8E9587] tabular-nums">
+            {leaguesConfig.length} leagues
           </span>
-          <button
-            onClick={handleClearCache}
-            className="flat-press flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold bg-[#0E110B] hover:bg-white hover:text-[#0A0C08] text-white border border-[#262B20] rounded-full cursor-pointer"
-          >
-            <Trash2 className="w-3.5 h-3.5 text-rose-400" />
-            Clear Cache
-          </button>
         </div>
 
-        {cacheInfo.entries.length === 0 ? (
-          <p className="text-xs text-[#8E9587]">
-            Cache is empty. Syncing leagues populates TTL-cached CSV and JSON snapshots.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
-            {cacheInfo.entries.map(entry => (
-              <div
-                key={entry.key}
-                className="bg-[#0E110B] border border-[#262B20] rounded-2xl p-3 text-xs space-y-1"
-              >
-                <div className="flex justify-between font-mono text-[#AEFF00] font-semibold tabular-nums">
-                  <span>{entry.key}</span>
-                  <span className="text-[#8E9587]">{(entry.sizeBytes / 1024).toFixed(1)} KB</span>
-                </div>
-                <div className="text-[#6D7466] truncate text-[11px]">{entry.source}</div>
-              </div>
-            ))}
-          </div>
-        )}
+        <div className="overflow-x-auto max-h-80 overflow-y-auto">
+          <table className="w-full text-left text-xs">
+            <thead className="bg-[#0E110B] text-[#8E9587] sticky top-0">
+              <tr>
+                <th className="py-2 px-2.5">Key</th>
+                <th className="py-2 px-2">MatchHistory</th>
+                <th className="py-2 px-2">ESPN</th>
+                <th className="py-2 px-2">Understat</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[#262B20] font-mono">
+              {leaguesConfig.map(l => (
+                <tr key={l.key} className="hover:bg-[#1C2117]/60">
+                  <td className="py-2 px-2.5 font-sans font-semibold text-white">{l.key}</td>
+                  <td className="py-2 px-2 text-[#AEFF00]">{l.MatchHistory}</td>
+                  <td className="py-2 px-2 text-[#C8CEC0]">{l.ESPN}</td>
+                  <td className="py-2 px-2 text-[#8E9587]">{l.Understat}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

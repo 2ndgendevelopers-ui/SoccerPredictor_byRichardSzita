@@ -248,8 +248,6 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 showBottomDip={Boolean(featuredSecondary)}
                 zIndex={20}
                 animationDelayMs={0}
-                slipLegs={slipLegs}
-                onToggleLeg={onToggleLeg}
                 onOpenMatch={setExpandedMatch}
               />
             )}
@@ -261,8 +259,6 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 isUnderOverlap={Boolean(featuredPrimary)}
                 zIndex={10}
                 animationDelayMs={75}
-                slipLegs={slipLegs}
-                onToggleLeg={onToggleLeg}
                 onOpenMatch={setExpandedMatch}
               />
             )}
@@ -384,8 +380,6 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
               variant="grid"
               showExtendedMarkets={true}
               animationDelayMs={Math.min(idx * 35, 245)}
-              slipLegs={slipLegs}
-              onToggleLeg={onToggleLeg}
               onOpenMatch={setExpandedMatch}
             />
           ))}
