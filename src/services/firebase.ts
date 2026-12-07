@@ -20,26 +20,47 @@ import {
   getDocs,
   deleteDoc,
   updateDoc,
+  initializeFirestore,
+  setLogLevel,
 } from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 import type { AnalystContextOverride, ReliabilityBin } from '../types/predictor';
 
+// Silence internal Firestore SDK connectivity warnings in sandboxed preview environments
+setLogLevel('silent');
+
 const app = initializeApp(firebaseConfig);
-export const db = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+
+let firestoreInstance;
+try {
+  firestoreInstance = initializeFirestore(
+    app,
+    {
+      experimentalForceLongPolling: true,
+    },
+    firebaseConfig.firestoreDatabaseId
+  );
+} catch {
+  firestoreInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId);
+}
+
+export const db = firestoreInstance;
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
 
 const LOCAL_ANALYST_CTX_KEY = 'soccer_predictor_analyst_context_v1';
 const LOCAL_CALIBRATION_KEY = 'soccer_predictor_calibration_runs_v1';
 
-export enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
-}
+export const OperationType = {
+  CREATE: 'create',
+  UPDATE: 'update',
+  DELETE: 'delete',
+  LIST: 'list',
+  GET: 'get',
+  WRITE: 'write',
+} as const;
+
+export type OperationType = (typeof OperationType)[keyof typeof OperationType];
 
 export interface FirestoreErrorInfo {
   error: string;
@@ -90,14 +111,16 @@ export function handleFirestoreError(
 
 export async function testFirestoreConnection(): Promise<boolean> {
   try {
-    await getDocFromServer(doc(db, 'test', 'connection'));
+    const timeoutPromise = new Promise<never>((_, reject) =>
+      setTimeout(() => reject(new Error('Connection check timeout')), 3000)
+    );
+    await Promise.race([
+      getDocFromServer(doc(db, 'test', 'connection')),
+      timeoutPromise,
+    ]);
     return true;
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
-    if (msg.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
-      return false;
-    }
     if (
       msg.includes('permission-denied') ||
       msg.includes('not-found') ||
@@ -105,8 +128,7 @@ export async function testFirestoreConnection(): Promise<boolean> {
     ) {
       return true;
     }
-    console.warn('Firestore connection warning:', msg);
-    return true;
+    return false;
   }
 }
 

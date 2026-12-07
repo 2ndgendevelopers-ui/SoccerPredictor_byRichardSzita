@@ -404,7 +404,17 @@ export interface SavedSlip {
   legs: SlipLeg[];
 }
 
-export type PickCategory = 'LOCK_PICK' | 'OUTCOME_1X2';
+export type PickCategory =
+  | 'LOCK_PICK'
+  | 'OUTCOME_1X2'
+  | 'OVER_25'
+  | 'UNDER_25'
+  | 'OVER_15'
+  | 'UNDER_35'
+  | 'BTTS'
+  | 'DOUBLE_CHANCE'
+  | 'DNB'
+  | (string & {});
 
 export interface TrackedPick {
   id: string; // `${matchId}__${category}`

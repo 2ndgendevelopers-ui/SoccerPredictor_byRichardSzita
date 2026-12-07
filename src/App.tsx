@@ -201,6 +201,18 @@ export default function App() {
     }
   };
 
+  const lastTrackerAutoSyncRef = useRef<number>(0);
+  useEffect(() => {
+    if (activeTab === 'tracker') {
+      const now = Date.now();
+      // Auto-sync settled results and regrade predictions as soon as the user taps on the Won & Lost tab
+      if (now - lastTrackerAutoSyncRef.current > 3000) {
+        lastTrackerAutoSyncRef.current = now;
+        void handleSyncLive();
+      }
+    }
+  }, [activeTab]);
+
   const handleResetArchive = (resetMatches: Match[], resetTeams: Team[]) => {
     setLastSync(null);
     setMatches(resetMatches);

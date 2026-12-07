@@ -52986,17 +52986,47 @@ function createEmptyLedger(startDate) {
 function outcomeMarketForMatch(m) {
   return m.outcomePred === 1 ? "HOME_WIN" : m.outcomePred === 2 ? "DRAW" : "AWAY_WIN";
 }
+function isMatchFinished(m) {
+  if (m.status === "FINISHED" || m.matchState === "post" || m.status === "FT") {
+    if (m.realHomeGoals !== null && m.realAwayGoals !== null) return true;
+    if (typeof m.realScore === "string" && /^\d+[-:]\d+$/.test(m.realScore.trim())) {
+      const [h, a] = m.realScore.trim().split(/[-:]/).map(Number);
+      if (Number.isFinite(h) && Number.isFinite(a)) {
+        m.realHomeGoals = h;
+        m.realAwayGoals = a;
+        m.status = "FINISHED";
+        return true;
+      }
+    }
+  }
+  return false;
+}
 function findMatchingMatch(matchMap, ref) {
   const byId = matchMap.get(ref.matchId);
-  if (byId && byId.homeTeam === ref.homeTeam && byId.awayTeam === ref.awayTeam && byId.date === ref.date) {
-    return byId;
+  if (byId) return byId;
+  const byDateAndTeams = matchMap.get(`${ref.date}|${ref.homeTeam}|${ref.awayTeam}`);
+  if (byDateAndTeams) return byDateAndTeams;
+  const normHome = ref.homeTeam.trim().toLowerCase();
+  const normAway = ref.awayTeam.trim().toLowerCase();
+  for (const m of matchMap.values()) {
+    if (m.homeTeam.trim().toLowerCase() === normHome && m.awayTeam.trim().toLowerCase() === normAway) {
+      if (ref.date && m.date) {
+        const d1 = new Date(ref.date).getTime();
+        const d2 = new Date(m.date).getTime();
+        if (Math.abs(d1 - d2) <= 864e5 * 2) {
+          return m;
+        }
+      } else {
+        return m;
+      }
+    }
   }
-  return matchMap.get(`${ref.date}|${ref.homeTeam}|${ref.awayTeam}`);
+  return void 0;
 }
 function settleLegAgainstMatches(leg, matchMap) {
   const m = findMatchingMatch(matchMap, leg);
   if (!m) return leg;
-  if (m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null) {
+  if (isMatchFinished(m)) {
     return {
       ...leg,
       status: "FINISHED",
@@ -53071,7 +53101,7 @@ function reconcileTrackerLedger(inputLedger, matches) {
   }
   let earliestDate = inputLedger.startDate || currentMonday;
   for (const m of matches) {
-    const isSettledMatch = m.status === "FINISHED" && m.realHomeGoals !== null && m.realAwayGoals !== null;
+    const isSettledMatch = isMatchFinished(m);
     if (!isSettledMatch && m.status !== "UPCOMING" && m.date < currentMonday) {
       continue;
     }
@@ -53157,7 +53187,7 @@ function reconcileTrackerLedger(inputLedger, matches) {
   const reconciledPicks = [];
   for (const pick of picksByNaturalKey.values()) {
     const matched = findMatchingMatch(matchMap, pick);
-    if (matched && matched.status === "FINISHED" && matched.realHomeGoals !== null && matched.realAwayGoals !== null) {
+    if (matched && isMatchFinished(matched)) {
       const syntheticLeg = {
         matchId: pick.matchId,
         date: pick.date,
