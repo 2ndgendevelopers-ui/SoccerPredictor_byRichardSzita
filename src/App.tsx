@@ -29,7 +29,7 @@ const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
 
 export default function App() {
   const { isMobile } = useDeviceDetection();
-  const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [showIntro, setShowIntro] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
   const [matches, setMatches] = useState<Match[]>(matchesStatic as Match[]);
   const [teams, setTeams] = useState<Team[]>(teamsStatic as Team[]);
