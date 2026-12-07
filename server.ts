@@ -40,8 +40,15 @@ import type {
   TrackerLedger,
 } from './src/types/predictor.ts';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
+const currentDir = (() => {
+  try {
+    const metaUrl = (import.meta as { url?: string })?.url;
+    if (metaUrl) return path.dirname(fileURLToPath(metaUrl));
+  } catch {
+    // Fallback if import.meta is empty or unavailable in CJS bundles
+  }
+  return process.cwd();
+})();
 
 const app = express();
 app.disable('x-powered-by');
@@ -187,8 +194,8 @@ app.post('/api/bet-slip/ground-context', async (req, res) => {
 // Load initial archive datasets into memory
 function resolveDataFile(filename: string): string {
   const candidates = [
-    path.join(__dirname, 'src/data', filename),
-    path.join(__dirname, '../src/data', filename),
+    path.join(currentDir, 'src/data', filename),
+    path.join(currentDir, '../src/data', filename),
     path.join(process.cwd(), 'src/data', filename),
   ];
   for (const candidate of candidates) {
@@ -992,7 +999,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(__dirname, 'dist');
+    const distPath = path.join(currentDir, 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));

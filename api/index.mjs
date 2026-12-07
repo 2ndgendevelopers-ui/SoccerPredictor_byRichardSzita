@@ -54782,8 +54782,14 @@ async function getCombinedDuelPhotos(forceRefresh = false) {
 }
 
 // server.ts
-var __filename = fileURLToPath(import.meta.url);
-var __dirname = path2.dirname(__filename);
+var currentDir = (() => {
+  try {
+    const metaUrl = import.meta?.url;
+    if (metaUrl) return path2.dirname(fileURLToPath(metaUrl));
+  } catch {
+  }
+  return process.cwd();
+})();
 var app = express();
 app.disable("x-powered-by");
 var PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3e3;
@@ -54889,8 +54895,8 @@ app.post("/api/bet-slip/ground-context", async (req, res) => {
 });
 function resolveDataFile(filename) {
   const candidates = [
-    path2.join(__dirname, "src/data", filename),
-    path2.join(__dirname, "../src/data", filename),
+    path2.join(currentDir, "src/data", filename),
+    path2.join(currentDir, "../src/data", filename),
     path2.join(process.cwd(), "src/data", filename)
   ];
   for (const candidate of candidates) {
@@ -55470,7 +55476,7 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path2.join(__dirname, "dist");
+    const distPath = path2.join(currentDir, "dist");
     app.use(express.static(distPath));
     app.get("*", (_req, res) => {
       res.sendFile(path2.join(distPath, "index.html"));
