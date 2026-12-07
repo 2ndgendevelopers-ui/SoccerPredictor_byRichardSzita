@@ -42,27 +42,59 @@ function outcomeMarketForMatch(m: Match): SlipMarket {
   return m.outcomePred === 1 ? 'HOME_WIN' : m.outcomePred === 2 ? 'DRAW' : 'AWAY_WIN';
 }
 
+export function isMatchFinished(m: Match): boolean {
+  if (m.status === 'FINISHED' || m.matchState === 'post' || (m.status as string) === 'FT') {
+    if (m.realHomeGoals !== null && m.realAwayGoals !== null) return true;
+    if (typeof m.realScore === 'string' && /^\d+[-:]\d+$/.test(m.realScore.trim())) {
+      const [h, a] = m.realScore.trim().split(/[-:]/).map(Number);
+      if (Number.isFinite(h) && Number.isFinite(a)) {
+        m.realHomeGoals = h;
+        m.realAwayGoals = a;
+        m.status = 'FINISHED';
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 function findMatchingMatch(
   matchMap: Map<string, Match>,
   ref: { matchId: string; date: string; homeTeam: string; awayTeam: string }
 ): Match | undefined {
   const byId = matchMap.get(ref.matchId);
-  if (
-    byId &&
-    byId.homeTeam === ref.homeTeam &&
-    byId.awayTeam === ref.awayTeam &&
-    byId.date === ref.date
-  ) {
-    return byId;
+  if (byId) return byId;
+
+  const byDateAndTeams = matchMap.get(`${ref.date}|${ref.homeTeam}|${ref.awayTeam}`);
+  if (byDateAndTeams) return byDateAndTeams;
+
+  // Case-insensitive team matching with date tolerance (±2 days to catch timezone shifts)
+  const normHome = ref.homeTeam.trim().toLowerCase();
+  const normAway = ref.awayTeam.trim().toLowerCase();
+  for (const m of matchMap.values()) {
+    if (
+      m.homeTeam.trim().toLowerCase() === normHome &&
+      m.awayTeam.trim().toLowerCase() === normAway
+    ) {
+      if (ref.date && m.date) {
+        const d1 = new Date(ref.date).getTime();
+        const d2 = new Date(m.date).getTime();
+        if (Math.abs(d1 - d2) <= 86400000 * 2) {
+          return m;
+        }
+      } else {
+        return m;
+      }
+    }
   }
-  return matchMap.get(`${ref.date}|${ref.homeTeam}|${ref.awayTeam}`);
+  return undefined;
 }
 
 function settleLegAgainstMatches(leg: SlipLeg, matchMap: Map<string, Match>): SlipLeg {
   const m = findMatchingMatch(matchMap, leg);
   if (!m) return leg;
 
-  if (m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null) {
+  if (isMatchFinished(m)) {
     return {
       ...leg,
       status: 'FINISHED',
@@ -161,8 +193,7 @@ export function reconcileTrackerLedger(
   // Build / update prediction history for all settled (WON/LOST) and upcoming matches
   let earliestDate = inputLedger.startDate || currentMonday;
   for (const m of matches) {
-    const isSettledMatch =
-      m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null;
+    const isSettledMatch = isMatchFinished(m);
     if (!isSettledMatch && m.status !== 'UPCOMING' && m.date < currentMonday) {
       continue;
     }
@@ -256,12 +287,7 @@ export function reconcileTrackerLedger(
   for (const pick of picksByNaturalKey.values()) {
     const matched = findMatchingMatch(matchMap, pick);
 
-    if (
-      matched &&
-      matched.status === 'FINISHED' &&
-      matched.realHomeGoals !== null &&
-      matched.realAwayGoals !== null
-    ) {
+    if (matched && isMatchFinished(matched)) {
       const syntheticLeg: SlipLeg = {
         matchId: pick.matchId,
         date: pick.date,
