@@ -1,9 +1,9 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { Search, SlidersHorizontal, ChevronRight } from 'lucide-react';
-import type { Match, SlipLeg, SlipMarket, Team } from '../types/predictor';
-import { computeMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
-import { getTeamShortCode, formatLeagueDisplayName } from '../utils/teamMedia';
-import { ClubCrest, LeagueEmblem } from './SportsVisuals';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
+import { Search, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
+import type { Match, SlipLeg, Team } from '../types/predictor';
+import { formatLeagueDisplayName } from '../utils/teamMedia';
+import { LeagueEmblem } from './SportsVisuals';
+import { EventMatchCard } from './EventMatchCard';
 import { MatchMarketsModal } from './MatchMarketsModal';
 import { PreMatchPosterHero } from './PreMatchPosterHero';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
@@ -96,167 +96,27 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
   const spotlightMatch = filteredMatches[spotlightIndex] || matches[0] || null;
 
-  // Featured Top Events (Screen 1: Lime card + Charcoal card)
-  const featuredPrimary = spotlightMatch || matches[0] || null;
-  const featuredSecondary =
-    filteredMatches.find(m => m.id !== featuredPrimary?.id) ||
-    matches.find(m => m.id !== featuredPrimary?.id) ||
-    null;
+  const predictionsSectionRef = useRef<HTMLElement | null>(null);
 
-  const renderTopEventCard = (match: Match | null, isFeatured: boolean) => {
-    if (!match) return null;
-    const mkts = computeMatchMarkets(match);
-    const activeLeg = slipLegs.find(l => l.matchId === match.id);
-
-    const topQuickRow: { market: SlipMarket; short: string; prob: number }[] = [
-      { market: 'HOME_WIN', short: '1', prob: mkts.homeWin },
-      { market: 'DRAW', short: 'X', prob: mkts.draw },
-      { market: 'AWAY_WIN', short: '2', prob: mkts.awayWin },
-      { market: 'DC_1X', short: '1X', prob: mkts.dc1X },
-      { market: 'DC_X2', short: 'X2', prob: mkts.dcX2 },
-      { market: 'DC_12', short: '12', prob: mkts.dc12 },
-    ];
-
-    const ouQuickRow: { market: SlipMarket; short: string; prob: number }[] = [
-      { market: 'OVER_05', short: 'O0.5', prob: mkts.over05 },
-      { market: 'OVER_15', short: 'O1.5', prob: mkts.over15 },
-      { market: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
-      { market: 'UNDER_25', short: 'U2.5', prob: mkts.under25 },
-      { market: 'UNDER_35', short: 'U3.5', prob: mkts.under35 },
-    ];
-
-    return (
-      <div
-        role="button"
-        tabIndex={0}
-        onClick={() => setExpandedMatch(match)}
-        onKeyDown={e => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault();
-            setExpandedMatch(match);
-          }
-        }}
-        className={`relative overflow-hidden rounded-[28px] p-5 sm:p-6 transition-all cursor-pointer group ${
-          isFeatured
-            ? 'bg-[#13170F]/95 backdrop-blur-md text-white border border-[#AEFF00]/40 shadow-[0_12px_36px_rgba(0,0,0,0.5),0_0_24px_rgba(174,255,0,0.08)] hover:border-[#AEFF00]'
-            : 'bg-[#151812] text-white border border-[#262B20] hover:border-[#AEFF00]/50 shadow-lg'
-        }`}
-      >
-        {/* Subtle top lime glow line on featured card */}
-        {isFeatured && (
-          <div
-            className="absolute top-0 inset-x-0 h-[2px] bg-gradient-to-r from-transparent via-[#AEFF00] to-transparent pointer-events-none"
-            aria-hidden="true"
-          />
-        )}
-
-        {/* Top Row: League & Status Pill */}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 min-w-0">
-            <LeagueEmblem league={match.league} size="sm" />
-            <span className="font-sport text-base font-bold truncate text-white">
-              {formatLeagueDisplayName(match.league)}
-            </span>
-          </div>
-          <span
-            className={`px-3.5 py-1 rounded-full text-[11px] font-bold shrink-0 tabular-nums ${
-              isFeatured
-                ? 'bg-[#AEFF00]/15 text-[#AEFF00] border border-[#AEFF00]/40'
-                : 'bg-[#22271D] text-[#C8CEC0] border border-white/10'
-            }`}
-          >
-            {isFeatured ? 'Featured · Upcoming' : 'Upcoming'}
-          </span>
-        </div>
-
-        {/* Center Matchup: Home Crest — Match Info — Away Crest */}
-        <div className="grid grid-cols-3 items-center gap-3 my-5">
-          <div className="flex flex-col items-center text-center gap-2 min-w-0">
-            <ClubCrest name={match.homeTeam} size="xl" variant="home" />
-            <span className="font-sport text-sm sm:text-base font-bold tracking-tight line-clamp-1 text-white">
-              {getTeamShortCode(match.homeTeam)}
-            </span>
-            <span className="text-[11px] text-[#8E9587] truncate max-w-full">
-              {match.homeTeam}
-            </span>
-          </div>
-
-          <div className="flex flex-col items-center justify-center text-center gap-1">
-            <span className="text-[11px] font-mono font-medium text-[#8E9587] tabular-nums">
-              {match.date}
-            </span>
-            <span className="font-sport text-lg font-extrabold tracking-wide text-white">
-              VS
-            </span>
-          </div>
-
-          <div className="flex flex-col items-center text-center gap-2 min-w-0">
-            <ClubCrest name={match.awayTeam} size="xl" variant="away" />
-            <span className="font-sport text-sm sm:text-base font-bold tracking-tight line-clamp-1 text-white">
-              {getTeamShortCode(match.awayTeam)}
-            </span>
-            <span className="text-[11px] text-[#8E9587] truncate max-w-full">
-              {match.awayTeam}
-            </span>
-          </div>
-        </div>
-
-        {/* 1X2 & Double Chance Quick-Add Strip */}
-        <div className="space-y-1.5 pt-1">
-          <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5">
-            {topQuickRow.map(qm => {
-              const selected = activeLeg?.market === qm.market;
-              return (
-                <button
-                  key={qm.market}
-                  type="button"
-                  onClick={e => {
-                    e.stopPropagation();
-                    onToggleLeg(buildLegFromMatch(match, qm.market));
-                  }}
-                  className={`flat-press py-1.5 px-1 rounded-full text-center font-mono text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${
-                    selected
-                      ? 'bg-[#AEFF00] text-[#0A0C08]'
-                      : isFeatured
-                      ? 'bg-[#1E2517] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white border border-[#2C3822]'
-                      : 'bg-[#22271D] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white'
-                  }`}
-                >
-                  {qm.short} {qm.prob}%
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Over/Under Quick-Add Strip */}
-          <div className="grid grid-cols-5 gap-1.5">
-            {ouQuickRow.map(qm => {
-              const selected = activeLeg?.market === qm.market;
-              return (
-                <button
-                  key={qm.market}
-                  type="button"
-                  onClick={e => {
-                    e.stopPropagation();
-                    onToggleLeg(buildLegFromMatch(match, qm.market));
-                  }}
-                  className={`flat-press py-1.5 px-1 rounded-full text-center font-mono text-[11px] font-bold tabular-nums cursor-pointer transition-colors ${
-                    selected
-                      ? 'bg-[#AEFF00] text-[#0A0C08]'
-                      : isFeatured
-                      ? 'bg-[#1E2517] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white border border-[#2C3822]'
-                      : 'bg-[#22271D] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white'
-                  }`}
-                >
-                  {qm.short} {qm.prob}%
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      </div>
-    );
+  const cycleSpotlight = (delta: number) => {
+    const pool = filteredMatches.length > 0 ? filteredMatches : matches;
+    if (pool.length <= 1) return;
+    const currentIdx = pool.findIndex(m => m.id === featuredPrimary?.id);
+    const baseIdx = currentIdx >= 0 ? currentIdx : 0;
+    const nextIdx = (baseIdx + delta + pool.length) % pool.length;
+    setSpotlightId(pool[nextIdx].id);
   };
+
+  const featuredPrimary = spotlightMatch || matches[0] || null;
+  const featuredSecondary = useMemo(() => {
+    const pool = filteredMatches.length > 1 ? filteredMatches : matches;
+    if (!featuredPrimary) return null;
+    const idx = pool.findIndex(m => m.id === featuredPrimary.id);
+    if (idx >= 0 && pool.length > 1) {
+      return pool[(idx + 1) % pool.length];
+    }
+    return pool.find(m => m.id !== featuredPrimary.id) || null;
+  }, [filteredMatches, matches, featuredPrimary]);
 
   return (
     <div className="space-y-8 animate-flat-reveal">
@@ -316,54 +176,102 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
           {leagues.map(l => {
             const active = selectedLeague === l.name;
-            const displayName = formatLeagueDisplayName(l.name);
             return (
               <button
                 key={l.name}
                 type="button"
                 onClick={() => setSelectedLeague(l.name)}
-                className={`flat-press flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                title={formatLeagueDisplayName(l.name)}
+                className={`flat-press p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
-                    ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.22)]'
-                    : 'bg-[#151912]/85 backdrop-blur-md text-[#9AA293] border-white/10 hover:border-white/20 hover:text-white'
+                    ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)]'
+                    : 'bg-[#151912]/85 backdrop-blur-md border-white/10 hover:border-white/20'
                 }`}
               >
-                <LeagueEmblem league={l.name} size="md" />
-                <span>{displayName}</span>
+                <LeagueEmblem league={l.name} size="lg" />
               </button>
             );
           })}
         </div>
       </section>
 
-      {/* Automated Pre-Match Poster Engine (Football-Data.org + Localized Timezone + Canvas PNG Export) */}
-      <PreMatchPosterHero />
-
-      {/* Main Above-the-Fold: Top Events */}
-      <section className="space-y-4">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="font-sport text-xl font-bold text-white">Top Events</h2>
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedLeague('ALL');
-              setSelectedDate('ALL');
-              setOutcomeFilter('ALL');
-            }}
-            className="text-xs font-medium text-[#8E9587] hover:text-[#AEFF00] cursor-pointer transition-colors"
-          >
-            View All
-          </button>
+      {/* Featured Row: Pre-Match Poster + Top Events Stacked Falling Deck */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+        <div className="xl:col-span-7">
+          <PreMatchPosterHero />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {renderTopEventCard(featuredPrimary, true)}
-          {renderTopEventCard(featuredSecondary, false)}
-        </div>
-      </section>
+        {/* Main Above-the-Fold: Top Events (Stacked Falling Cards) */}
+        <section className="xl:col-span-5 space-y-3.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="font-sport text-2xl font-bold text-white tracking-tight">Top Events</h2>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => cycleSpotlight(-1)}
+                  aria-label="Previous top event"
+                  className="w-8 h-8 rounded-full bg-[#151812] border border-[#262B20] text-[#C8CEC0] hover:text-[#AEFF00] hover:border-[#AEFF00]/50 flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cycleSpotlight(1)}
+                  aria-label="Next top event"
+                  className="w-8 h-8 rounded-full bg-[#151812] border border-[#262B20] text-[#C8CEC0] hover:text-[#AEFF00] hover:border-[#AEFF00]/50 flex items-center justify-center cursor-pointer transition-colors"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedLeague('ALL');
+                  setSelectedDate('ALL');
+                  setOutcomeFilter('ALL');
+                  predictionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="text-xs font-semibold text-[#C8CEC0] hover:text-[#AEFF00] cursor-pointer transition-colors whitespace-nowrap"
+              >
+                View All
+              </button>
+            </div>
+          </div>
+
+          <div className="relative isolate flex flex-col">
+            {featuredPrimary && (
+              <EventMatchCard
+                key={`top-primary-${featuredPrimary.id}`}
+                match={featuredPrimary}
+                variant="featured"
+                showBottomDip={Boolean(featuredSecondary)}
+                zIndex={20}
+                animationDelayMs={0}
+                slipLegs={slipLegs}
+                onToggleLeg={onToggleLeg}
+                onOpenMatch={setExpandedMatch}
+              />
+            )}
+            {featuredSecondary && (
+              <EventMatchCard
+                key={`top-secondary-${featuredSecondary.id}`}
+                match={featuredSecondary}
+                variant="stacked-dark"
+                isUnderOverlap={Boolean(featuredPrimary)}
+                zIndex={10}
+                animationDelayMs={75}
+                slipLegs={slipLegs}
+                onToggleLeg={onToggleLeg}
+                onOpenMatch={setExpandedMatch}
+              />
+            )}
+          </div>
+        </section>
+      </div>
 
       {/* Live Score, Search Pill, 7-Day Date Scroller & Match Cards */}
-      <section className="space-y-5 pt-2">
+      <section ref={predictionsSectionRef} className="space-y-5 pt-2">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <h2 className="font-sport text-2xl font-bold text-white">Match Predictions</h2>
 
@@ -469,160 +377,18 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
           <MatchCardsSkeleton count={6} />
         ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredMatches.slice(0, visibleCount).map(m => {
-            const mkts = computeMatchMarkets(m);
-            const activeLeg = slipLegs.find(l => l.matchId === m.id);
-            const isSpotlit = spotlightMatch?.id === m.id;
-            const bestProb = Math.max(mkts.over15, mkts.under35, mkts.dc1X, mkts.dcX2);
-
-            return (
-              <article
-                key={m.id}
-                onClick={() => setExpandedMatch(m)}
-                className={`flat-hover-lift bg-[#151812] border rounded-[26px] p-5 flex flex-col justify-between gap-3.5 cursor-pointer transition-colors ${
-                  activeLeg
-                    ? 'border-[#AEFF00]'
-                    : isSpotlit
-                    ? 'border-white/30 hover:border-[#AEFF00]/60'
-                    : 'border-[#262B20] hover:border-[#AEFF00]/60'
-                }`}
-              >
-                {/* Top Metadata (League emblem + League name) */}
-                <div className="flex items-center justify-between text-[11px] text-[#8E9587]">
-                  <div className="flex items-center gap-1.5 truncate">
-                    <LeagueEmblem league={m.league} size="sm" />
-                    <span className="font-semibold text-white truncate">{m.league}</span>
-                  </div>
-                  <span className="text-[10px] font-mono font-medium text-[#6D7466] uppercase tracking-wider">
-                    {m.date}
-                  </span>
-                </div>
-
-                {/* Teams Row (center score block removed per user selection) */}
-                <div className="flex items-center justify-between gap-3 py-1">
-                  <div className="flex items-center gap-2 min-w-0 flex-1">
-                    <ClubCrest name={m.homeTeam} size="md" variant="home" />
-                    <div className="min-w-0">
-                      <div className="font-sport text-xs font-bold text-white truncate">
-                        {getTeamShortCode(m.homeTeam)}
-                      </div>
-                      <div className="text-[11px] text-[#8E9587] truncate">{m.homeTeam}</div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-end gap-2 min-w-0 flex-1 text-right">
-                    <div className="min-w-0">
-                      <div className="font-sport text-xs font-bold text-white truncate">
-                        {getTeamShortCode(m.awayTeam)}
-                      </div>
-                      <div className="text-[11px] text-[#8E9587] truncate">{m.awayTeam}</div>
-                    </div>
-                    <ClubCrest name={m.awayTeam} size="md" variant="away" />
-                  </div>
-                </div>
-
-                {/* 1X2 Quick Row with % */}
-                <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono tabular-nums">
-                  {(
-                    [
-                      { mkt: 'HOME_WIN', label: '1 · Home', prob: mkts.homeWin },
-                      { mkt: 'DRAW', label: 'X · Draw', prob: mkts.draw },
-                      { mkt: 'AWAY_WIN', label: '2 · Away', prob: mkts.awayWin },
-                    ] as const
-                  ).map(btn => {
-                    const sel = activeLeg?.market === btn.mkt;
-                    return (
-                      <button
-                        key={btn.mkt}
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          onToggleLeg(buildLegFromMatch(m, btn.mkt));
-                        }}
-                        className={`flat-press py-1.5 px-2 rounded-xl border flex items-center justify-between cursor-pointer ${
-                          sel
-                            ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                            : 'bg-[#0E110B] text-[#C8CEC0] border-[#262B20] hover:border-[#AEFF00]'
-                        }`}
-                      >
-                        <span className="font-bold">{btn.label}</span>
-                        <span className={sel ? 'text-[#0A0C08]' : 'text-[#AEFF00] font-bold'}>
-                          {btn.prob}%
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Double Chance Row (1X, X2, 12) with % */}
-                <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono tabular-nums">
-                  {(
-                    [
-                      { mkt: 'DC_1X', label: 'DC 1X', prob: mkts.dc1X },
-                      { mkt: 'DC_X2', label: 'DC X2', prob: mkts.dcX2 },
-                      { mkt: 'DC_12', label: 'DC 12', prob: mkts.dc12 },
-                    ] as const
-                  ).map(btn => {
-                    const sel = activeLeg?.market === btn.mkt;
-                    return (
-                      <button
-                        key={btn.mkt}
-                        type="button"
-                        onClick={e => {
-                          e.stopPropagation();
-                          onToggleLeg(buildLegFromMatch(m, btn.mkt));
-                        }}
-                        className={`flat-press py-1.5 px-2 rounded-xl border flex items-center justify-between cursor-pointer ${
-                          sel
-                            ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                            : 'bg-[#0E110B] text-[#C8CEC0] border-[#262B20] hover:border-[#AEFF00]'
-                        }`}
-                      >
-                        <span className="font-bold">{btn.label}</span>
-                        <span className={sel ? 'text-[#0A0C08]' : 'text-white font-bold'}>
-                          {btn.prob}%
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Bottom Strip (Model vs Market EV + Rest + 31 Markets / 3-Pillar Breakdown cue) */}
-                <div className="pt-2 border-t border-[#262B20] flex items-center justify-between gap-2 text-xs">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex -space-x-2 shrink-0">
-                      <ClubCrest name={m.homeTeam} size="xs" variant="home" />
-                      <ClubCrest name={m.awayTeam} size="xs" variant="away" />
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full bg-[#AEFF00] text-[#0A0C08] font-mono text-[11px] font-extrabold tabular-nums shrink-0">
-                      {bestProb}%
-                    </span>
-                    <span className="text-[11px] text-[#8E9587] truncate font-mono tabular-nums">
-                      {(() => {
-                        const maxEdge = Math.round(
-                          Math.max(
-                            mkts.homeWin - 100 / Math.max(1.05, m.odds.home || 2.2),
-                            mkts.draw - 100 / Math.max(1.05, m.odds.draw || 3.4),
-                            mkts.awayWin - 100 / Math.max(1.05, m.odds.away || 3.4)
-                          ) * 10
-                        ) / 10;
-                        if (maxEdge >= 3) return `+${maxEdge}% EV`;
-                        if (m.pillarContext?.homeRestDays) {
-                          return `${m.pillarContext.homeRestDays}d vs ${m.pillarContext.awayRestDays ?? 7}d`;
-                        }
-                        return `λ ${m.homeGoalsPred}–${m.awayGoalsPred}`;
-                      })()}
-                    </span>
-                  </div>
-
-                  <span className="font-mono text-[11px] font-semibold text-[#AEFF00] shrink-0 flex items-center gap-0.5">
-                    Analyst &amp; 31 Mkts
-                    <ChevronRight className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-              </article>
-            );
-          })}
+          {filteredMatches.slice(0, visibleCount).map((m, idx) => (
+            <EventMatchCard
+              key={`${m.id}-${selectedLeague}-${selectedDate}-${outcomeFilter}`}
+              match={m}
+              variant="grid"
+              showExtendedMarkets={true}
+              animationDelayMs={Math.min(idx * 35, 245)}
+              slipLegs={slipLegs}
+              onToggleLeg={onToggleLeg}
+              onOpenMatch={setExpandedMatch}
+            />
+          ))}
         </div>
         )}
 

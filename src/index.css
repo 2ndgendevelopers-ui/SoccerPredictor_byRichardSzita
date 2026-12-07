@@ -82,6 +82,36 @@
   transform: translateY(-2px);
 }
 
+@keyframes cardFallIn {
+  0% {
+    opacity: 0;
+    transform: translateY(-18px) scale(0.985);
+  }
+  68% {
+    opacity: 1;
+    transform: translateY(3px) scale(1.002);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-card-fall {
+  animation: cardFallIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-card-fall,
+  .animate-flat-reveal {
+    animation: none !important;
+  }
+  .flat-press,
+  .flat-hover-lift {
+    transition: none !important;
+  }
+}
+
 /* User-Requested Premier League CSS Loader */
 .loader {
   width: fit-content;

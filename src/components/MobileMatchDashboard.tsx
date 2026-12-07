@@ -1,14 +1,15 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   Search,
   SlidersHorizontal,
   ChevronLeft,
+  ChevronRight,
   Calendar,
 } from 'lucide-react';
-import type { Match, SlipLeg, SlipMarket, Team } from '../types/predictor';
-import { computeMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
-import { getTeamShortCode, formatLeagueDisplayName } from '../utils/teamMedia';
-import { ClubCrest, LeagueEmblem } from './SportsVisuals';
+import type { Match, SlipLeg, Team } from '../types/predictor';
+import { formatLeagueDisplayName } from '../utils/teamMedia';
+import { LeagueEmblem } from './SportsVisuals';
+import { EventMatchCard } from './EventMatchCard';
 import { PreMatchPosterHero } from './PreMatchPosterHero';
 import { MatchMarketsModal } from './MatchMarketsModal';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
@@ -47,9 +48,10 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'UPCOMING' | 'VALUE'>('ALL');
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [visibleCount, setVisibleCount] = useState<number>(20);
+  const [spotlightIdx, setSpotlightIdx] = useState<number>(0);
   const [expandedMatch, setExpandedMatch] = useState<Match | null>(null);
 
-  const liveScoreRef = useRef<HTMLElement | null>(null);
+  const liveScoreRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   const upcomingCount = useMemo(
@@ -89,6 +91,15 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
     });
   }, [matches, selectedLeague, selectedDate, searchQuery, outcomeFilter]);
 
+  const topPool = filteredMatches.length > 0 ? filteredMatches : matches;
+  const featuredPrimary = topPool.length > 0 ? topPool[spotlightIdx % topPool.length] : null;
+  const featuredSecondary = topPool.length > 1 ? topPool[(spotlightIdx + 1) % topPool.length] : null;
+
+  const cycleSpotlight = (delta: number) => {
+    if (topPool.length <= 1) return;
+    setSpotlightIdx(prev => (prev + delta + topPool.length) % topPool.length);
+  };
+
   return (
     <div className="space-y-7 pb-8 animate-flat-reveal">
       {/* ==================== SLIDE 1: GREETING, HERO HEADLINE & AUTOMATED PRE-MATCH POSTER ==================== */}
@@ -119,20 +130,19 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
 
           {leagues.map(l => {
             const active = selectedLeague === l.name;
-            const displayName = formatLeagueDisplayName(l.name);
             return (
               <button
                 key={l.name}
                 type="button"
                 onClick={() => setSelectedLeague(l.name)}
-                className={`flat-press flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] transition-all ${
+                title={formatLeagueDisplayName(l.name)}
+                className={`flat-press p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
-                    ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.22)]'
-                    : 'bg-[#151912]/85 backdrop-blur-md text-[#9AA293] border-white/10 hover:border-white/20'
+                    ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)]'
+                    : 'bg-[#151912]/85 backdrop-blur-md border-white/10 hover:border-white/20'
                 }`}
               >
-                <LeagueEmblem league={l.name} size="md" />
-                <span>{displayName}</span>
+                <LeagueEmblem league={l.name} size="lg" />
               </button>
             );
           })}
@@ -144,29 +154,77 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         </div>
       </section>
 
-      {/* ==================== SLIDE 2: LIVE SCORE, SEARCH, 7-DAY SCROLLER & CARDS ==================== */}
-      <section ref={liveScoreRef} className="space-y-4 pt-1">
-        {/* Slide 2 Header Row */}
-        <div className="flex items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setSelectedDate('ALL');
-              setSelectedLeague('ALL');
-              setSearchQuery('');
-              setOutcomeFilter('ALL');
-            }}
-            aria-label="Reset matchday filters"
-            className="w-10 h-10 rounded-full bg-[#151812] border border-[#262B20] text-white flex items-center justify-center cursor-pointer"
-          >
-            <ChevronLeft className="w-4 h-4" />
-          </button>
+      {/* ==================== TOP EVENTS: STACKED FALLING CARDS ==================== */}
+      {featuredPrimary && (
+        <section className="space-y-3.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="font-sport text-2xl font-bold text-white tracking-tight">Top Events</h2>
+            <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => cycleSpotlight(-1)}
+                  aria-label="Previous top event"
+                  className="w-8 h-8 rounded-full bg-[#151812] border border-[#262B20] text-[#C8CEC0] active:text-[#AEFF00] flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => cycleSpotlight(1)}
+                  aria-label="Next top event"
+                  className="w-8 h-8 rounded-full bg-[#151812] border border-[#262B20] text-[#C8CEC0] active:text-[#AEFF00] flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedLeague('ALL');
+                  setSelectedDate('ALL');
+                  setOutcomeFilter('ALL');
+                  liveScoreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }}
+                className="text-xs font-semibold text-[#C8CEC0] hover:text-[#AEFF00] cursor-pointer whitespace-nowrap"
+              >
+                View All
+              </button>
+            </div>
+          </div>
 
-          <h2 className="font-sport text-lg font-bold text-white tracking-tight">Live Score</h2>
-        </div>
+          <div className="relative isolate flex flex-col">
+            <EventMatchCard
+              key={`mob-top-primary-${featuredPrimary.id}`}
+              match={featuredPrimary}
+              variant="featured"
+              showBottomDip={Boolean(featuredSecondary)}
+              zIndex={20}
+              animationDelayMs={0}
+              slipLegs={slipLegs}
+              onToggleLeg={onToggleLeg}
+              onOpenMatch={setExpandedMatch}
+            />
+            {featuredSecondary && (
+              <EventMatchCard
+                key={`mob-top-secondary-${featuredSecondary.id}`}
+                match={featuredSecondary}
+                variant="stacked-dark"
+                isUnderOverlap={true}
+                zIndex={10}
+                animationDelayMs={75}
+                slipLegs={slipLegs}
+                onToggleLeg={onToggleLeg}
+                onOpenMatch={setExpandedMatch}
+              />
+            )}
+          </div>
+        </section>
+      )}
 
+      {/* ==================== SLIDE 2: SEARCH, 7-DAY SCROLLER & STACKED MATCH CARDS ==================== */}
         {/* Slide 2 Search Team Bar + Filter Toggle */}
-        <div className="flex items-center gap-2.5">
+        <div ref={liveScoreRef} className="flex items-center gap-2.5 pt-1">
           <div className="relative flex-1">
             <Search className="w-4 h-4 absolute left-4 top-3.5 text-[#8E9587]" />
             <input
@@ -261,20 +319,19 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
           {leagues.map(l => {
             const active = selectedLeague === l.name;
-            const displayName = formatLeagueDisplayName(l.name);
             return (
               <button
                 key={l.name}
                 type="button"
                 onClick={() => setSelectedLeague(active ? 'ALL' : l.name)}
-                className={`flat-press flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full border text-xs font-bold uppercase tracking-wide whitespace-nowrap shrink-0 cursor-pointer transition-all ${
+                title={formatLeagueDisplayName(l.name)}
+                className={`flat-press p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
-                    ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.22)]'
-                    : 'bg-[#151912]/85 backdrop-blur-md text-[#9AA293] border-white/10 hover:border-white/20 hover:text-white'
+                    ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)]'
+                    : 'bg-[#151912]/85 backdrop-blur-md border-white/10 hover:border-white/20'
                 }`}
               >
-                <LeagueEmblem league={l.name} size="md" />
-                <span>{displayName}</span>
+                <LeagueEmblem league={l.name} size="lg" />
               </button>
             );
           })}
@@ -290,139 +347,25 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         {matches.length === 0 || (isSyncing && filteredMatches.length === 0) ? (
           <MatchCardsSkeleton count={4} compact />
         ) : (
-        <div className="space-y-3.5">
-          {filteredMatches.slice(0, visibleCount).map(m => {
-            const mkts = computeMatchMarkets(m);
-            const activeLeg = slipLegs.find(l => l.matchId === m.id);
-
-            const topQuickRow: { market: SlipMarket; short: string; prob: number }[] = [
-              { market: 'HOME_WIN', short: '1', prob: mkts.homeWin },
-              { market: 'DRAW', short: 'X', prob: mkts.draw },
-              { market: 'AWAY_WIN', short: '2', prob: mkts.awayWin },
-              { market: 'DC_1X', short: '1X', prob: mkts.dc1X },
-              { market: 'DC_X2', short: 'X2', prob: mkts.dcX2 },
-              { market: 'DC_12', short: '12', prob: mkts.dc12 },
-            ];
-
-            const ouQuickRow: { market: SlipMarket; short: string; prob: number }[] = [
-              { market: 'OVER_05', short: 'O0.5', prob: mkts.over05 },
-              { market: 'OVER_15', short: 'O1.5', prob: mkts.over15 },
-              { market: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
-              { market: 'UNDER_25', short: 'U2.5', prob: mkts.under25 },
-              { market: 'UNDER_35', short: 'U3.5', prob: mkts.under35 },
-            ];
-
-            return (
-              <article
-                key={m.id}
-                onClick={() => setExpandedMatch(m)}
-                className={`bg-[#151812] border rounded-[26px] p-4 space-y-3 cursor-pointer transition-colors ${
-                  activeLeg ? 'border-[#AEFF00]' : 'border-[#262B20] active:border-[#AEFF00]'
-                }`}
-              >
-                {/* Top Row: League & Status Pill */}
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <LeagueEmblem league={m.league} size="sm" />
-                    <span className="font-sport text-sm font-bold truncate text-white">
-                      {formatLeagueDisplayName(m.league)}
-                    </span>
-                  </div>
-                  <span className="px-3 py-1 rounded-full text-[11px] font-bold shrink-0 bg-[#AEFF00]/12 text-[#AEFF00] border border-[#AEFF00]/30 tabular-nums">
-                    Upcoming
-                  </span>
-                </div>
-
-                {/* Center Matchup: Home Crest — Match Info — Away Crest */}
-                <div className="grid grid-cols-3 items-center gap-3 my-3">
-                  <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
-                    <ClubCrest name={m.homeTeam} size="lg" variant="home" />
-                    <span className="font-sport text-xs font-bold tracking-tight line-clamp-1 text-white">
-                      {getTeamShortCode(m.homeTeam)}
-                    </span>
-                    <span className="text-[10px] text-[#8E9587] truncate max-w-full">
-                      {m.homeTeam}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col items-center justify-center text-center gap-0.5">
-                    <span className="text-[10px] font-mono font-medium text-[#8E9587] tabular-nums">
-                      {m.date}
-                    </span>
-                    <span className="font-sport text-lg font-extrabold tracking-wide text-white">
-                      VS
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
-                    <ClubCrest name={m.awayTeam} size="lg" variant="away" />
-                    <span className="font-sport text-xs font-bold tracking-tight line-clamp-1 text-white">
-                      {getTeamShortCode(m.awayTeam)}
-                    </span>
-                    <span className="text-[10px] text-[#8E9587] truncate max-w-full">
-                      {m.awayTeam}
-                    </span>
-                  </div>
-                </div>
-
-                {/* 1X2 & Double Chance Quick-Add Strip (Smooth Scroll with Fade Edge - No Clipping) */}
-                <div className="space-y-1.5 pt-1">
-                  <div className="relative">
-                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 px-0.5">
-                      {topQuickRow.map(qm => {
-                        const selected = activeLeg?.market === qm.market;
-                        return (
-                          <button
-                            key={qm.market}
-                            type="button"
-                            onClick={e => {
-                              e.stopPropagation();
-                              onToggleLeg(buildLegFromMatch(m, qm.market));
-                            }}
-                            className={`flat-press shrink-0 px-2.5 py-1.5 rounded-full text-center font-mono text-[11px] font-bold tabular-nums whitespace-nowrap cursor-pointer transition-colors ${
-                              selected
-                                ? 'bg-[#AEFF00] text-[#0A0C08]'
-                                : 'bg-[#22271D] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white border border-white/5'
-                            }`}
-                          >
-                            {qm.short} {qm.prob}%
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="pointer-events-none absolute right-0 inset-y-0 w-6 bg-gradient-to-l from-[#151812] to-transparent" />
-                  </div>
-
-                  {/* Over/Under Quick-Add Strip (Smooth Scroll with Fade Edge - No Clipping) */}
-                  <div className="relative">
-                    <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none py-0.5 px-0.5">
-                      {ouQuickRow.map(qm => {
-                        const selected = activeLeg?.market === qm.market;
-                        return (
-                          <button
-                            key={qm.market}
-                            type="button"
-                            onClick={e => {
-                              e.stopPropagation();
-                              onToggleLeg(buildLegFromMatch(m, qm.market));
-                            }}
-                            className={`flat-press shrink-0 px-2.5 py-1.5 rounded-full text-center font-mono text-[11px] font-bold tabular-nums whitespace-nowrap cursor-pointer transition-colors ${
-                              selected
-                                ? 'bg-[#AEFF00] text-[#0A0C08]'
-                                : 'bg-[#22271D] hover:bg-[#AEFF00] hover:text-[#0A0C08] text-white border border-white/5'
-                            }`}
-                          >
-                            {qm.short} {qm.prob}%
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div className="pointer-events-none absolute right-0 inset-y-0 w-6 bg-gradient-to-l from-[#151812] to-transparent" />
-                  </div>
-                </div>
-              </article>
-            );
-          })}
+        <div className="relative isolate flex flex-col">
+          {(() => {
+            const visibleSlice = filteredMatches.slice(0, visibleCount);
+            return visibleSlice.map((m, idx) => (
+              <EventMatchCard
+                key={`mob-${m.id}-${selectedLeague}-${selectedDate}-${outcomeFilter}`}
+                match={m}
+                variant="grid"
+                showExtendedMarkets={true}
+                showBottomDip={idx < visibleSlice.length - 1}
+                isUnderOverlap={idx > 0}
+                zIndex={visibleSlice.length - idx + 1}
+                animationDelayMs={Math.min(idx * 40, 240)}
+                slipLegs={slipLegs}
+                onToggleLeg={onToggleLeg}
+                onOpenMatch={setExpandedMatch}
+              />
+            ));
+          })()}
         </div>
         )}
 
@@ -437,7 +380,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             </button>
           </div>
         )}
-      </section>
+
 
       <MatchMarketsModal
         match={expandedMatch}

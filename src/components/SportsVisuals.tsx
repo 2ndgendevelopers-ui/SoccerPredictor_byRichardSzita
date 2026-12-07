@@ -39,7 +39,7 @@ export const MascotIcon: React.FC<MascotIconProps> = ({ size = 'md', className =
 
 interface ClubCrestProps {
   name: string;
-  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl';
   variant?: 'home' | 'away';
   onLight?: boolean;
 }
@@ -56,25 +56,34 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
   const code = getTeamShortCode(name).slice(0, 3);
 
   const dims =
-    size === 'xl'
-      ? 'w-14 h-14 text-sm'
+    size === '2xl'
+      ? 'w-20 h-20 sm:w-[88px] sm:h-[88px] text-base'
+      : size === 'xl'
+      ? 'w-[72px] h-[72px] sm:w-20 sm:h-20 text-sm'
       : size === 'lg'
-      ? 'w-12 h-12 text-xs'
+      ? 'w-14 h-14 sm:w-16 sm:h-16 text-xs'
       : size === 'sm'
-      ? 'w-8 h-8 text-[10px]'
+      ? 'w-10 h-10 text-[10px]'
       : size === 'xs'
-      ? 'w-6 h-6 text-[9px]'
-      : 'w-10 h-10 text-xs';
+      ? 'w-8 h-8 text-[9px]'
+      : 'w-12 h-12 text-xs';
 
-  const pad = size === 'xs' ? 'p-0.5' : size === 'sm' ? 'p-1' : 'p-1.5';
+  const pad =
+    size === 'xs'
+      ? 'p-0.5'
+      : size === 'sm'
+      ? 'p-1'
+      : size === '2xl' || size === 'xl'
+      ? 'p-1'
+      : 'p-1.5';
 
   if (crestUrl && !imgFailed) {
     return (
       <div
         className={`${dims} ${pad} relative rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden select-none ${
           onLight
-            ? 'bg-white/95 border border-black/10 shadow-sm'
-            : 'bg-[#1F241A] border border-white/10'
+            ? 'bg-white/95 border border-black/15 shadow-[0_6px_16px_rgba(0,0,0,0.14)]'
+            : 'bg-[#1D2218] border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.35)]'
         }`}
       >
         {!imgLoaded && (
@@ -116,14 +125,21 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
 
 interface LeagueEmblemProps {
   league: string;
-  size?: 'sm' | 'md';
+  size?: 'sm' | 'md' | 'lg' | 'xl';
 }
 
 export const LeagueEmblem: React.FC<LeagueEmblemProps> = ({ league, size = 'sm' }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
   const logoUrl = getLeagueLogoUrl(league);
-  const dims = size === 'md' ? 'w-7 h-7 p-1' : 'w-5 h-5 p-0.5';
+  const dims =
+    size === 'xl'
+      ? 'w-10 h-10 p-1.5'
+      : size === 'lg'
+      ? 'w-8 h-8 p-1'
+      : size === 'md'
+      ? 'w-7 h-7 p-1'
+      : 'w-6 h-6 p-0.5';
 
   if (!logoUrl || imgFailed) {
     return (
@@ -134,7 +150,7 @@ export const LeagueEmblem: React.FC<LeagueEmblemProps> = ({ league, size = 'sm' 
   }
 
   return (
-    <span className={`${dims} relative rounded-full bg-white inline-flex items-center justify-center overflow-hidden shrink-0`}>
+    <span className={`${dims} relative rounded-full bg-white inline-flex items-center justify-center overflow-hidden shrink-0 shadow-sm`}>
       {!imgLoaded && (
         <span className="absolute inset-0 rounded-full skeleton-shimmer" aria-hidden="true" />
       )}

@@ -230,10 +230,6 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
       <div className="bg-[#151812] border border-[#262B20] rounded-[28px] p-5 sm:p-6 space-y-5">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#262B20] pb-4">
           <div>
-            <h2 className="font-sport text-2xl font-bold text-white tracking-tight flex items-center gap-2">
-              <Database className="w-5 h-5 text-[#AEFF00]" />
-              Live Data Hub
-            </h2>
             <p className="text-xs text-[#8E9587] mt-0.5">
               Pulls historical stats, xG, and bookmaker odds from open-matchday / Football-Data.co.uk and schedules from ESPN with standardized team mapping.
             </p>
@@ -417,25 +413,24 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
                 className="flat-hover-lift bg-[#0E110B] border border-[#262B20] rounded-2xl p-4 space-y-2.5"
               >
                 <div className="flex items-center justify-between text-xs text-[#8E9587]">
-                  <div className="flex items-center gap-1.5">
-                    <LeagueEmblem league={m.league} size="sm" />
-                    <span className="font-semibold text-[#AEFF00]">{m.league}</span>
+                  <div className="flex items-center gap-1.5" title={m.league}>
+                    <LeagueEmblem league={m.league} size="lg" />
                   </div>
                   <span className="font-mono tabular-nums">{m.date}</span>
                 </div>
                 <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <ClubCrest name={m.homeTeam} size="sm" variant="home" />
-                    <span className="font-sport text-base font-bold text-white truncate">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <ClubCrest name={m.homeTeam} size="lg" variant="home" />
+                    <span className="font-sport text-sm font-bold text-white truncate">
                       {m.homeTeam}
                     </span>
                   </div>
                   <span className="font-sport text-xs text-[#AEFF00] font-bold">VS</span>
-                  <div className="flex items-center gap-1.5 min-w-0">
-                    <span className="font-sport text-base font-bold text-white truncate">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="font-sport text-sm font-bold text-white truncate text-right">
                       {m.awayTeam}
                     </span>
-                    <ClubCrest name={m.awayTeam} size="sm" variant="away" />
+                    <ClubCrest name={m.awayTeam} size="lg" variant="away" />
                   </div>
                 </div>
                 <div className="flex items-center justify-between text-xs text-[#8E9587] pt-2 border-t border-[#262B20] font-mono tabular-nums">
