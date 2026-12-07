@@ -207,21 +207,6 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
         </div>
 
         <div className="space-y-2.5">
-          <div className="flex items-center justify-between text-xs">
-            <span className="text-white font-semibold">
-              Select Leagues ({selectedLeagues.length} active)
-            </span>
-            <label className="flex items-center gap-2 text-[#8E9587] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={noCache}
-                onChange={e => setNoCache(e.target.checked)}
-                className="accent-[#AEFF00] rounded"
-              />
-              <span>Bypass TTL Cache</span>
-            </label>
-          </div>
-
           <div className="flex flex-wrap gap-1.5">
             {leaguesConfig.map(l => {
               const active = selectedLeagues.includes(l.key);

@@ -122,40 +122,31 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
   return (
     <div className="space-y-8 animate-flat-reveal">
-      {/* Screen 1 Hero Header + Sport/League Pill Strip */}
+      {/* Screen 1 Metric Strip + Sport/League Pill Strip */}
       <section className="space-y-4">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <h1 className="font-sport text-3xl sm:text-5xl text-white leading-[1.08] tracking-tight">
-              <span className="font-light text-[#C8CEC0] block">Choose your</span>
-              <span className="font-bold italic">Favorite game</span>
-            </h1>
+        {/* Compact Metric Strip */}
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+          <div className="bg-[#151812] border border-[#262B20] rounded-2xl px-4 py-2.5">
+            <div className="text-[#8E9587]">Fixtures</div>
+            <div className="font-sport text-xl font-bold text-white tabular-nums">
+              {matches.length.toLocaleString()}
+              <span className="text-[11px] font-mono text-[#AEFF00] ml-1.5">
+                {upcomingCount} next
+              </span>
+            </div>
           </div>
-
-          {/* Compact Metric Strip */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-            <div className="bg-[#151812] border border-[#262B20] rounded-2xl px-4 py-2.5">
-              <div className="text-[#8E9587]">Fixtures</div>
-              <div className="font-sport text-xl font-bold text-white tabular-nums">
-                {matches.length.toLocaleString()}
-                <span className="text-[11px] font-mono text-[#AEFF00] ml-1.5">
-                  {upcomingCount} next
-                </span>
-              </div>
+          <div className="bg-[#151812] border border-[#262B20] rounded-2xl px-4 py-2.5">
+            <div className="text-[#8E9587]">Active Leagues</div>
+            <div className="font-sport text-xl font-bold text-[#AEFF00] tabular-nums">
+              {leagues.length}
+              <span className="text-[11px] font-mono text-[#8E9587] ml-1.5">
+                Competitions
+              </span>
             </div>
-            <div className="bg-[#151812] border border-[#262B20] rounded-2xl px-4 py-2.5">
-              <div className="text-[#8E9587]">Active Leagues</div>
-              <div className="font-sport text-xl font-bold text-[#AEFF00] tabular-nums">
-                {leagues.length}
-                <span className="text-[11px] font-mono text-[#8E9587] ml-1.5">
-                  Competitions
-                </span>
-              </div>
-            </div>
-            <div className="bg-[#151812] border border-[#262B20] rounded-2xl px-4 py-2.5">
-              <div className="text-[#8E9587]">Full Markets</div>
-              <div className="font-sport text-xl font-bold text-[#AEFF00]">31 Groups</div>
-            </div>
+          </div>
+          <div className="bg-[#151812] border border-[#262B20] rounded-2xl px-4 py-2.5">
+            <div className="text-[#8E9587]">Full Markets</div>
+            <div className="font-sport text-xl font-bold text-[#AEFF00]">31 Groups</div>
           </div>
         </div>
 

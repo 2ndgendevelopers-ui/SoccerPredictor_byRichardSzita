@@ -104,15 +104,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
 
   return (
     <div className="space-y-7 pb-8 animate-flat-reveal">
-      {/* ==================== SLIDE 1: GREETING, HERO HEADLINE & AUTOMATED PRE-MATCH POSTER ==================== */}
+      {/* ==================== SLIDE 1: LEAGUE PILLS & AUTOMATED PRE-MATCH POSTER ==================== */}
       <section className="space-y-4">
-
-        {/* Slide 1 Display Headline */}
-        <h1 className="font-sport text-3xl text-white leading-[1.08] tracking-tight pt-1">
-          <span className="font-light text-[#C8CEC0] block">Choose your</span>
-          <span className="font-bold italic">Favorite game</span>
-        </h1>
-
         {/* Slide 1 Horizontal Sport / League Selector Pills */}
         <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
           <button

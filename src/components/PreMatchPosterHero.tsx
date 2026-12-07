@@ -5,7 +5,6 @@ import {
   MapPin,
   ChevronLeft,
   ChevronRight,
-  Trophy,
 } from 'lucide-react';
 import type { Match, PosterFixture, PosterAspectRatio } from '../types/predictor';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
@@ -422,16 +421,6 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
 
   return (
     <section className="space-y-4 animate-flat-reveal">
-      {/* Top Section Toolbar */}
-      <div className="flex items-center justify-between gap-3 px-1">
-        <div className="flex items-center gap-2">
-          <Trophy className="w-5 h-5 text-[#AEFF00]" />
-          <h2 className="font-sport text-xl font-bold text-white tracking-tight">
-            Automated Pre-Match Poster
-          </h2>
-        </div>
-      </div>
-
       {/* Main Dynamic Pre-Match Poster Canvas */}
       <div className="w-full flex justify-center">
         {isLoading ? (
@@ -603,32 +592,6 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                     <span className="truncate">{activeFixture.venue}</span>
                   </div>
                 )}
-              </div>
-            </div>
-
-            {/* Poster Footer: Machine Learning Win Probabilities */}
-            <div className="relative z-10 px-5 py-3.5 bg-[#080B05]/95 border-t border-[#232B1A] flex items-center justify-center gap-2 text-xs font-mono tabular-nums">
-              <div className="flex items-center gap-3 text-white font-medium">
-                <span>
-                  {activeFixture.homeTeam.shortName}{' '}
-                  <strong className="text-[#AEFF00] font-black text-sm">
-                    {activeFixture.probabilities.homeWin}%
-                  </strong>
-                </span>
-                <span className="text-[#4E5646]">·</span>
-                <span>
-                  Draw{' '}
-                  <strong className="text-white font-bold text-sm">
-                    {activeFixture.probabilities.draw}%
-                  </strong>
-                </span>
-                <span className="text-[#4E5646]">·</span>
-                <span>
-                  {activeFixture.awayTeam.shortName}{' '}
-                  <strong className="text-[#AEFF00] font-black text-sm">
-                    {activeFixture.probabilities.awayWin}%
-                  </strong>
-                </span>
               </div>
             </div>
           </div>
