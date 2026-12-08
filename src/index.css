@@ -495,13 +495,13 @@
 
 /* Smoked Glass Tab Bar */
 .glass-tabs {
-  --tab-accent: var(--primary, #AEFF00); /* Uses your site's primary color, fallback crimson */
+  --tab-accent: var(--primary, #AEFF00);
   display: flex;
   align-items: stretch;
   gap: 0;
   padding: 4px 6px;
   border-radius: 16px;
-  background: rgba(24, 24, 28, 0.68);
+  background: rgba(24, 24, 28, 0.72);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -523,12 +523,12 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 10px 18px;
+  padding: 9px 14px;
   background: transparent;
   border: none;
-  color: rgba(255, 255, 255, 0.55);
-  font-weight: 500;
-  font-size: 0.9rem;
+  color: rgba(255, 255, 255, 0.58);
+  font-weight: 600;
+  font-size: 0.875rem;
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
@@ -549,7 +549,7 @@
 
 /* Hover state */
 .glass-tab:hover:not(.is-active):not([aria-selected="true"]) {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgba(255, 255, 255, 0.9);
   background: rgba(255, 255, 255, 0.03);
   border-radius: 10px;
 }
@@ -558,11 +558,11 @@
 .glass-tab.is-active,
 .glass-tab[aria-selected="true"] {
   color: #ffffff;
-  font-weight: 600;
+  font-weight: 700;
   border-radius: 12px;
   background: radial-gradient(
     85% 100% at 50% 100%,
-    color-mix(in srgb, var(--tab-accent) 28%, transparent) 0%,
+    color-mix(in srgb, var(--tab-accent) 24%, transparent) 0%,
     transparent 100%
   );
 }
@@ -581,6 +581,77 @@
   background: var(--tab-accent);
   box-shadow:
     0 0 8px var(--tab-accent),
-    0 0 18px color-mix(in srgb, var(--tab-accent) 70%, transparent);
+    0 0 16px color-mix(in srgb, var(--tab-accent) 60%, transparent);
 }
+
+/* Persistent 4-column Mobile Smoked Glass Tab Bar (All 4 tabs visible simultaneously) */
+.glass-tabs-mobile {
+  --tab-accent: var(--primary, #AEFF00);
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: stretch;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 14px;
+  background: rgba(20, 22, 18, 0.78);
+  backdrop-filter: blur(14px) saturate(140%);
+  -webkit-backdrop-filter: blur(14px) saturate(140%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow:
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1),
+    0 8px 20px rgba(0, 0, 0, 0.4);
+}
+
+.glass-tab-mobile {
+  position: relative;
+  min-height: 40px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 5px 4px;
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.6);
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.2s ease;
+}
+
+.glass-tab-mobile:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  top: 22%;
+  height: 56%;
+  width: 1px;
+  background: rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.glass-tab-mobile.is-active,
+.glass-tab-mobile[aria-selected="true"] {
+  color: #ffffff;
+  background: radial-gradient(
+    90% 100% at 50% 100%,
+    color-mix(in srgb, var(--tab-accent) 26%, transparent) 0%,
+    rgba(255, 255, 255, 0.03) 100%
+  );
+}
+
+.glass-tab-mobile.is-active::before,
+.glass-tab-mobile[aria-selected="true"]::before {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 60%;
+  height: 2.5px;
+  border-radius: 999px;
+  background: var(--tab-accent);
+  box-shadow: 0 0 8px var(--tab-accent);
+}
+
 

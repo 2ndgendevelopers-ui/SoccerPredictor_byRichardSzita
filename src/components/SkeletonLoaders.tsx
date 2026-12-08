@@ -179,7 +179,15 @@ export const TrackerSkeleton: React.FC = () => (
 );
 
 export const DataHubSkeleton: React.FC = () => (
-  <div className="space-y-4 py-2" aria-busy="true" aria-label="Syncing live match data">
+  <div
+    className="space-y-4 py-2"
+    aria-busy="true"
+    aria-label="Loading fixture data..."
+  >
+    <div className="bg-[#0E110B] border border-[#262B20] rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-[#AEFF00]">
+      <span className="w-2 h-2 rounded-full bg-[#AEFF00] animate-ping shrink-0" aria-hidden="true" />
+      <span>Loading fixture data...</span>
+    </div>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
       {Array.from({ length: 4 }).map((_, i) => (
         <div key={i} className="bg-[#0E110B] border border-[#262B20] rounded-2xl p-4 space-y-2">

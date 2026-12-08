@@ -161,7 +161,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 : 'bg-[#151812] text-[#8E9587] border-[#262B20] hover:text-white'
             }`}
           >
-            <span className="w-7 h-7 rounded-full bg-[#AEFF00] text-[#0A0C08] flex items-center justify-center font-bold text-[10px]">
+            <span className="w-7 h-7 rounded-full bg-[#1F2915] border border-[#AEFF00]/60 text-[#AEFF00] flex items-center justify-center font-bold text-[10px]">
               ALL
             </span>
             <span>All Leagues ({matches.length})</span>
@@ -237,14 +237,12 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
             </div>
           </div>
 
-          <div className="relative isolate flex flex-col">
+          <div className="flex flex-col gap-4">
             {featuredPrimary && (
               <EventMatchCard
                 key={`top-primary-${featuredPrimary.id}`}
                 match={featuredPrimary}
                 variant="featured"
-                showBottomDip={Boolean(featuredSecondary)}
-                zIndex={20}
                 animationDelayMs={0}
                 onOpenMatch={setExpandedMatch}
               />
@@ -254,8 +252,6 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 key={`top-secondary-${featuredSecondary.id}`}
                 match={featuredSecondary}
                 variant="stacked-dark"
-                isUnderOverlap={Boolean(featuredPrimary)}
-                zIndex={10}
                 animationDelayMs={75}
                 onOpenMatch={setExpandedMatch}
               />
@@ -287,7 +283,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
               title="Toggle filters"
               className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                 showFilters
-                  ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00]'
+                  ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/70'
                   : 'bg-[#151812] text-white border-[#262B20]'
               }`}
             >
@@ -349,8 +345,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   onClick={() => setOutcomeFilter(tab.id)}
                   className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border ${
                     outcomeFilter === tab.id
-                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.3)]'
-                      : 'bg-[#1D2218] text-[#8E9587] hover:text-white border-[#262B20]'
+                      ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75'
+                      : 'bg-[#0E110B] text-[#8E9587] hover:text-white border-[#262B20]'
                   }`}
                 >
                   {tab.label}

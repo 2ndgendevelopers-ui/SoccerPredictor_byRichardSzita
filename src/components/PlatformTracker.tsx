@@ -453,15 +453,19 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
         <>
           {/* 4 KPI Strip dynamically updating for currently selected market */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="bg-[#AEFF00] text-[#0A0C08] rounded-3xl p-4 sm:p-5">
-              <div className="text-xs font-bold text-[#2C3612]">
+            <div className="relative overflow-hidden bg-gradient-to-b from-[#171E12] to-[#131710] border border-[#AEFF00]/45 rounded-3xl p-4 sm:p-5">
+              <div
+                className="pointer-events-none absolute top-0 left-6 right-6 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#AEFF00]/75 to-transparent"
+                aria-hidden="true"
+              />
+              <div className="text-xs font-medium text-[#9AA293]">
                 {currentMarketMeta.shortLabel} · Won
               </div>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-sport text-3xl font-extrabold text-[#0A0C08] tabular-nums">
+                <span className="font-sport text-3xl font-extrabold text-[#AEFF00] tabular-nums">
                   {stats.won}
                 </span>
-                <span className="text-xs font-bold text-[#0A0C08]">won predictions</span>
+                <span className="text-xs text-[#C8CEC0]">won predictions</span>
               </div>
             </div>
 
@@ -567,20 +571,18 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setSelectedMarket(opt.id)}
                     className={`flat-press scroll-snap-item shrink-0 px-3.5 py-2 rounded-2xl border text-xs font-sport font-extrabold uppercase tracking-wide cursor-pointer transition-all flex items-center gap-2 ${
                       isSelected
-                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_15px_rgba(174,255,0,0.3)]'
-                        : 'bg-[#0E110B] text-[#C8CEC0] border-[#262B20] hover:border-[#AEFF00]/50 hover:text-white'
+                        ? 'bg-[#192112] text-white border-[#AEFF00]/80 shadow-[0_0_14px_rgba(174,255,0,0.14)]'
+                        : 'bg-[#0E110B] text-[#C8CEC0] border-[#262B20] hover:border-[#AEFF00]/40 hover:text-white'
                     }`}
                   >
-                    <IconComponent
-                      className={`w-3.5 h-3.5 ${isSelected ? 'text-[#0A0C08]' : 'text-[#AEFF00]'}`}
-                    />
+                    <IconComponent className="w-3.5 h-3.5 text-[#AEFF00]" />
                     <span>{opt.shortLabel}</span>
 
                     {/* Mini Hit Rate / Count Badge */}
                     <span
                       className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
                         isSelected
-                          ? 'bg-[#0A0C08] text-[#AEFF00]'
+                          ? 'bg-[#AEFF00] text-[#0A0C08]'
                           : 'bg-[#181D14] text-[#8E9587] border border-[#242D1C]'
                       }`}
                     >
@@ -630,8 +632,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setDateFilter('ALL')}
                     className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
                       dateFilter === 'ALL'
-                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20]'
+                        ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75 font-bold'
+                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
                     }`}
                   >
                     All Time
@@ -640,8 +642,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setDateFilter('THIS_WEEK')}
                     className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
                       dateFilter === 'THIS_WEEK'
-                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20]'
+                        ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75 font-bold'
+                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
                     }`}
                   >
                     This Week
@@ -650,8 +652,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setDateFilter('TODAY')}
                     className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
                       dateFilter === 'TODAY'
-                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20]'
+                        ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75 font-bold'
+                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
                     }`}
                   >
                     Today
@@ -660,8 +662,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setDateFilter('LAST_30')}
                     className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
                       dateFilter === 'LAST_30'
-                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20]'
+                        ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75 font-bold'
+                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
                     }`}
                   >
                     Last 30 Days

@@ -193,13 +193,11 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             </div>
           </div>
 
-          <div className="relative isolate flex flex-col">
+          <div className="flex flex-col gap-4">
             <EventMatchCard
               key={`mob-top-primary-${featuredPrimary.id}`}
               match={featuredPrimary}
               variant="featured"
-              showBottomDip={Boolean(featuredSecondary)}
-              zIndex={20}
               animationDelayMs={0}
               onOpenMatch={setExpandedMatch}
             />
@@ -208,8 +206,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 key={`mob-top-secondary-${featuredSecondary.id}`}
                 match={featuredSecondary}
                 variant="stacked-dark"
-                isUnderOverlap={true}
-                zIndex={10}
                 animationDelayMs={75}
                 onOpenMatch={setExpandedMatch}
               />
@@ -237,9 +233,9 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             type="button"
             onClick={() => setShowFilters(v => !v)}
             aria-label="Toggle prediction filters"
-            className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 cursor-pointer ${
+            className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
               showFilters
-                ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00]'
+                ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75'
                 : 'bg-[#151812] text-white border-[#262B20]'
             }`}
           >
@@ -263,7 +259,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 onClick={() => setOutcomeFilter(tab.id)}
                 className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border ${
                   outcomeFilter === tab.id
-                    ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_12px_rgba(174,255,0,0.3)]'
+                    ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75'
                     : 'bg-[#151812] text-[#8E9587] border-[#262B20]'
                 }`}
               >
@@ -343,23 +339,17 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         {matches.length === 0 || (isSyncing && filteredMatches.length === 0) ? (
           <MatchCardsSkeleton count={4} compact />
         ) : (
-        <div className="relative isolate flex flex-col">
-          {(() => {
-            const visibleSlice = filteredMatches.slice(0, visibleCount);
-            return visibleSlice.map((m, idx) => (
-              <EventMatchCard
-                key={`mob-${m.id}-${selectedLeague}-${selectedDate}-${outcomeFilter}`}
-                match={m}
-                variant="grid"
-                showExtendedMarkets={true}
-                showBottomDip={idx < visibleSlice.length - 1}
-                isUnderOverlap={idx > 0}
-                zIndex={visibleSlice.length - idx + 1}
-                animationDelayMs={Math.min(idx * 40, 240)}
-                onOpenMatch={setExpandedMatch}
-              />
-            ));
-          })()}
+        <div className="flex flex-col gap-4">
+          {filteredMatches.slice(0, visibleCount).map((m, idx) => (
+            <EventMatchCard
+              key={`mob-${m.id}-${selectedLeague}-${selectedDate}-${outcomeFilter}`}
+              match={m}
+              variant="grid"
+              showExtendedMarkets={true}
+              animationDelayMs={Math.min(idx * 40, 240)}
+              onOpenMatch={setExpandedMatch}
+            />
+          ))}
         </div>
         )}
 

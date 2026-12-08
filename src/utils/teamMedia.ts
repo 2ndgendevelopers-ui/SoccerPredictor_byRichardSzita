@@ -220,11 +220,7 @@ export function getTeamShortCode(name: string): string {
 export function formatLeagueDisplayName(league: string): string {
   if (!league) return '';
   return league
-    .replace(/^ENG-/, '')
-    .replace(/^ESP-/, '')
-    .replace(/^ITA-/, '')
-    .replace(/^GER-/, '')
-    .replace(/^FRA-/, '')
+    .replace(/^(?:ENG|ESP|ITA|GER|FRA|NED|POR)-/, '')
     .trim();
 }
 

@@ -31,6 +31,7 @@ interface HeaderProps {
   slipLegsCount: number;
   trackerSummary: { won: number; lost: number; pending: number };
   isMobile: boolean;
+  isViewingAds?: boolean;
 }
 
 export const Header: React.FC<HeaderProps> = ({
@@ -39,6 +40,7 @@ export const Header: React.FC<HeaderProps> = ({
   slipLegsCount,
   trackerSummary,
   isMobile,
+  isViewingAds = false,
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -124,7 +126,10 @@ export const Header: React.FC<HeaderProps> = ({
     setMobileMenuOpen(false);
   };
 
-  // Dedicated Mobile View: Top bar + Smoked-Glass Tab Bar + Slide-Over Drawer
+  const isNavTabActive = (tabId: AppTab) => !isViewingAds && activeTab === tabId;
+  const isBuilderActive = !isViewingAds && activeTab === 'slip';
+
+  // Dedicated Mobile View: Top bar + Non-scrolling 4-Tab Smoked-Glass Bar + Slide-Over Drawer
   if (isMobile) {
     return (
       <header className="border-b border-[#23281D] bg-[#0B0E08]/95 backdrop-blur-md sticky top-0 z-40 relative">
@@ -135,12 +140,12 @@ export const Header: React.FC<HeaderProps> = ({
             aria-hidden="true"
           />
         )}
-        <div className="px-4 h-14 flex items-center justify-between gap-3">
+        <div className="px-4 h-14 flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <button
             type="button"
             onClick={() => handleTabClick('matches')}
-            className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[#AEFF00]"
+            className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-[#AEFF00]"
           >
             <MascotIcon size="sm" />
             <span className="font-sport text-lg font-bold tracking-tight text-white">
@@ -152,43 +157,59 @@ export const Header: React.FC<HeaderProps> = ({
           <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
+              aria-current={isBuilderActive ? 'page' : undefined}
               onClick={() => handleTabClick('slip')}
-              className={`flat-press flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] ${
-                activeTab === 'slip'
-                  ? 'bg-white text-[#0A0C08]'
-                  : 'bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08]'
+              className={`flat-press flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] border transition-all ${
+                isBuilderActive
+                  ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_16px_rgba(174,255,0,0.3)]'
+                  : 'bg-[#151912] hover:bg-[#1D2318] text-white border-[#2B3522] hover:border-[#AEFF00]/60'
               }`}
             >
               <img
                 src="/assets/aistudio/Star_Project_dc3aaf3a.jpeg"
-                alt="Star Project"
+                alt=""
                 className="w-4 h-4 rounded-full object-cover shrink-0"
               />
               <span>Builder</span>
               {slipLegsCount > 0 && (
-                <span className="font-mono font-extrabold tabular-nums">({slipLegsCount})</span>
+                <span
+                  className={`font-mono font-extrabold tabular-nums px-1.5 py-0.2 rounded-full text-[11px] ${
+                    isBuilderActive
+                      ? 'bg-[#0A0C08]/15 text-[#0A0C08]'
+                      : 'bg-[#AEFF00]/15 text-[#AEFF00]'
+                  }`}
+                >
+                  {slipLegsCount}
+                </span>
               )}
             </button>
 
-            {/* User-Requested Animated Hamburger Button from index.css */}
             <label className="hamburger" aria-label="Toggle navigation menu">
               <input
                 type="checkbox"
                 checked={mobileMenuOpen}
                 onChange={e => setMobileMenuOpen(e.target.checked)}
               />
+              <svg viewBox="0 0 32 32" aria-hidden="true">
+                <path
+                  className="line line-top-bottom"
+                  d="M27 10 13 10C10.8 10 9 8.2 9 6 9 3.5 10.8 2 13 2 15.2 2 17 3.8 17 6L17 26C17 28.2 18.8 30 21 30 23.2 30 25 28.2 25 26 25 23.8 23.2 22 21 22L7 22"
+                />
+                <path className="line" d="M7 16 27 16" />
+              </svg>
             </label>
           </div>
         </div>
 
-        {/* Mobile Horizontal Scrolling Tabs in Smoked Glass Bar */}
-        <div className="px-3 py-2 border-t border-white/5 bg-[#0A0D07]/90">
+        {/* Mobile Persistent 4-Tab Smoked-Glass Bar (All 4 routes always visible, zero off-screen clipping) */}
+        <div className="px-2.5 py-2 border-t border-white/5 bg-[#0A0D07]/95">
           <nav
             aria-label="Mobile Primary Navigation Tabs"
-            className="glass-tabs w-full"
+            role="tablist"
+            className="glass-tabs-mobile w-full"
           >
             {navItems.map(item => {
-              const isActive = activeTab === item.id;
+              const isActive = isNavTabActive(item.id);
               return (
                 <button
                   key={item.id}
@@ -196,17 +217,19 @@ export const Header: React.FC<HeaderProps> = ({
                   role="tab"
                   aria-selected={isActive}
                   onClick={() => handleTabClick(item.id)}
-                  className={`glass-tab !py-2 !px-3 font-sport text-xs font-extrabold uppercase tracking-wider ${
+                  className={`glass-tab-mobile font-sport uppercase tracking-wide ${
                     isActive ? 'is-active' : ''
                   }`}
                 >
-                  <span>{item.label}</span>
+                  <span className="text-[11px] font-extrabold leading-tight whitespace-nowrap">
+                    {item.label}
+                  </span>
                   {item.suffix && (
                     <span
-                      className={`font-mono text-[10px] tabular-nums font-bold px-1.5 py-0.5 rounded-full border transition-all ${
+                      className={`font-mono text-[9px] tabular-nums font-bold px-1.5 py-0.2 rounded-full border leading-tight whitespace-nowrap ${
                         isActive
-                          ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00]'
-                          : 'bg-[#151912] text-[#AEFF00] border-[#2B3520]'
+                          ? 'bg-[#1D2614] text-[#AEFF00] border-[#AEFF00]/55'
+                          : 'bg-[#131710] text-[#9AA293] border-[#262E1F]'
                       }`}
                     >
                       {item.suffix}
@@ -221,14 +244,12 @@ export const Header: React.FC<HeaderProps> = ({
         {/* Slide-Over Overlay Menu (Smoked-Glass Aesthetic) */}
         {mobileMenuOpen && (
           <div className="fixed inset-0 z-50">
-            {/* Backdrop */}
             <div
               onClick={() => setMobileMenuOpen(false)}
               className="absolute inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
               aria-hidden="true"
             />
 
-            {/* Slide-Over Drawer */}
             <aside
               role="dialog"
               aria-modal="true"
@@ -236,7 +257,6 @@ export const Header: React.FC<HeaderProps> = ({
               className="absolute inset-y-0 right-0 w-full max-w-xs bg-[#0C1008]/98 backdrop-blur-2xl border-l border-white/10 p-5 flex flex-col justify-between shadow-2xl animate-flat-reveal"
             >
               <div className="space-y-5">
-                {/* Drawer Header */}
                 <div className="flex items-center justify-between pb-4 border-b border-white/10">
                   <div className="flex items-center gap-2.5">
                     <MascotIcon size="sm" />
@@ -257,13 +277,12 @@ export const Header: React.FC<HeaderProps> = ({
                   </button>
                 </div>
 
-                {/* Drawer Nav Items List in Smoked Glass Cards */}
                 <div className="space-y-1.5">
                   <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-[#8E9587] px-2 mb-1">
                     Intelligence Views
                   </div>
                   {navItems.map(item => {
-                    const isActive = activeTab === item.id;
+                    const isActive = isNavTabActive(item.id);
                     const Icon = item.icon;
                     return (
                       <button
@@ -272,7 +291,7 @@ export const Header: React.FC<HeaderProps> = ({
                         onClick={() => handleTabClick(item.id)}
                         className={`w-full flat-press text-left p-3 rounded-2xl flex items-center justify-between gap-3 border transition-all cursor-pointer ${
                           isActive
-                            ? 'bg-gradient-to-r from-[#1A2214] to-[#12170D] border-[#AEFF00] shadow-[0_0_15px_rgba(174,255,0,0.18)]'
+                            ? 'bg-gradient-to-r from-[#1A2214] to-[#12170D] border-[#AEFF00]/75 shadow-[0_0_15px_rgba(174,255,0,0.12)]'
                             : 'bg-[#141811]/70 border-white/5 hover:border-white/15'
                         }`}
                       >
@@ -290,7 +309,7 @@ export const Header: React.FC<HeaderProps> = ({
                             <div className="font-sport text-sm font-bold text-white flex items-center gap-2">
                               <span>{item.label}</span>
                               {item.suffix && (
-                                <span className="font-mono text-[10px] tabular-nums font-bold px-1.5 py-0.5 rounded-full bg-[#AEFF00]/15 text-[#AEFF00] border border-[#AEFF00]/40">
+                                <span className="font-mono text-[10px] tabular-nums font-bold px-1.5 py-0.5 rounded-full bg-[#1B2314] text-[#AEFF00] border border-[#AEFF00]/40">
                                   {item.suffix}
                                 </span>
                               )}
@@ -307,7 +326,6 @@ export const Header: React.FC<HeaderProps> = ({
                 </div>
               </div>
 
-              {/* Drawer Footer Account Controls */}
               <div className="pt-4 border-t border-white/10">
                 {currentUser ? (
                   <div className="flex items-center justify-between bg-[#151912] border border-white/10 rounded-2xl p-2.5">
@@ -369,10 +387,11 @@ export const Header: React.FC<HeaderProps> = ({
           aria-hidden="true"
         />
       )}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6">
         {/* Zone 1: Mascot App Icon + Brand Wordmark */}
         <button
-          onClick={() => setActiveTab('matches')}
+          type="button"
+          onClick={() => handleTabClick('matches')}
           className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-[#AEFF00]"
         >
           <MascotIcon size="sm" />
@@ -381,20 +400,21 @@ export const Header: React.FC<HeaderProps> = ({
           </span>
         </button>
 
-        {/* Zone 2: Smoked Glass Tab Bar */}
+        {/* Zone 2: Smoked Glass Tab Bar (Stable across all routes) */}
         <nav
           aria-label="Primary Navigation"
-          className="glass-tabs"
+          role="tablist"
+          className="glass-tabs shrink-0"
         >
           {navItems.map(item => {
-            const isActive = activeTab === item.id;
+            const isActive = isNavTabActive(item.id);
             return (
               <button
                 key={item.id}
                 type="button"
                 role="tab"
                 aria-selected={isActive}
-                onClick={() => setActiveTab(item.id)}
+                onClick={() => handleTabClick(item.id)}
                 className={`glass-tab font-sport text-sm font-extrabold uppercase tracking-wider ${
                   isActive ? 'is-active' : ''
                 }`}
@@ -402,10 +422,10 @@ export const Header: React.FC<HeaderProps> = ({
                 <span>{item.label}</span>
                 {item.suffix && (
                   <span
-                    className={`font-mono text-xs tabular-nums font-bold px-2 py-0.5 rounded-full border transition-all ${
+                    className={`font-mono text-[11px] tabular-nums font-bold px-2 py-0.5 rounded-full border transition-all ${
                       isActive
-                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00]'
-                        : 'bg-[#161B12] text-[#AEFF00] border-[#29321F]'
+                        ? 'bg-[#1D2614] text-[#AEFF00] border-[#AEFF00]/60'
+                        : 'bg-[#131710] text-[#9AA293] border-[#262E1F]'
                     }`}
                   >
                     {item.suffix}
@@ -416,27 +436,35 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Zone 3: Slip Builder Lime CTA + Circular Auth Button */}
+        {/* Zone 3: Slip Builder Action Button + Auth Control */}
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={() => setActiveTab('slip')}
-            className={`button !py-2 !px-4 !text-xs !font-bold !rounded-full whitespace-nowrap shrink-0 cursor-pointer ${
-              activeTab === 'slip' ? 'button-active' : ''
+            aria-current={isBuilderActive ? 'page' : undefined}
+            onClick={() => handleTabClick('slip')}
+            className={`flat-press flex items-center gap-2 py-2 px-4 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer border transition-all ${
+              isBuilderActive
+                ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] shadow-[0_0_20px_rgba(174,255,0,0.28)]'
+                : 'bg-[#151812] hover:bg-[#1D2218] text-white border-[#2B3522] hover:border-[#AEFF00]/60'
             }`}
           >
-            <div className="dots_border" />
             <img
               src="/assets/aistudio/Star_Project_dc3aaf3a.jpeg"
-              alt="Star Project"
-              className="sparkle w-5 h-5 rounded-full object-cover shrink-0"
+              alt=""
+              className="w-5 h-5 rounded-full object-cover shrink-0"
             />
-            <span className="text_button flex items-center gap-1.5">
-              <span>Builder</span>
-              {slipLegsCount > 0 && (
-                <span className="font-mono font-extrabold tabular-nums">({slipLegsCount})</span>
-              )}
-            </span>
+            <span className="font-sport text-sm tracking-wide uppercase">Builder</span>
+            {slipLegsCount > 0 && (
+              <span
+                className={`font-mono font-extrabold tabular-nums px-1.5 py-0.5 rounded-full text-[11px] ${
+                  isBuilderActive
+                    ? 'bg-[#0A0C08]/15 text-[#0A0C08]'
+                    : 'bg-[#AEFF00]/15 text-[#AEFF00]'
+                }`}
+              >
+                {slipLegsCount}
+              </span>
+            )}
           </button>
 
           {currentUser ? (
@@ -472,7 +500,7 @@ export const Header: React.FC<HeaderProps> = ({
               className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#151812] hover:bg-[#1E2319] text-white border border-[#262B20] rounded-full cursor-pointer whitespace-nowrap"
             >
               <LogIn className="w-3.5 h-3.5 text-[#AEFF00]" />
-              <span className="hidden sm:inline">{isLoggingIn ? 'Signing in...' : 'Sign In'}</span>
+              <span className="hidden lg:inline">{isLoggingIn ? 'Signing in...' : 'Sign In'}</span>
             </button>
           )}
         </div>

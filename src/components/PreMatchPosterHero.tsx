@@ -501,10 +501,10 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               {/* Localized Countdown Badge */}
               <div className="flex items-center gap-2 shrink-0">
                 <span
-                  className={`px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1.5 shadow-md tabular-nums ${
+                  className={`px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1.5 shadow-md tabular-nums border backdrop-blur-md ${
                     isLiveNow
-                      ? 'bg-rose-600 text-white animate-pulse'
-                      : 'bg-[#AEFF00] text-[#0A0C08]'
+                      ? 'bg-rose-600/95 text-white border-rose-400 animate-pulse'
+                      : 'bg-[#12170D]/90 text-[#AEFF00] border-[#AEFF00]/45'
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" />

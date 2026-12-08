@@ -6,6 +6,7 @@ import {
   Calendar,
   RotateCcw,
   Activity,
+  RefreshCw,
 } from 'lucide-react';
 import type {
   LeagueConfigEntry,
@@ -13,6 +14,7 @@ import type {
   SoccerDataSyncResult,
   Team,
 } from '../types/predictor';
+import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 import { DataHubSkeleton } from './SkeletonLoaders';
 
@@ -166,14 +168,14 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
   return (
     <div className="space-y-6 animate-flat-reveal">
       <div className="bg-[#151812] border border-[#262B20] rounded-[28px] p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-[#262B20] pb-4">
-          <div>
-            <p className="text-xs text-[#8E9587] mt-0.5">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-[#262B20] pb-4">
+          <div className="max-w-xl">
+            <p className="text-xs text-[#8E9587] leading-relaxed">
               Pulls historical stats, xG, and bookmaker odds from open-matchday / Football-Data.co.uk and schedules from ESPN with standardized team mapping.
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 shrink-0">
             <select
               value={season}
               onChange={e => setSeason(e.target.value)}
@@ -184,43 +186,72 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
               <option value="2425">Season 2024–25</option>
             </select>
 
-
+            <button
+              type="button"
+              onClick={() => void handleSync()}
+              disabled={isSyncing}
+              className="flat-press flex items-center gap-1.5 px-4 py-2 text-xs font-black bg-[#AEFF00] hover:bg-[#C2FF3D] text-[#0A0C08] rounded-full cursor-pointer whitespace-nowrap disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
+              <span>{isSyncing ? 'Syncing...' : 'Sync Live Data'}</span>
+            </button>
 
             <button
               type="button"
               onClick={handleRunNightlyCalibration}
               disabled={isCalibrating}
-              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-[#0E110B] hover:border-[#AEFF00] text-[#AEFF00] border border-[#AEFF00]/40 rounded-full cursor-pointer disabled:opacity-60"
+              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-[#0E110B] hover:border-[#AEFF00] text-[#AEFF00] border border-[#AEFF00]/40 rounded-full cursor-pointer whitespace-nowrap disabled:opacity-60"
             >
               <Activity className={`w-3.5 h-3.5 ${isCalibrating ? 'animate-pulse' : ''}`} />
-              {isCalibrating ? 'Calibrating...' : 'Run Nightly Calibration'}
+              <span>{isCalibrating ? 'Calibrating...' : 'Calibration'}</span>
             </button>
 
             <button
               onClick={handleReset}
-              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0E110B] hover:bg-white hover:text-[#0A0C08] text-white border border-[#262B20] rounded-full cursor-pointer"
+              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0E110B] hover:bg-white hover:text-[#0A0C08] text-white border border-[#262B20] rounded-full cursor-pointer whitespace-nowrap"
             >
               <RotateCcw className="w-3.5 h-3.5" />
-              Archive
+              <span>Archive</span>
             </button>
           </div>
         </div>
 
         <div className="space-y-2.5">
-          <div className="flex flex-wrap gap-1.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-[#8E9587] uppercase tracking-wider">
+              Monitored Competitions
+            </span>
+            <span className="font-mono text-[#AEFF00] tabular-nums">
+              {selectedLeagues.length} selected
+            </span>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
             {leaguesConfig.map(l => {
               const active = selectedLeagues.includes(l.key);
+              const prefixMatch = l.key.match(/^([A-Z]{3})-/);
+              const countryCode = prefixMatch ? prefixMatch[1] : null;
               return (
                 <button
                   key={l.key}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => toggleLeague(l.key)}
-                  className={`flat-press px-3.5 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
+                  className={`flat-press px-3.5 py-2.5 text-xs font-semibold rounded-2xl border cursor-pointer flex items-center justify-between gap-2 text-left transition-all ${
                     active
-                      ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                      : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
+                      ? 'bg-[#192112] text-white border-[#AEFF00]/75 font-bold shadow-[inset_0_1px_0_rgba(174,255,0,0.14)]'
+                      : 'bg-[#0E110B] text-[#9AA293] border-[#262B20] hover:text-white hover:border-white/20'
                   }`}
                 >
-                  {l.key}
+                  <span className="flex items-center gap-2 min-w-0">
+                    <LeagueEmblem league={l.key} size="sm" />
+                    <span className="truncate">{formatLeagueDisplayName(l.key)}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {countryCode && (
+                      <span className="text-[10px] font-mono text-[#6D7466]">{countryCode}</span>
+                    )}
+                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[#AEFF00]" />}
+                  </span>
                 </button>
               );
             })}
@@ -273,11 +304,11 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
 
         {lastSync && (
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-3 border-t border-[#262B20]">
-            <div className="bg-[#AEFF00] text-[#0A0C08] p-3.5 rounded-2xl">
-              <span className="text-[11px] font-bold text-[#2C3612]">Sync Status</span>
-              <div className="text-xs font-bold text-[#0A0C08] mt-1 flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                Active ({lastSync.season})
+            <div className="bg-[#0E110B] border border-[#AEFF00]/45 p-3.5 rounded-2xl">
+              <span className="text-[11px] font-medium text-[#9AA293]">Sync Status</span>
+              <div className="text-xs font-bold text-[#AEFF00] mt-1 flex items-center gap-1.5">
+                <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                <span>Active ({lastSync.season})</span>
               </div>
             </div>
             <div className="bg-[#0E110B] p-3.5 rounded-2xl border border-[#262B20]">

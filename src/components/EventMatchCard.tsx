@@ -37,45 +37,9 @@ export function getCardScoreline(match: Match): string {
   return `${h} : ${a}`;
 }
 
-interface CurvedCardDipProps {
-  fillColor: string;
-  strokeColor?: string;
-}
-
-export const CurvedCardDip: React.FC<CurvedCardDipProps> = ({ fillColor, strokeColor }) => (
-  <div
-    className="pointer-events-none absolute -bottom-[14px] left-1/2 -translate-x-1/2 z-30 flex items-start justify-center drop-shadow-[0_6px_10px_rgba(0,0,0,0.35)]"
-    aria-hidden="true"
-  >
-    <svg
-      width="116"
-      height="15"
-      viewBox="0 0 116 15"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      className="block"
-    >
-      <path
-        d="M0 0C26 0 34 14 58 14C82 14 90 0 116 0H0Z"
-        fill={fillColor}
-      />
-      {strokeColor && (
-        <path
-          d="M1 0.5C26.5 0.5 34.5 14 58 14C81.5 14 89.5 0.5 115 0.5"
-          stroke={strokeColor}
-          strokeWidth="1"
-        />
-      )}
-    </svg>
-  </div>
-);
-
 interface EventMatchCardProps {
   match: Match;
   variant?: 'featured' | 'stacked-dark' | 'grid';
-  showBottomDip?: boolean;
-  isUnderOverlap?: boolean;
-  zIndex?: number;
   animationDelayMs?: number;
   onOpenMatch: (match: Match) => void;
   showExtendedMarkets?: boolean;
@@ -84,9 +48,6 @@ interface EventMatchCardProps {
 export const EventMatchCard: React.FC<EventMatchCardProps> = ({
   match,
   variant = 'grid',
-  showBottomDip = false,
-  isUnderOverlap = false,
-  zIndex = 10,
   animationDelayMs = 0,
   onOpenMatch,
   showExtendedMarkets = false,
@@ -101,9 +62,9 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
   const matchdayLabel = getCardMatchdayLabel(match);
   const leagueTitle = formatLeagueDisplayName(match.league);
 
-  const isFeaturedLime = variant === 'featured';
+  const isFeatured = variant === 'featured';
   const isStackedDark = variant === 'stacked-dark';
-  const isStackCard = isFeaturedLime || isStackedDark;
+  const isStackCard = isFeatured || isStackedDark;
 
   const quickMarketStats = [
     { id: 'HOME_WIN', short: '1', prob: mkts.homeWin },
@@ -127,27 +88,28 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
         }
       }}
       style={{
-        zIndex,
         animationDelay: `${animationDelayMs}ms`,
       }}
       className={`scroll-animate-item ${
         isVisible ? 'is-visible' : ''
-      } animate-card-fall relative rounded-[28px] transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer select-none ${
-        isUnderOverlap ? '-mt-[14px] pt-8 pb-5 px-5 sm:px-6' : 'p-5 sm:p-6'
-      } ${
-        isFeaturedLime
-          ? 'bg-[#AEFF00] text-[#0A0C08] shadow-[0_14px_34px_rgba(0,0,0,0.48)] hover:-translate-y-0.5'
-          : isStackedDark
-          ? 'bg-[#151812] text-white border border-[#262B20] shadow-[inset_0_10px_22px_rgba(0,0,0,0.45),0_12px_28px_rgba(0,0,0,0.4)] hover:border-[#AEFF00]/50'
-          : 'bg-[#151812] text-white border border-[#262B20] hover:border-[#AEFF00]/50 flat-hover-lift'
+      } animate-card-fall relative rounded-[28px] p-5 sm:p-6 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer select-none flat-hover-lift ${
+        isFeatured
+          ? 'bg-gradient-to-b from-[#171E12] to-[#11150E] text-white border border-[#AEFF00]/45 shadow-[0_14px_34px_rgba(0,0,0,0.45),0_0_24px_rgba(174,255,0,0.08)] hover:border-[#AEFF00]/75'
+          : 'bg-[#151812] text-white border border-[#262B20] hover:border-[#AEFF00]/50'
       }`}
     >
+      {/* Subtle Top Accent Bar on Featured Card */}
+      {isFeatured && (
+        <div
+          className="pointer-events-none absolute top-0 left-8 right-8 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#AEFF00]/80 to-transparent"
+          aria-hidden="true"
+        />
+      )}
+
       {/* Top Row: League/Competition Title on Left + Compact Status Pill on Right */}
       <div className="flex items-center justify-between gap-3">
         <h3
-          className={`font-sport text-base sm:text-lg font-bold tracking-tight truncate ${
-            isFeaturedLime ? 'text-[#0A0C08]' : 'text-white'
-          }`}
+          className="font-sport text-base sm:text-lg font-bold tracking-tight truncate text-white"
           title={leagueTitle}
         >
           {leagueTitle}
@@ -155,12 +117,10 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
 
         <span
           className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 tracking-wide ${
-            isFeaturedLime
-              ? statusLabel === 'Ongoing'
-                ? 'bg-[#0B0E08] text-[#AEFF00]'
-                : 'bg-[#0B0E08] text-white'
-              : statusLabel === 'Ongoing'
-              ? 'bg-[#AEFF00]/15 text-[#AEFF00] border border-[#AEFF00]/35'
+            statusLabel === 'Ongoing'
+              ? 'bg-[#AEFF00]/15 text-[#AEFF00] border border-[#AEFF00]/45'
+              : isFeatured
+              ? 'bg-[#1D2615] text-[#AEFF00] border border-[#AEFF00]/35'
               : 'bg-[#22271D] text-[#C8CEC0] border border-white/10'
           }`}
         >
@@ -176,26 +136,22 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
             name={match.homeTeam}
             size={isStackCard ? '2xl' : 'xl'}
             variant="home"
-            onLight={isFeaturedLime}
           />
           <span
             title={match.homeTeam}
-            className={`font-sport text-sm sm:text-base font-extrabold tracking-wide uppercase truncate max-w-full ${
-              isFeaturedLime ? 'text-[#0A0C08]' : 'text-white'
-            }`}
+            className="font-sport text-sm sm:text-base font-extrabold tracking-wide uppercase truncate max-w-full text-white"
           >
             {getTeamShortCode(match.homeTeam)}
           </span>
         </div>
 
-        {/* Center: Matchday/Round Label */}
-        <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2">
-          <span
-            className={`text-[11px] sm:text-xs font-medium whitespace-nowrap ${
-              isFeaturedLime ? 'text-[#1E2A0B]' : 'text-[#9AA293]'
-            }`}
-          >
+        {/* Center: Matchday/Round Label & Projected Scoreline */}
+        <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2 gap-1">
+          <span className="text-[11px] sm:text-xs font-medium whitespace-nowrap text-[#9AA293]">
             {matchdayLabel}
+          </span>
+          <span className="font-sport text-sm sm:text-base font-bold text-[#AEFF00] tabular-nums tracking-wider">
+            {getCardScoreline(match)}
           </span>
         </div>
 
@@ -205,13 +161,10 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
             name={match.awayTeam}
             size={isStackCard ? '2xl' : 'xl'}
             variant="away"
-            onLight={isFeaturedLime}
           />
           <span
             title={match.awayTeam}
-            className={`font-sport text-sm sm:text-base font-extrabold tracking-wide uppercase truncate max-w-full ${
-              isFeaturedLime ? 'text-[#0A0C08]' : 'text-white'
-            }`}
+            className="font-sport text-sm sm:text-base font-extrabold tracking-wide uppercase truncate max-w-full text-white"
           >
             {getTeamShortCode(match.awayTeam)}
           </span>
@@ -262,24 +215,17 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
           {quickMarketStats.map(qm => (
             <div
               key={qm.id}
-              className={`min-h-[34px] py-1.5 px-1.5 rounded-full text-center font-mono text-[11px] font-bold tabular-nums whitespace-nowrap flex items-center justify-center ${
-                isFeaturedLime
-                  ? 'bg-[#0B0E08]/10 text-[#0A0C08] border border-[#0A0C08]/15'
-                  : 'bg-[#22271D] text-white border border-white/8'
+              className={`min-h-[34px] py-1.5 px-2 rounded-full text-center font-mono text-[11px] font-bold tabular-nums whitespace-nowrap flex items-center justify-center gap-1 ${
+                isFeatured
+                  ? 'bg-[#0E120A] text-white border border-[#2C3621]'
+                  : 'bg-[#1D2218] text-white border border-white/8'
               }`}
             >
-              {qm.short} {qm.prob}%
+              <span className="text-[#9AA293]">{qm.short}</span>
+              <span className="text-[#AEFF00]">{qm.prob}%</span>
             </div>
           ))}
         </div>
-      )}
-
-      {/* Signature Curved Center Dip "Falling Into the Next Card" */}
-      {showBottomDip && (
-        <CurvedCardDip
-          fillColor={isFeaturedLime ? '#AEFF00' : '#151812'}
-          strokeColor={isFeaturedLime ? undefined : '#262B20'}
-        />
       )}
     </article>
   );

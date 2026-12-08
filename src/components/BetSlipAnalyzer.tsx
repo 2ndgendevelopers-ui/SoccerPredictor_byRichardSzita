@@ -787,16 +787,18 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 }}
                 className={`min-h-[44px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-colors ${
                   active
-                    ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold cursor-pointer'
+                    ? 'bg-[#192112] text-white border-[#AEFF00]/80 shadow-[0_0_16px_rgba(174,255,0,0.12)] font-bold cursor-pointer'
                     : s.enabled
-                    ? 'bg-[#0B0E08] text-white border-[#262B20] hover:border-[#AEFF00]/60 cursor-pointer'
+                    ? 'bg-[#0B0E08] text-[#C8CEC0] border-[#262B20] hover:border-[#AEFF00]/50 hover:text-white cursor-pointer'
                     : 'bg-[#0B0E08]/60 text-[#6D7466] border-[#1D2218] cursor-not-allowed'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
-                    className={`font-mono text-xs font-extrabold tabular-nums ${
-                      active ? 'text-[#0A0C08]' : 'text-[#AEFF00]'
+                    className={`font-mono text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-lg ${
+                      active
+                        ? 'bg-[#AEFF00] text-[#0A0C08]'
+                        : 'bg-[#151A10] text-[#AEFF00] border border-[#262E1F]'
                     }`}
                   >
                     {s.num}
@@ -804,13 +806,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   <span className="text-xs sm:text-sm font-bold truncate">{s.label}</span>
                 </div>
                 {s.id === 'CONFIRM' && lowConfidenceCount > 0 && (
-                  <span
-                    className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                      active
-                        ? 'bg-[#0A0C08] text-amber-300'
-                        : 'bg-amber-500/20 text-amber-300'
-                    }`}
-                  >
+                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 bg-amber-500/20 text-amber-300 border border-amber-400/35">
                     {lowConfidenceCount} review
                   </span>
                 )}
@@ -1046,7 +1042,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                         }
                         className={`py-2 px-2 rounded-xl border capitalize font-bold cursor-pointer ${
                           editableSlip.slip_type === t
-                            ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00]'
+                            ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75'
                             : 'bg-[#0B0E08] text-[#8E9587] border-[#262B20] hover:text-white'
                         }`}
                       >

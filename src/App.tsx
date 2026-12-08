@@ -8,6 +8,7 @@ import { BetSlipAnalyzer } from './components/BetSlipAnalyzer';
 import { PlatformTracker } from './components/PlatformTracker';
 import { SoccerDataHub } from './components/SoccerDataHub';
 import { MatchMarketsModal } from './components/MatchMarketsModal';
+import { AdCampaignStudio } from './components/AdCampaignStudio';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
 import { testFirestoreConnection } from './services/firebase';
 import type {
@@ -31,6 +32,11 @@ const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
 export default function App() {
   const { isMobile } = useDeviceDetection();
   const [showIntro, setShowIntro] = useState<boolean>(false);
+  const [showAdStudio, setShowAdStudio] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('ads') === '1' || window.location.hash === '#ads';
+  });
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
   const [matches, setMatches] = useState<Match[]>(matchesStatic as Match[]);
   const [teams, setTeams] = useState<Team[]>(teamsStatic as Team[]);
@@ -333,7 +339,10 @@ export default function App() {
     <div className="min-h-screen bg-[#0B0E08] text-white flex flex-col font-sans">
       <Header
         activeTab={activeTab}
-        setActiveTab={setActiveTab}
+        setActiveTab={tab => {
+          setShowAdStudio(false);
+          setActiveTab(tab);
+        }}
         matchesCount={dashboardMatches.length}
         teamsCount={teams.length}
         isLiveSynced={
@@ -343,10 +352,15 @@ export default function App() {
         slipLegsCount={slipLegs.length}
         trackerSummary={trackerSummary}
         isMobile={isMobile}
+        isViewingAds={showAdStudio}
       />
 
       <main className={`flex-1 max-w-7xl w-full mx-auto ${isMobile ? 'px-4 py-4' : 'px-4 sm:px-6 lg:px-8 py-6'}`}>
-        {activeTab === 'matches' &&
+        {showAdStudio ? (
+          <AdCampaignStudio onBackToApp={() => setShowAdStudio(false)} />
+        ) : (
+          <>
+            {activeTab === 'matches' &&
           (isMobile ? (
             <MobileMatchDashboard
               matches={dashboardMatches}
@@ -413,10 +427,33 @@ export default function App() {
             lastSync={lastSync}
             onSyncComplete={handleSyncComplete}
             onResetArchive={handleResetArchive}
-            onOpenMatch={setGlobalExpandedMatch}
-          />
+              onOpenMatch={setGlobalExpandedMatch}
+            />
+          )}
+          </>
         )}
       </main>
+
+      <footer className="border-t border-white/10 bg-[#090B06] mt-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8E9587]">
+          <div className="flex items-center gap-2">
+            <span className="font-semibold text-white">Soccer Predictor</span>
+            <span aria-hidden="true">·</span>
+            <span>Matchday Intelligence</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              setShowAdStudio(prev => !prev);
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }}
+            className="text-xs font-semibold text-[#C8CEC0] hover:text-[#AEFF00] transition-colors cursor-pointer"
+          >
+            {showAdStudio ? 'Back to Matches' : 'Campaign Ads'}
+          </button>
+        </div>
+      </footer>
 
       <MatchMarketsModal
         match={globalExpandedMatch}
