@@ -67,6 +67,13 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
     { id: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
   ];
 
+  const strongest1X2Id =
+    mkts.homeWin >= mkts.draw && mkts.homeWin >= mkts.awayWin
+      ? 'HOME_WIN'
+      : mkts.awayWin >= mkts.draw
+      ? 'AWAY_WIN'
+      : 'DRAW';
+
   return (
     <article
       role="button"
@@ -173,15 +180,26 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
                 { id: 'DRAW', label: 'X · Draw', prob: mkts.draw },
                 { id: 'AWAY_WIN', label: '2 · Away', prob: mkts.awayWin },
               ] as const
-            ).map(item => (
-              <div
-                key={item.id}
-                className="min-h-[36px] py-1.5 px-2 rounded-xl border bg-[#11100E] text-[#CEC9BE] border-[#2B2822] flex items-center justify-between"
-              >
-                <span className="font-bold whitespace-nowrap">{item.label}</span>
-                <span className="text-[#F7B02E] font-bold">{item.prob}%</span>
-              </div>
-            ))}
+            ).map(item => {
+              const isStrongest = item.id === strongest1X2Id;
+              return (
+                <div
+                  key={item.id}
+                  className={`min-h-[36px] py-1.5 px-2 rounded-xl border flex items-center justify-between transition-colors ${
+                    isStrongest
+                      ? 'bg-[#241D12] text-white border-[#F7B02E]/65 shadow-[0_0_12px_rgba(247,176,46,0.12)]'
+                      : 'bg-[#11100E]/75 text-[#7E7970] border-[#24211B]'
+                  }`}
+                >
+                  <span className={`whitespace-nowrap ${isStrongest ? 'font-bold text-white' : 'font-medium'}`}>
+                    {item.label}
+                  </span>
+                  <span className={isStrongest ? 'text-[#F7B02E] font-extrabold' : 'text-[#A39E93] font-semibold'}>
+                    {item.prob}%
+                  </span>
+                </div>
+              );
+            })}
           </div>
 
           <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono tabular-nums">
@@ -194,29 +212,56 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
             ).map(item => (
               <div
                 key={item.id}
-                className="min-h-[36px] py-1.5 px-2 rounded-xl border bg-[#11100E] text-[#CEC9BE] border-[#2B2822] flex items-center justify-between"
+                className="min-h-[36px] py-1.5 px-2 rounded-xl border bg-[#11100E]/75 text-[#7E7970] border-[#24211B] flex items-center justify-between"
               >
-                <span className="font-bold whitespace-nowrap">{item.label}</span>
-                <span className="text-white font-bold">{item.prob}%</span>
+                <span className="font-medium whitespace-nowrap">{item.label}</span>
+                <span className="text-[#B8B2A6] font-semibold">{item.prob}%</span>
               </div>
             ))}
           </div>
         </div>
       ) : (
         <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1 pointer-events-none">
-          {quickMarketStats.map(qm => (
-            <div
-              key={qm.id}
-              className={`min-h-[34px] py-1.5 px-2 rounded-full text-center font-mono text-[11px] font-bold tabular-nums whitespace-nowrap flex items-center justify-center gap-1 ${
-                isFeatured
-                  ? 'bg-[#0F1634]/90 text-white border border-[#3B5BDB]/40'
-                  : 'bg-[#211F1B] text-white border border-white/8'
-              }`}
-            >
-              <span className={isFeatured ? 'text-[#B9C6EA]' : 'text-[#918C82]'}>{qm.short}</span>
-              <span className="text-[#F7B02E]">{qm.prob}%</span>
-            </div>
-          ))}
+          {quickMarketStats.map(qm => {
+            const isStrongest = qm.id === strongest1X2Id;
+            return (
+              <div
+                key={qm.id}
+                className={`min-h-[34px] py-1.5 px-2 rounded-full text-center font-mono text-[11px] tabular-nums whitespace-nowrap flex items-center justify-center gap-1 border ${
+                  isStrongest
+                    ? isFeatured
+                      ? 'bg-[#223270] text-white border-[#F7B02E]/75 font-bold shadow-[0_0_10px_rgba(247,176,46,0.16)]'
+                      : 'bg-[#241D12] text-white border-[#F7B02E]/65 font-bold'
+                    : isFeatured
+                    ? 'bg-[#0F1634]/65 text-[#8F9ED1] border-[#3B5BDB]/25 font-semibold'
+                    : 'bg-[#161512] text-[#7E7970] border-white/5 font-semibold'
+                }`}
+              >
+                <span
+                  className={
+                    isStrongest
+                      ? 'text-white'
+                      : isFeatured
+                      ? 'text-[#8F9ED1]'
+                      : 'text-[#7E7970]'
+                  }
+                >
+                  {qm.short}
+                </span>
+                <span
+                  className={
+                    isStrongest
+                      ? 'text-[#F7B02E] font-extrabold'
+                      : isFeatured
+                      ? 'text-[#C5D0F0]'
+                      : 'text-[#B8B2A6]'
+                  }
+                >
+                  {qm.prob}%
+                </span>
+              </div>
+            );
+          })}
         </div>
       )}
     </article>

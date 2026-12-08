@@ -203,9 +203,9 @@ Return ONLY raw valid JSON (no markdown fences, no commentary) matching this exa
 Note: If verdict is "RISKY" or "CONTRADICTS", set "better_alternative" to:
 {"action": "SWAP" | "REMOVE", "market": "...", "selection": "...", "estimated_prob": 72.0, "estimated_odds": 1.35, "rationale": "..."}`;
 
-  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+  const response: GenerateContentResponse = await runWithGeminiFallback((ai, model) =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model,
       contents: prompt,
       config: {
         systemInstruction:
@@ -368,7 +368,7 @@ export async function evaluateMissingLegsWithGemini(
   }
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  return mapWithConcurrency(legs, 3, leg =>
+  return mapWithConcurrency(legs, 2, leg =>
     evaluateSingleMissingLegWithSearch(leg, todayStr)
   );
 }
@@ -428,9 +428,9 @@ Return ONLY valid raw JSON (no markdown fences, no extra prose):
   "risk_factors": ["..."]
 }`;
 
-  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+  const response: GenerateContentResponse = await runWithGeminiFallback((ai, model) =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model,
       contents: prompt,
       config: {
         systemInstruction:
@@ -568,7 +568,7 @@ export async function evaluateLiveContextWithGrounding(
   }
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  return mapWithConcurrency(legs, 3, leg =>
+  return mapWithConcurrency(legs, 2, leg =>
     evaluateSingleMlLegWithGrounding(leg, todayStr)
   );
 }
@@ -784,9 +784,9 @@ export async function analyzeBetSlipImage(input: {
     text: SLIP_EXTRACTION_PROMPT,
   };
 
-  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+  const response: GenerateContentResponse = await runWithGeminiFallback((ai, model) =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model,
       contents: { parts: [imagePart, textPart] },
       config: {
         responseMimeType: 'application/json',

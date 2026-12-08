@@ -70,9 +70,9 @@ INSTRUCTIONS:
   "groundingSummary": "1-2 sentences of verified live team news/injuries/weather/H2H, or 'No live info found'"
 }`;
 
-  const response: GenerateContentResponse = await runWithGeminiFallback(ai =>
+  const response: GenerateContentResponse = await runWithGeminiFallback((ai, model) =>
     ai.models.generateContent({
-      model: 'gemini-4-hydrogen',
+      model,
       contents: prompt,
       config: {
         systemInstruction:

@@ -169,6 +169,7 @@ export function reconcileTrackerLedger(
   inputLedger: TrackerLedger,
   matches: Match[]
 ): TrackerLedger {
+  const TRACKER_MIN_DATE = '2025-01-01';
   const currentMonday = getCurrentWeekMondayIsoDate();
   const nowIso = new Date().toISOString();
 
@@ -179,11 +180,14 @@ export function reconcileTrackerLedger(
     matchMap.set(`${m.date}|${m.homeTeam}|${m.awayTeam}`, m);
   }
 
-  // Preserve valid existing picks keyed by natural fixture identity (date|league|home|away__category)
-  // Drop deprecated O/U 0.5 picks and legacy sequential index IDs (sd_hist_<season>_<digits>)
+  // Preserve valid 2025+ existing picks keyed by natural fixture identity (date|league|home|away__category)
+  // Drop pre-2025 picks and legacy sequential index IDs (sd_hist_<season>_<digits>)
   const picksByNaturalKey = new Map<string, TrackedPick>();
   for (const existing of inputLedger.picks) {
     if (/^sd_hist_\d+_\d+$/.test(existing.matchId)) {
+      continue;
+    }
+    if (existing.date && existing.date < TRACKER_MIN_DATE) {
       continue;
     }
     const nKey = getNaturalPickKey(existing);
@@ -192,9 +196,15 @@ export function reconcileTrackerLedger(
     }
   }
 
-  // Build / update prediction history for all settled (WON/LOST) and upcoming matches
-  let earliestDate = inputLedger.startDate || currentMonday;
+  // Build / update prediction history for 2025-2026+ settled (WON/LOST) and upcoming matches
+  let earliestDate =
+    inputLedger.startDate && inputLedger.startDate >= TRACKER_MIN_DATE
+      ? inputLedger.startDate
+      : currentMonday;
   for (const m of matches) {
+    if (m.date && m.date < TRACKER_MIN_DATE) {
+      continue;
+    }
     const isSettledMatch = isMatchFinished(m);
     if (!isSettledMatch && m.status !== 'UPCOMING' && m.date < currentMonday) {
       continue;

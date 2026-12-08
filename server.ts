@@ -29,6 +29,10 @@ import {
   evaluateMissingLegsWithGemini,
   evaluateLiveContextWithGrounding,
 } from './src/services/betSlipAnalyzerService.ts';
+import {
+  extractReadableGeminiError,
+  getGeminiErrorStatus,
+} from './src/services/geminiClient.ts';
 import type {
   AnalystContextOverride,
   Match,
@@ -109,17 +113,14 @@ app.post(
       return res.json(result);
     } catch (error: unknown) {
       const errObj = error as { statusCode?: number; status?: number; message?: string };
-      const status =
-        typeof errObj?.statusCode === 'number'
-          ? errObj.statusCode
-          : typeof errObj?.status === 'number'
-          ? errObj.status
-          : 500;
+      const status = getGeminiErrorStatus(error) ?? 500;
       const safeStatus = status >= 400 && status < 600 ? status : 500;
       console.error('Bet slip analysis failed:', errObj?.message || error);
 
       if (safeStatus === 400 || safeStatus === 413 || safeStatus === 503) {
-        return res.status(safeStatus).json({ error: errObj?.message || 'Unable to process bet slip image.' });
+        return res.status(safeStatus).json({
+          error: extractReadableGeminiError(error, 'Unable to process bet slip image.'),
+        });
       }
       if (safeStatus === 429) {
         return res.status(429).json({ error: 'Vision analysis rate limit reached. Please wait a moment and try again.' });
@@ -142,17 +143,14 @@ app.post('/api/bet-slip/optimize-missing', async (req, res) => {
     return res.json({ assessments });
   } catch (error: unknown) {
     const errObj = error as { statusCode?: number; status?: number; message?: string };
-    const status =
-      typeof errObj?.statusCode === 'number'
-        ? errObj.statusCode
-        : typeof errObj?.status === 'number'
-        ? errObj.status
-        : 500;
+    const status = getGeminiErrorStatus(error) ?? 500;
     const safeStatus = status >= 400 && status < 600 ? status : 500;
     console.error('Missing-leg Gemini evaluation failed:', errObj?.message || error);
 
     if (safeStatus === 400 || safeStatus === 503) {
-      return res.status(safeStatus).json({ error: errObj?.message || 'Unable to evaluate missing fixtures.' });
+      return res.status(safeStatus).json({
+        error: extractReadableGeminiError(error, 'Unable to evaluate missing fixtures.'),
+      });
     }
     if (safeStatus === 429) {
       return res.status(429).json({ error: 'AI rate limit reached. Please wait a moment and try again.' });
@@ -172,17 +170,14 @@ app.post('/api/bet-slip/ground-context', async (req, res) => {
     return res.json({ assessments });
   } catch (error: unknown) {
     const errObj = error as { statusCode?: number; status?: number; message?: string };
-    const status =
-      typeof errObj?.statusCode === 'number'
-        ? errObj.statusCode
-        : typeof errObj?.status === 'number'
-        ? errObj.status
-        : 500;
+    const status = getGeminiErrorStatus(error) ?? 500;
     const safeStatus = status >= 400 && status < 600 ? status : 500;
     console.error('Bet slip Search Grounding failed:', errObj?.message || error);
 
     if (safeStatus === 400 || safeStatus === 503) {
-      return res.status(safeStatus).json({ error: errObj?.message || 'Unable to fetch live search context.' });
+      return res.status(safeStatus).json({
+        error: extractReadableGeminiError(error, 'Unable to fetch live search context.'),
+      });
     }
     if (safeStatus === 429) {
       return res.status(429).json({ error: 'Search grounding rate limit reached. Please wait a moment and try again.' });
@@ -558,17 +553,14 @@ app.post('/api/analyst/brief', async (req, res) => {
     return res.json(brief);
   } catch (error: unknown) {
     const errObj = error as { statusCode?: number; status?: number; message?: string };
-    const status =
-      typeof errObj?.statusCode === 'number'
-        ? errObj.statusCode
-        : typeof errObj?.status === 'number'
-        ? errObj.status
-        : 500;
+    const status = getGeminiErrorStatus(error) ?? 500;
     const safeStatus = status >= 400 && status < 600 ? status : 500;
     console.error('Gemini analyst brief failed:', errObj?.message || error);
 
     if (safeStatus === 400 || safeStatus === 503) {
-      return res.status(safeStatus).json({ error: errObj?.message || 'Unable to generate analyst brief.' });
+      return res.status(safeStatus).json({
+        error: extractReadableGeminiError(error, 'Unable to generate analyst brief.'),
+      });
     }
     if (safeStatus === 429) {
       return res.status(429).json({ error: 'AI rate limit reached. Please wait a moment and try again.' });

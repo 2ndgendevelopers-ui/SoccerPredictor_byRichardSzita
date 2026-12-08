@@ -476,7 +476,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               <div className="grid grid-cols-3 items-center w-full max-w-xl gap-2 sm:gap-4">
                 {/* Home Club */}
                 <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
-                  <div className="w-12 h-12 sm:w-20 sm:h-20 rounded-full p-1.5 bg-[#1D2234] border-2 border-[#F7B02E]/50 flex items-center justify-center shadow-[0_0_24px_rgba(247,176,46,0.18)] overflow-hidden">
+                  <div className="w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-full p-1.5 bg-[#1D2234] border-2 border-[#F7B02E]/50 flex items-center justify-center shadow-[0_0_24px_rgba(247,176,46,0.18)] overflow-hidden">
                     {activeFixture.homeTeam.crest ? (
                       <img
                         src={activeFixture.homeTeam.crest}
@@ -510,7 +510,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
 
                 {/* Away Club */}
                 <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
-                  <div className="w-12 h-12 sm:w-20 sm:h-20 rounded-full p-1.5 bg-[#1D2234] border-2 border-white/25 flex items-center justify-center shadow-lg overflow-hidden">
+                  <div className="w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-full p-1.5 bg-[#1D2234] border-2 border-white/25 flex items-center justify-center shadow-lg overflow-hidden">
                     {activeFixture.awayTeam.crest ? (
                       <img
                         src={activeFixture.awayTeam.crest}

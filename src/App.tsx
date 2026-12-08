@@ -65,7 +65,13 @@ export default function App() {
     try {
       const raw = localStorage.getItem(TRACKER_LOCAL_KEY);
       if (raw) {
-        return JSON.parse(raw) as TrackerLedger;
+        const parsed = JSON.parse(raw) as TrackerLedger;
+        return {
+          ...parsed,
+          picks: Array.isArray(parsed.picks)
+            ? parsed.picks.filter(p => !p.date || p.date >= '2025-01-01')
+            : [],
+        };
       }
     } catch {
       // Ignore storage errors
@@ -79,7 +85,9 @@ export default function App() {
         startDate: trackerLedger.startDate,
         lastUpdated: trackerLedger.lastUpdated,
         slips: trackerLedger.slips,
-        picks: trackerLedger.picks.slice(0, 120),
+        picks: trackerLedger.picks
+          .filter(p => !p.date || p.date >= '2025-01-01')
+          .slice(0, 120),
       };
       localStorage.setItem(TRACKER_LOCAL_KEY, JSON.stringify(compactLedger));
     } catch {
@@ -87,15 +95,19 @@ export default function App() {
     }
   }, [trackerLedger]);
 
+  // Exclude 2024 historical matches from frontend UI views while keeping full matches for ML engine
+  const frontendMatches = useMemo(() => {
+    return matches.filter(m => !m.date || m.date >= '2025-01-01');
+  }, [matches]);
+
   const dashboardMatches = useMemo(() => {
-    return matches.filter(
+    return frontendMatches.filter(
       m =>
-        (!m.date || !m.date.startsWith('2024')) &&
         m.status !== 'FINISHED' &&
         m.realHomeGoals === null &&
         m.realAwayGoals === null
     );
-  }, [matches]);
+  }, [frontendMatches]);
 
   const leagues = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -404,7 +416,9 @@ export default function App() {
   };
 
   const trackerSummary = useMemo(() => {
-    const lockPicks = trackerLedger.picks.filter(p => p.category === 'LOCK_PICK');
+    const lockPicks = trackerLedger.picks.filter(
+      p => p.category === 'LOCK_PICK' && (!p.date || p.date >= '2025-01-01')
+    );
     return {
       won: lockPicks.filter(p => p.result === 'WON').length,
       lost: lockPicks.filter(p => p.result === 'LOST').length,
@@ -482,7 +496,7 @@ export default function App() {
 
           {activeTab === 'analyzer' && (
             <BetSlipAnalyzer
-              matches={matches}
+              matches={frontendMatches}
               teams={teams}
               onImportToSlipBuilder={importedLegs => {
                 setSlipLegs(importedLegs);
@@ -493,7 +507,7 @@ export default function App() {
 
           {activeTab === 'slip' && (
             <SlipBuilder
-              matches={matches}
+              matches={frontendMatches}
               leagues={leagues}
               slipLegs={slipLegs}
               onToggleLeg={handleToggleLeg}
@@ -508,7 +522,7 @@ export default function App() {
           {activeTab === 'tracker' && (
             <PlatformTracker
               ledger={trackerLedger}
-              matches={matches}
+              matches={frontendMatches}
               isSyncing={isSyncingLive}
               onSyncLive={() => handleSyncLive(true)}
               onDeleteSlip={handleDeleteTrackedSlip}
@@ -520,7 +534,7 @@ export default function App() {
 
           {activeTab === 'soccerdata' && (
             <SoccerDataHub
-              matches={matches}
+              matches={frontendMatches}
               lastSync={lastSync}
               onSyncComplete={handleSyncComplete}
               onResetArchive={handleResetArchive}

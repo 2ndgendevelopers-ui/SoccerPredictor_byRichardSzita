@@ -126,35 +126,9 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
   }, [filteredMatches, matches, featuredPrimary]);
 
   return (
-    <div className="space-y-8 animate-flat-reveal">
-      {/* Screen 1 Metric Strip + Sport/League Pill Strip */}
-      <section className="space-y-4">
-        {/* Compact Metric Strip */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-          <div className="bg-[#181714] border border-[#2B2822] rounded-2xl px-4 py-2.5">
-            <div className="text-[#918C82]">Fixtures</div>
-            <div className="font-sport text-xl font-bold text-white tabular-nums">
-              {matches.length.toLocaleString()}
-              <span className="text-[11px] font-mono text-[#F7B02E] ml-1.5">
-                {upcomingCount} next
-              </span>
-            </div>
-          </div>
-          <div className="bg-[#181714] border border-[#2B2822] rounded-2xl px-4 py-2.5">
-            <div className="text-[#918C82]">Active Leagues</div>
-            <div className="font-sport text-xl font-bold text-[#F7B02E] tabular-nums">
-              {leagues.length}
-              <span className="text-[11px] font-mono text-[#918C82] ml-1.5">
-                Competitions
-              </span>
-            </div>
-          </div>
-          <div className="bg-[#181714] border border-[#2B2822] rounded-2xl px-4 py-2.5">
-            <div className="text-[#918C82]">Full Markets</div>
-            <div className="font-sport text-xl font-bold text-[#F7B02E]">31 Groups</div>
-          </div>
-        </div>
-
+    <div className="space-y-6 animate-flat-reveal">
+      {/* Sport/League Pill Strip */}
+      <section>
         {/* League Selector Pills */}
         <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-none pb-1 scroll-snap-x">
           <button

@@ -21,6 +21,7 @@ import {
   Cpu,
   Globe,
   ExternalLink,
+  RefreshCw,
 } from 'lucide-react';
 import type {
   AnalyzedBetLeg,
@@ -64,6 +65,38 @@ function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function formatAnalyzerError(err: unknown, fallback: string): string {
+  let msg = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const trimmed = msg.trim();
+  if (trimmed.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        error?: { code?: number; message?: string; status?: string };
+        message?: string;
+      };
+      const innerMsg = parsed?.error?.message || parsed?.message;
+      if (typeof innerMsg === 'string' && innerMsg.trim()) {
+        msg = innerMsg.trim();
+      }
+    } catch {
+      // ignore non-JSON
+    }
+  }
+  const upper = msg.toUpperCase();
+  if (
+    upper.includes('503') ||
+    upper.includes('UNAVAILABLE') ||
+    upper.includes('HIGH DEMAND') ||
+    upper.includes('OVERLOADED')
+  ) {
+    return 'The AI analysis model is temporarily experiencing high demand. Please wait a few seconds and click Retry, or enter legs manually.';
+  }
+  if (upper.includes('429') || upper.includes('RATE LIMIT') || upper.includes('RESOURCE_EXHAUSTED')) {
+    return 'AI rate limit reached due to heavy traffic. Please wait a moment and click Retry.';
+  }
+  return msg.trim() || fallback;
 }
 
 export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
@@ -221,7 +254,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
       setEditableSlip(payload as AnalyzedBetSlip);
       setStep('CONFIRM');
     } catch (err: unknown) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to analyze bet slip image.');
+      setErrorMsg(formatAnalyzerError(err, 'Unable to analyze bet slip image.'));
     } finally {
       setIsAnalyzingImage(false);
     }
@@ -446,9 +479,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             }
           } catch (err: unknown) {
             setGeminiError(
-              err instanceof Error
-                ? err.message
-                : 'Unable to evaluate off-archive fixtures with Gemini AI.'
+              formatAnalyzerError(err, 'Unable to evaluate off-archive fixtures with Gemini AI.')
             );
           } finally {
             setIsEvaluatingMissing(false);
@@ -495,9 +526,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             }
           } catch (err: unknown) {
             setGroundingError(
-              err instanceof Error
-                ? err.message
-                : 'Unable to fetch live Google Search context.'
+              formatAnalyzerError(err, 'Unable to fetch live Google Search context.')
             );
           } finally {
             setIsFetchingGrounding(false);
@@ -930,10 +959,32 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             {errorMsg && (
               <div
                 role="alert"
-                className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-300 flex items-start gap-2.5"
+                className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
-                <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                <span>{errorMsg}</span>
+                <div className="flex items-start gap-2.5">
+                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed">{errorMsg}</span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  {selectedFile && (
+                    <button
+                      type="button"
+                      onClick={handleAnalyzeUpload}
+                      disabled={isAnalyzingImage}
+                      className="px-3 py-1.5 rounded-xl bg-[#F7B02E] hover:bg-[#FFC857] text-[#0D0C0A] font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                    >
+                      <RefreshCw className={`w-3.5 h-3.5 ${isAnalyzingImage ? 'animate-spin' : ''}`} />
+                      <span>Retry</span>
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={handleStartManualSlip}
+                    className="px-3 py-1.5 rounded-xl bg-[#181714] hover:bg-[#241D12] border border-[#2B2822] text-white font-bold text-[11px] cursor-pointer"
+                  >
+                    Enter Manually
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -1369,12 +1420,27 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
           {(geminiError || groundingError) && (
             <div
               role="alert"
-              className="rounded-2xl bg-amber-500/10 border border-amber-400/40 p-4 text-xs text-amber-200 flex items-start gap-2.5"
+              className="rounded-2xl bg-amber-500/10 border border-amber-400/40 p-4 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
-              <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-              <span>
-                {[groundingError, geminiError].filter(Boolean).join(' · ')} (Predictor ML results for matched fixtures remain active below.)
-              </span>
+              <div className="flex items-start gap-2.5">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <span className="leading-relaxed">
+                  {[groundingError, geminiError].filter(Boolean).join(' · ')} (Predictor ML results for matched fixtures remain active below.)
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRunHybridOptimization}
+                disabled={isEvaluatingMissing || isFetchingGrounding}
+                className="px-3.5 py-2 rounded-xl bg-[#F7B02E] hover:bg-[#FFC857] text-[#0D0C0A] font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${
+                    isEvaluatingMissing || isFetchingGrounding ? 'animate-spin' : ''
+                  }`}
+                />
+                <span>Retry AI Check</span>
+              </button>
             </div>
           )}
 

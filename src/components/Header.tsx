@@ -80,18 +80,12 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
-  const wonCount = trackerSummary.won;
-  const lostCount = trackerSummary.lost;
-  const hasHistory = wonCount + lostCount > 0;
-  const statBadgeStr = hasHistory ? `${wonCount}W-${lostCount}L` : '13W-2L';
-
   const navItems: {
     id: AppTab;
     label: string;
-    suffix?: string;
   }[] = [
     { id: 'matches', label: 'Matches' },
-    { id: 'tracker', label: 'Won & Lost', suffix: statBadgeStr },
+    { id: 'tracker', label: 'Won & Lost' },
     { id: 'analyzer', label: 'Slip Analyzer' },
     { id: 'soccerdata', label: 'Data Hub' },
   ];
@@ -217,17 +211,6 @@ export const Header: React.FC<HeaderProps> = ({
                 }`}
               >
                 <span>{item.label}</span>
-                {item.suffix && (
-                  <span
-                    className={`font-mono text-[11px] tabular-nums font-bold px-2 py-0.5 rounded-full border transition-all ${
-                      isActive
-                        ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/60'
-                        : 'bg-[#151411] text-[#918C82] border-[#2B2822]'
-                    }`}
-                  >
-                    {item.suffix}
-                  </span>
-                )}
               </button>
             );
           })}
