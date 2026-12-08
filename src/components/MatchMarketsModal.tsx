@@ -99,24 +99,24 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
       aria-label={`${match.homeTeam} vs ${match.awayTeam} Markets`}
     >
       <div
-        className="w-full max-w-4xl max-h-[90vh] bg-[#12150E] border border-[#2A3022] rounded-[28px] shadow-2xl flex flex-col overflow-hidden"
+        className="w-full max-w-4xl max-h-[90vh] bg-[#141310] border border-[#2B2822] rounded-[28px] shadow-2xl flex flex-col overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="p-4 sm:p-6 border-b border-[#262B20] bg-[#151812] space-y-3.5 sm:space-y-4 shrink-0">
+        <div className="p-4 sm:p-6 border-b border-[#2B2822] bg-[#181714] space-y-3.5 sm:space-y-4 shrink-0">
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2 min-w-0">
               <LeagueEmblem league={match.league} size="sm" />
-              <span className="text-xs font-bold text-[#AEFF00] truncate">{match.league}</span>
-              <span className="text-xs text-[#6D7466]">·</span>
-              <span className="text-xs font-mono text-[#8E9587] tabular-nums">{match.date}</span>
+              <span className="text-xs font-bold text-[#F7B02E] truncate">{match.league}</span>
+              <span className="text-xs text-[#757067]">·</span>
+              <span className="text-xs font-mono text-[#918C82] tabular-nums">{match.date}</span>
             </div>
 
             <button
               type="button"
               onClick={onClose}
               aria-label="Close match markets"
-              className="w-9 h-9 rounded-full bg-[#1D2218] border border-[#262B20] flex items-center justify-center text-white hover:border-[#AEFF00] hover:text-[#AEFF00] cursor-pointer transition-colors"
+              className="w-9 h-9 rounded-full bg-[#211F1B] border border-[#2B2822] flex items-center justify-center text-white hover:border-[#F7B02E] hover:text-[#F7B02E] cursor-pointer transition-colors"
             >
               <X className="w-4 h-4" />
             </button>
@@ -128,7 +128,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
               <span className="font-sport text-lg sm:text-xl font-bold text-white truncate">
                 {match.homeTeam}
               </span>
-              <span className="text-xs font-mono font-bold text-[#8E9587] px-2">VS</span>
+              <span className="text-xs font-mono font-bold text-[#918C82] px-2">VS</span>
               <span className="font-sport text-lg sm:text-xl font-bold text-white truncate">
                 {match.awayTeam}
               </span>
@@ -136,11 +136,11 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
             </div>
 
             <div className="flex items-center gap-2 shrink-0 text-xs font-mono tabular-nums">
-              <span className="px-3 py-1 rounded-full bg-[#0E110B] border border-[#262B20] text-[#AEFF00]">
+              <span className="px-3 py-1 rounded-full bg-[#12110E] border border-[#2B2822] text-[#F7B02E]">
                 λ {safeHomeXg} – {safeAwayXg}
               </span>
               {activeLeg && (
-                <span className="px-3 py-1 rounded-full bg-[#AEFF00] text-[#0A0C08] font-bold">
+                <span className="px-3 py-1 rounded-full bg-[#F7B02E] text-[#0D0C0A] font-bold">
                   Slip: {activeLeg.label} ({activeLeg.modelProb}%)
                 </span>
               )}
@@ -159,7 +159,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                   modalTab === 'MARKETS' ? 'is-active' : ''
                 }`}
               >
-                <Layers className="w-3.5 h-3.5 text-[#AEFF00]" />
+                <Layers className="w-3.5 h-3.5 text-[#F7B02E]" />
                 <span>31 Markets</span>
               </button>
               <button
@@ -171,7 +171,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                   modalTab === 'ANALYST' ? 'is-active' : ''
                 }`}
               >
-                <BarChart3 className="w-3.5 h-3.5 text-[#AEFF00]" />
+                <BarChart3 className="w-3.5 h-3.5 text-[#F7B02E]" />
                 <span>3-Pillar Analyst</span>
               </button>
             </div>
@@ -180,13 +180,13 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
           {modalTab === 'MARKETS' && (
             <div className="flex flex-col sm:flex-row gap-2.5 pt-0.5">
               <div className="relative sm:w-56 shrink-0">
-                <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5 text-[#8E9587]" />
+                <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5 text-[#918C82]" />
                 <input
                   type="text"
                   value={marketSearch}
                   onChange={e => setMarketSearch(e.target.value)}
                   placeholder="Filter markets..."
-                  className="w-full pl-9 pr-3 py-2 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white placeholder-[#6D7466] focus:outline-none focus:border-[#AEFF00]"
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-[#12110E] border border-[#2B2822] rounded-full text-white placeholder-[#757067] focus:outline-none focus:border-[#F7B02E]"
                 />
               </div>
 
@@ -198,8 +198,8 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                     onClick={() => setCategory(tab.id)}
                     className={`flat-press px-3 py-1.5 rounded-full font-sport text-xs font-extrabold uppercase tracking-wider whitespace-nowrap border cursor-pointer ${
                       category === tab.id
-                        ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-black'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
+                        ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E] font-black'
+                        : 'bg-[#12110E] text-[#918C82] border-[#2B2822] hover:text-white'
                     }`}
                   >
                     {tab.label}
@@ -213,7 +213,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
         {/* Scrollable Body: Either 31 Markets or 3-Pillar Analyst Breakdown */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
           {modalTab === 'ANALYST' ? (
-            <Suspense fallback={<div className="py-8 text-center text-xs text-[#8E9587]">Loading 3-pillar breakdown...</div>}>
+            <Suspense fallback={<div className="py-8 text-center text-xs text-[#918C82]">Loading 3-pillar breakdown...</div>}>
               <AnalystBreakdownPanel
                 match={match}
                 allMatches={allMatches.length > 0 ? allMatches : [match]}
@@ -221,18 +221,18 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
               />
             </Suspense>
           ) : filteredGroups.length === 0 ? (
-            <div className="text-center py-12 text-xs text-[#8E9587]">
+            <div className="text-center py-12 text-xs text-[#918C82]">
               No markets matched &ldquo;{marketSearch}&rdquo;.
             </div>
           ) : (
             filteredGroups.map(group => (
               <div
                 key={group.id}
-                className="bg-[#151812] border border-[#262B20] rounded-2xl p-4 space-y-3"
+                className="bg-[#181714] border border-[#2B2822] rounded-2xl p-4 space-y-3"
               >
                 <div className="flex items-center justify-between gap-2">
                   <h3 className="font-sport text-sm font-bold text-white">{group.title}</h3>
-                  <span className="text-[10px] font-mono text-[#6D7466] uppercase">
+                  <span className="text-[10px] font-mono text-[#757067] uppercase">
                     {group.selections.length} picks
                   </span>
                 </div>
@@ -248,8 +248,8 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                         onClick={() => onToggleLeg(buildLegFromMatch(match, sel.code))}
                         className={`flat-press flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                           isSelected
-                            ? 'bg-[#AEFF00] text-[#0A0C08] border-[#AEFF00] font-bold'
-                            : 'bg-[#0E110B] text-[#E6EAE0] border-[#262B20] hover:border-[#AEFF00]'
+                            ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E] font-bold'
+                            : 'bg-[#12110E] text-[#ECE8DF] border-[#2B2822] hover:border-[#F7B02E]'
                         }`}
                       >
                         <div className="min-w-0">
@@ -259,7 +259,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                           </div>
                           <div
                             className={`text-[10px] font-mono tabular-nums ${
-                              isSelected ? 'text-[#2C3612]' : 'text-[#6D7466]'
+                              isSelected ? 'text-[#4A3510]' : 'text-[#757067]'
                             }`}
                           >
                             @{(Number.isFinite(sel.odds) ? sel.odds : 1.9).toFixed(2)}
@@ -269,9 +269,9 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                         <span
                           className={`font-mono text-xs font-extrabold tabular-nums shrink-0 ${
                             isSelected
-                              ? 'text-[#0A0C08]'
+                              ? 'text-[#0D0C0A]'
                               : isHighProb
-                              ? 'text-[#AEFF00]'
+                              ? 'text-[#F7B02E]'
                               : 'text-white'
                           }`}
                         >

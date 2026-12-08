@@ -262,9 +262,9 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
 
       // 1. Dark Stadium Canvas Background
       const bgGrad = ctx.createLinearGradient(0, 0, dimensions.w, dimensions.h);
-      bgGrad.addColorStop(0, '#0E120A');
-      bgGrad.addColorStop(0.5, '#161B11');
-      bgGrad.addColorStop(1, '#080A06');
+      bgGrad.addColorStop(0, '#12110E');
+      bgGrad.addColorStop(0.5, '#181714');
+      bgGrad.addColorStop(1, '#0E0D0B');
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, dimensions.w, dimensions.h);
 
@@ -277,14 +277,14 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
         dimensions.h * 0.35,
         dimensions.w * 0.6
       );
-      beamGrad.addColorStop(0, 'rgba(174, 255, 0, 0.16)');
-      beamGrad.addColorStop(0.5, 'rgba(174, 255, 0, 0.04)');
+      beamGrad.addColorStop(0, 'rgba(247, 176, 46, 0.16)');
+      beamGrad.addColorStop(0.5, 'rgba(247, 176, 46, 0.04)');
       beamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
       ctx.fillStyle = beamGrad;
       ctx.fillRect(0, 0, dimensions.w, dimensions.h);
 
-      // 3. Electric Lime Border Framing
-      ctx.strokeStyle = '#AEFF00';
+      // 3. Amber Gold Border Framing
+      ctx.strokeStyle = '#F7B02E';
       ctx.lineWidth = 6;
       ctx.strokeRect(30, 30, dimensions.w - 60, dimensions.h - 60);
 
@@ -318,7 +318,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
       };
 
       // Header Branding
-      ctx.fillStyle = '#AEFF00';
+      ctx.fillStyle = '#F7B02E';
       ctx.font = 'bold 28px "Chakra Petch", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(
@@ -327,7 +327,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
         dimensions.h * 0.12
       );
 
-      ctx.fillStyle = '#8E9587';
+      ctx.fillStyle = '#918C82';
       ctx.font = '600 22px "Chakra Petch", monospace';
       ctx.fillText('OFFICIAL PRE-MATCH FIXTURE POSTER', dimensions.w / 2, dimensions.h * 0.155);
 
@@ -351,15 +351,15 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
       ctx.fillText(activeFixture.awayTeam.name, dimensions.w * 0.75, crestY + crestSize + 70);
 
       // VS & Center Sparks
-      ctx.fillStyle = '#AEFF00';
+      ctx.fillStyle = '#F7B02E';
       ctx.font = '800 76px "Barlow Condensed", sans-serif';
       ctx.fillText('VS', dimensions.w / 2, crestY + crestSize / 2 + 20);
 
       // Kickoff Time Box (Local Timezone)
       const timeBoxY = aspectRatio === '9:16' ? dimensions.h * 0.65 : dimensions.h * 0.74;
 
-      ctx.fillStyle = '#141810';
-      ctx.strokeStyle = '#2A3022';
+      ctx.fillStyle = '#181714';
+      ctx.strokeStyle = '#2B2822';
       ctx.lineWidth = 2;
       const boxW = 560;
       const boxH = 110;
@@ -368,7 +368,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
       ctx.fill();
       ctx.stroke();
 
-      ctx.fillStyle = '#AEFF00';
+      ctx.fillStyle = '#F7B02E';
       ctx.font = 'bold 44px "Chakra Petch", monospace';
       ctx.fillText(
         `${timingInfo.timeFormatted} ${timingInfo.tzAbbreviation}`,
@@ -376,13 +376,13 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
         timeBoxY - 26
       );
 
-      ctx.fillStyle = '#C8CEC0';
+      ctx.fillStyle = '#D6D0C4';
       ctx.font = '600 24px "DM Sans", sans-serif';
       ctx.fillText(timingInfo.dateFormatted, dimensions.w / 2, timeBoxY + 16);
 
       // Venue / Stadium
       if (activeFixture.venue) {
-        ctx.fillStyle = '#8E9587';
+        ctx.fillStyle = '#918C82';
         ctx.font = '500 22px "DM Sans", sans-serif';
         ctx.fillText(`📍 ${activeFixture.venue}`, dimensions.w / 2, timeBoxY + 68);
       }
@@ -426,7 +426,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
         {isLoading ? (
           <PosterSkeleton aspectRatio={aspectRatio} />
         ) : !activeFixture ? (
-          <div className="w-full h-80 rounded-[32px] bg-[#151812] border border-[#262B20] flex items-center justify-center text-xs text-[#8E9587]">
+          <div className="w-full h-80 rounded-[32px] bg-[#181714] border border-[#2B2822] flex items-center justify-center text-xs text-[#918C82]">
             No upcoming fixture available for poster generation.
           </div>
         ) : (
@@ -453,8 +453,8 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
             onPointerLeave={e => {
               if (e.pointerType === 'mouse') setIsPaused(false);
             }}
-            className={`relative w-full overflow-hidden rounded-[26px] sm:rounded-[32px] border border-[#2A3022] bg-[#0E120A] shadow-2xl transition-all duration-300 flex flex-col justify-between ${
-              onOpenFixture ? 'cursor-pointer hover:border-[#AEFF00]/60' : ''
+            className={`relative w-full overflow-hidden rounded-[26px] sm:rounded-[32px] border border-[#2B2822] bg-[#12110E] shadow-2xl transition-all duration-300 flex flex-col justify-between ${
+              onOpenFixture ? 'cursor-pointer hover:border-[#F7B02E]/60' : ''
             } ${
               aspectRatio === '9:16'
                 ? 'max-w-md min-h-[420px] sm:min-h-[480px]'
@@ -474,13 +474,13 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
 
             {/* Light Contrast Scrim & Atmospheric Glow */}
             <div
-              className="absolute inset-0 bg-gradient-to-t from-[#080B05]/85 via-[#0C1008]/45 to-[#0A0D07]/55"
+              className="absolute inset-0 bg-gradient-to-t from-[#0D132B]/90 via-[#12110E]/50 to-[#0E0D0B]/55"
               aria-hidden="true"
             />
             <div
               className="absolute inset-0 pointer-events-none"
               style={{
-                background: 'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(174, 255, 0, 0.12), transparent 70%)',
+                background: 'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(247, 176, 46, 0.14), transparent 70%)',
               }}
               aria-hidden="true"
             />
@@ -493,8 +493,8 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                   <div className="font-sport text-xs sm:text-sm font-bold text-white uppercase tracking-wider truncate">
                     {formatLeagueDisplayName(activeFixture.competition.name)}
                   </div>
-                  <div className="text-[10px] sm:text-[11px] font-mono text-[#AEFF00] font-semibold truncate flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#AEFF00]" />
+                  <div className="text-[10px] sm:text-[11px] font-mono text-[#F7B02E] font-semibold truncate flex items-center gap-1.5">
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#F7B02E]" />
                     <span>Matchday {activeFixture.matchday || 'Clash'}</span>
                     <span className="hidden sm:inline text-white/50">·</span>
                     <span className="hidden sm:inline text-white/80">{currentDuelPhoto.caption}</span>
@@ -507,8 +507,8 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                 <span
                   className={`px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1.5 shadow-md tabular-nums border ${
                     isLiveNow
-                      ? 'bg-rose-600/95 text-white border-rose-400 animate-pulse'
-                      : 'bg-[#12170D]/95 text-[#AEFF00] border-[#AEFF00]/45'
+                      ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E]'
+                      : 'bg-[#141310]/95 text-[#F7B02E] border-[#F7B02E]/45'
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" />
@@ -522,7 +522,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               <div className="grid grid-cols-3 items-center w-full max-w-xl gap-2 sm:gap-4">
                 {/* Home Club */}
                 <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
-                  <div className="w-12 h-12 sm:w-20 sm:h-20 rounded-full p-1.5 bg-[#1C2216] border-2 border-[#AEFF00]/40 flex items-center justify-center shadow-[0_0_24px_rgba(174,255,0,0.15)] overflow-hidden">
+                  <div className="w-12 h-12 sm:w-20 sm:h-20 rounded-full p-1.5 bg-[#1D2234] border-2 border-[#F7B02E]/50 flex items-center justify-center shadow-[0_0_24px_rgba(247,176,46,0.18)] overflow-hidden">
                     {activeFixture.homeTeam.crest ? (
                       <img
                         src={activeFixture.homeTeam.crest}
@@ -538,7 +538,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                     {activeFixture.homeTeam.name}
                   </h3>
                   {activeFixture.homeTeam.elo && (
-                    <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#AEFF00] bg-[#141A0E] px-2 py-0.5 rounded-full border border-[#2A3420] tabular-nums">
+                    <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#F7B02E] bg-[#161512] px-2 py-0.5 rounded-full border border-[#2B2822] tabular-nums">
                       ELO {activeFixture.homeTeam.elo}
                     </span>
                   )}
@@ -546,17 +546,17 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
 
                 {/* Center "VS" Clash */}
                 <div className="flex flex-col items-center justify-center text-center gap-0.5">
-                  <div className="font-sport text-2xl sm:text-4xl font-extrabold text-[#AEFF00] italic tracking-tighter drop-shadow-[0_0_20px_rgba(174,255,0,0.4)]">
+                  <div className="font-sport text-2xl sm:text-4xl font-extrabold text-[#F7B02E] italic tracking-tighter drop-shadow-[0_0_20px_rgba(247,176,46,0.4)]">
                     VS
                   </div>
-                  <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-widest text-[#AEFF00]/90">
+                  <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-widest text-[#F7B02E]/90">
                     PRE-MATCH
                   </span>
                 </div>
 
                 {/* Away Club */}
                 <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
-                  <div className="w-12 h-12 sm:w-20 sm:h-20 rounded-full p-1.5 bg-[#1C2216] border-2 border-white/20 flex items-center justify-center shadow-lg overflow-hidden">
+                  <div className="w-12 h-12 sm:w-20 sm:h-20 rounded-full p-1.5 bg-[#1D2234] border-2 border-white/25 flex items-center justify-center shadow-lg overflow-hidden">
                     {activeFixture.awayTeam.crest ? (
                       <img
                         src={activeFixture.awayTeam.crest}
@@ -572,7 +572,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                     {activeFixture.awayTeam.name}
                   </h3>
                   {activeFixture.awayTeam.elo && (
-                    <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#C8CEC0] bg-[#141A0E] px-2 py-0.5 rounded-full border border-[#2A3420] tabular-nums">
+                    <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#CEC9BE] bg-[#161512] px-2 py-0.5 rounded-full border border-[#2B2822] tabular-nums">
                       ELO {activeFixture.awayTeam.elo}
                     </span>
                   )}
@@ -580,19 +580,19 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               </div>
 
               {/* Localized Kickoff Display Box (Automatically converted to viewer's timezone) */}
-              <div className="flex flex-col items-center justify-center text-center bg-[#0F140A]/95 border border-[#2B371E] rounded-2xl px-4 sm:px-6 py-3 sm:py-4 shadow-2xl max-w-md w-full">
-                <div className="flex items-center justify-center flex-wrap gap-1.5 sm:gap-2 text-xs font-mono text-[#C8CEC0]">
-                  <Calendar className="w-4 h-4 text-[#AEFF00]" />
+              <div className="flex flex-col items-center justify-center text-center bg-[#141728]/92 border border-[#3B5BDB]/35 rounded-2xl px-4 sm:px-6 py-3 sm:py-4 shadow-2xl max-w-md w-full">
+                <div className="flex items-center justify-center flex-wrap gap-1.5 sm:gap-2 text-xs font-mono text-[#CEC9BE]">
+                  <Calendar className="w-4 h-4 text-[#F7B02E]" />
                   <span className="font-bold text-white text-xs sm:text-sm">{timingInfo.dateFormatted}</span>
-                  <span aria-hidden="true" className="text-[#AEFF00]">·</span>
-                  <span className="text-[#AEFF00] font-bold text-xs sm:text-sm tracking-wide tabular-nums">
+                  <span aria-hidden="true" className="text-[#F7B02E]">·</span>
+                  <span className="text-[#F7B02E] font-bold text-xs sm:text-sm tracking-wide tabular-nums">
                     {timingInfo.timeFormatted} {timingInfo.tzAbbreviation}
                   </span>
                 </div>
 
                 {activeFixture.venue && (
                   <div className="flex items-center gap-1.5 text-xs text-[#E1E6DC] mt-1.5 font-medium truncate max-w-full">
-                    <MapPin className="w-3.5 h-3.5 text-[#AEFF00] shrink-0" />
+                    <MapPin className="w-3.5 h-3.5 text-[#F7B02E] shrink-0" />
                     <span className="truncate">{activeFixture.venue}</span>
                   </div>
                 )}
@@ -606,7 +606,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
       {fixtures.length > 1 && (
         <div className="space-y-2 pt-1">
           <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-bold text-[#8E9587] uppercase tracking-wider">
+            <span className="text-xs font-bold text-[#918C82] uppercase tracking-wider">
               Upcoming Marquee Matches ({fixtures.length})
             </span>
             <div className="flex items-center gap-1">
@@ -616,7 +616,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                   setSelectedIdx(prev => (prev - 1 + fixtures.length) % fixtures.length)
                 }
                 aria-label="Previous poster match"
-                className="w-7 h-7 rounded-full bg-[#151812] border border-[#262B20] text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer"
+                className="w-7 h-7 rounded-full bg-[#181714] border border-[#2B2822] text-white flex items-center justify-center hover:border-[#F7B02E] cursor-pointer"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
               </button>
@@ -624,7 +624,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                 type="button"
                 onClick={() => setSelectedIdx(prev => (prev + 1) % fixtures.length)}
                 aria-label="Next poster match"
-                className="w-7 h-7 rounded-full bg-[#151812] border border-[#262B20] text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer"
+                className="w-7 h-7 rounded-full bg-[#181714] border border-[#2B2822] text-white flex items-center justify-center hover:border-[#F7B02E] cursor-pointer"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
@@ -643,8 +643,8 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                   onClick={() => setSelectedIdx(idx)}
                   className={`flat-press flex items-center gap-2 pl-2.5 pr-3.5 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
                     isSelected
-                      ? 'bg-[#1C2117] text-white border-[#AEFF00] ring-1 ring-[#AEFF00]/40'
-                      : 'bg-[#151812] text-[#8E9587] border-[#262B20] hover:text-white'
+                      ? 'bg-[#241D12] text-white border-[#F7B02E] ring-1 ring-[#F7B02E]/40'
+                      : 'bg-[#181714] text-[#918C82] border-[#2B2822] hover:text-white'
                   }`}
                 >
                   <span className="flex items-center -space-x-1">
@@ -654,7 +654,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                   <span className="font-sport font-bold">
                     {fx.homeTeam.shortName} vs {fx.awayTeam.shortName}
                   </span>
-                  <span className="font-mono text-[10px] text-[#6D7466] tabular-nums">
+                  <span className="font-mono text-[10px] text-[#757067] tabular-nums">
                     {shortDate}
                   </span>
                 </button>

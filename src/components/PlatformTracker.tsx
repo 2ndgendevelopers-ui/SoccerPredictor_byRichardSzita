@@ -308,7 +308,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   const renderResultBadge = (result: 'WON' | 'LOST' | 'PENDING') => {
     if (result === 'WON') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#AEFF00]/12 border border-[#AEFF00]/30 text-xs font-mono font-bold text-[#AEFF00]">
+        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#F7B02E]/12 border border-[#F7B02E]/35 text-xs font-mono font-bold text-[#F7B02E]">
           <CheckCircle2 className="w-3.5 h-3.5" />
           WON
         </span>
@@ -323,8 +323,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#1C2117] border border-[#2C3325] text-xs font-mono font-bold text-[#C8CEC0]">
-        <Clock className="w-3.5 h-3.5 text-[#AEFF00]" />
+      <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#211F1B] border border-[#2B2822] text-xs font-mono font-bold text-[#CEC9BE]">
+        <Clock className="w-3.5 h-3.5 text-[#F7B02E]" />
         PENDING
       </span>
     );
@@ -403,33 +403,33 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   return (
     <div className="space-y-6 animate-flat-reveal">
       {/* Header Banner with Automatic Regrade Indicator */}
-      <div className="bg-[#12160E] border border-[#242D1C] rounded-[28px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
+      <div className="bg-[#141310] border border-[#2B2822] rounded-[28px] p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-xl">
         <div>
           <h2 className="font-sport text-2xl font-black text-white tracking-tight flex items-center gap-2">
-            <History className="w-5 h-5 text-[#AEFF00]" />
+            <History className="w-5 h-5 text-[#F7B02E]" />
             Prediction History · Won &amp; Lost
           </h2>
-          <p className="text-xs text-[#8E9587] mt-1">
+          <p className="text-xs text-[#918C82] mt-1">
             Automatic real-time settlement &amp; performance analysis across all soccer betting markets.
           </p>
         </div>
 
         {/* Automatic Live Grading Status Indicator */}
         <div className="flex items-center gap-2 shrink-0">
-          <div className="px-3.5 py-2 rounded-xl bg-[#151812] border border-[#262B20] flex items-center gap-2.5 text-xs shadow-inner">
+          <div className="px-3.5 py-2 rounded-xl bg-[#181714] border border-[#2B2822] flex items-center gap-2.5 text-xs shadow-inner">
             <span className="relative flex h-2.5 w-2.5">
               <span
                 className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                  isSyncing ? 'bg-amber-400' : 'bg-[#AEFF00]'
+                  isSyncing ? 'bg-amber-400' : 'bg-[#F7B02E]'
                 }`}
               />
               <span
                 className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                  isSyncing ? 'bg-amber-400' : 'bg-[#AEFF00]'
+                  isSyncing ? 'bg-amber-400' : 'bg-[#F7B02E]'
                 }`}
               />
             </span>
-            <span className="font-mono text-xs font-semibold text-[#D3DAC9] flex items-center gap-1.5">
+            <span className="font-mono text-xs font-semibold text-[#D6D0C4] flex items-center gap-1.5">
               {isSyncing ? (
                 <>
                   <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-400" />
@@ -437,7 +437,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                 </>
               ) : (
                 <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#AEFF00]" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-[#F7B02E]" />
                   <span>Auto-Graded · Settled Live</span>
                 </>
               )}
@@ -453,48 +453,48 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
         <>
           {/* 4 KPI Strip dynamically updating for currently selected market */}
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="relative overflow-hidden bg-gradient-to-b from-[#171E12] to-[#131710] border border-[#AEFF00]/45 rounded-3xl p-4 sm:p-5">
+            <div className="relative overflow-hidden bg-gradient-to-b from-[#211B11] to-[#15130E] border border-[#F7B02E]/45 rounded-3xl p-4 sm:p-5">
               <div
-                className="pointer-events-none absolute top-0 left-6 right-6 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#AEFF00]/75 to-transparent"
+                className="pointer-events-none absolute top-0 left-6 right-6 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#F7B02E]/75 to-transparent"
                 aria-hidden="true"
               />
-              <div className="text-xs font-medium text-[#9AA293]">
+              <div className="text-xs font-medium text-[#918C82]">
                 {currentMarketMeta.shortLabel} · Won
               </div>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-sport text-3xl font-extrabold text-[#AEFF00] tabular-nums">
+                <span className="font-sport text-3xl font-extrabold text-[#F7B02E] tabular-nums">
                   {stats.won}
                 </span>
-                <span className="text-xs text-[#C8CEC0]">won predictions</span>
+                <span className="text-xs text-[#CEC9BE]">won predictions</span>
               </div>
             </div>
 
-            <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 sm:p-5">
-              <div className="text-xs font-medium text-[#8E9587]">
+            <div className="bg-[#181714] border border-[#2B2822] rounded-3xl p-4 sm:p-5">
+              <div className="text-xs font-medium text-[#918C82]">
                 {currentMarketMeta.shortLabel} · Lost
               </div>
               <div className="mt-1 flex items-baseline gap-2">
                 <span className="font-sport text-3xl font-extrabold text-rose-400 tabular-nums">
                   {stats.lost}
                 </span>
-                <span className="text-xs text-[#8E9587]">lost predictions</span>
+                <span className="text-xs text-[#918C82]">lost predictions</span>
               </div>
             </div>
 
-            <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 sm:p-5">
-              <div className="text-xs font-medium text-[#8E9587]">Settled History</div>
+            <div className="bg-[#181714] border border-[#2B2822] rounded-3xl p-4 sm:p-5">
+              <div className="text-xs font-medium text-[#918C82]">Settled History</div>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-sport text-3xl font-extrabold text-[#AEFF00] tabular-nums">
+                <span className="font-sport text-3xl font-extrabold text-[#F7B02E] tabular-nums">
                   {stats.settled}
                 </span>
-                <span className="text-xs text-[#8E9587]">
+                <span className="text-xs text-[#918C82]">
                   {stats.pending > 0 ? `${stats.pending} pending` : 'graded games'}
                 </span>
               </div>
             </div>
 
-            <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 sm:p-5">
-              <div className="text-xs font-medium text-[#8E9587]">
+            <div className="bg-[#181714] border border-[#2B2822] rounded-3xl p-4 sm:p-5">
+              <div className="text-xs font-medium text-[#918C82]">
                 Win Rate &amp; P/L · {currentMarketMeta.shortLabel}
               </div>
               <div className="mt-1 flex items-baseline gap-2">
@@ -503,7 +503,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                 </span>
                 <span
                   className={`text-xs font-mono font-bold tabular-nums ${
-                    stats.netUnits >= 0 ? 'text-[#AEFF00]' : 'text-rose-400'
+                    stats.netUnits >= 0 ? 'text-[#F7B02E]' : 'text-rose-400'
                   }`}
                 >
                   {stats.isCurrency
@@ -515,20 +515,20 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
           </div>
 
           {isSyncing && (
-            <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#151812] border border-[#262B20]">
+            <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#181714] border border-[#2B2822]">
               <div className="h-full w-full skeleton-shimmer" />
             </div>
           )}
 
           {/* Market Picker & Filter Hub */}
-          <div className="bg-[#151812] border border-[#262B20] rounded-3xl p-4 sm:p-5 space-y-4">
+          <div className="bg-[#181714] border border-[#2B2822] rounded-3xl p-4 sm:p-5 space-y-4">
             {/* Header label with selected market summary */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <span className="text-xs uppercase font-extrabold tracking-wider text-[#AEFF00] font-sport">
+                <span className="text-xs uppercase font-extrabold tracking-wider text-[#F7B02E] font-sport">
                   Pick Betting Market:
                 </span>
-                <span className="text-xs text-[#8E9587]">
+                <span className="text-xs text-[#918C82]">
                   Select a market below to analyze prediction hit rates and profitability
                 </span>
               </div>
@@ -538,7 +538,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                 <select
                   value={selectedMarket}
                   onChange={e => setSelectedMarket(e.target.value as TrackerMarketId)}
-                  className="w-full px-3 py-2 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white font-bold focus:outline-none focus:border-[#AEFF00]"
+                  className="w-full px-3 py-2 text-xs bg-[#12110E] border border-[#2B2822] rounded-full text-white font-bold focus:outline-none focus:border-[#F7B02E]"
                 >
                   {TRACKER_MARKET_OPTIONS.map(opt => {
                     const st = marketStatsMap.get(opt.id);
@@ -571,19 +571,19 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setSelectedMarket(opt.id)}
                     className={`flat-press scroll-snap-item shrink-0 px-3.5 py-2 rounded-2xl border text-xs font-sport font-extrabold uppercase tracking-wide cursor-pointer transition-all flex items-center gap-2 ${
                       isSelected
-                        ? 'bg-[#192112] text-white border-[#AEFF00]/80 shadow-[0_0_14px_rgba(174,255,0,0.14)]'
-                        : 'bg-[#0E110B] text-[#C8CEC0] border-[#262B20] hover:border-[#AEFF00]/40 hover:text-white'
+                        ? 'bg-[#241D12] text-white border-[#F7B02E]/80 shadow-[0_0_14px_rgba(247,176,46,0.16)]'
+                        : 'bg-[#12110E] text-[#CEC9BE] border-[#2B2822] hover:border-[#F7B02E]/40 hover:text-white'
                     }`}
                   >
-                    <IconComponent className="w-3.5 h-3.5 text-[#AEFF00]" />
+                    <IconComponent className="w-3.5 h-3.5 text-[#F7B02E]" />
                     <span>{opt.shortLabel}</span>
 
                     {/* Mini Hit Rate / Count Badge */}
                     <span
                       className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
                         isSelected
-                          ? 'bg-[#AEFF00] text-[#0A0C08]'
-                          : 'bg-[#181D14] text-[#8E9587] border border-[#242D1C]'
+                          ? 'bg-[#F7B02E] text-[#0D0C0A]'
+                          : 'bg-[#1D1B16] text-[#918C82] border border-[#2B2822]'
                       }`}
                     >
                       {settled > 0 ? `${winRate}%` : settled}
@@ -594,15 +594,15 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
             </div>
 
             {/* Description of active market */}
-            <div className="flex items-center justify-between text-xs px-3 py-2 bg-[#0E110B] border border-[#242D1C] rounded-2xl text-[#8E9587]">
-              <span className="text-[#C8CEC0] font-medium">{currentMarketMeta.description}</span>
-              <span className="font-mono text-[#AEFF00] font-bold shrink-0 tabular-nums">
+            <div className="flex items-center justify-between text-xs px-3 py-2 bg-[#12110E] border border-[#2B2822] rounded-2xl text-[#918C82]">
+              <span className="text-[#CEC9BE] font-medium">{currentMarketMeta.description}</span>
+              <span className="font-mono text-[#F7B02E] font-bold shrink-0 tabular-nums">
                 {stats.settled} settled {stats.pending > 0 ? `· ${stats.pending} pending` : ''}
               </span>
             </div>
 
             {/* Result Status, Date Window, League & Search Filters */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-[#262B20]">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-[#2B2822]">
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(
                   [
@@ -617,8 +617,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setResultFilter(status.id)}
                     className={`flat-press px-3.5 py-1.5 text-xs font-bold rounded-full border cursor-pointer ${
                       resultFilter === status.id
-                        ? 'bg-white text-[#0A0C08] border-white'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
+                        ? 'bg-white text-[#0D0C0A] border-white'
+                        : 'bg-[#12110E] text-[#918C82] border-[#2B2822] hover:text-white'
                     }`}
                   >
                     {status.label}
@@ -632,8 +632,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setDateFilter('ALL')}
                     className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
                       dateFilter === 'ALL'
-                        ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75 font-bold'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
+                        ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75 font-bold'
+                        : 'bg-[#12110E] text-[#918C82] border-[#2B2822] hover:text-white'
                     }`}
                   >
                     All Time
@@ -642,8 +642,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setDateFilter('THIS_WEEK')}
                     className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
                       dateFilter === 'THIS_WEEK'
-                        ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75 font-bold'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
+                        ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75 font-bold'
+                        : 'bg-[#12110E] text-[#918C82] border-[#2B2822] hover:text-white'
                     }`}
                   >
                     This Week
@@ -652,8 +652,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setDateFilter('TODAY')}
                     className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
                       dateFilter === 'TODAY'
-                        ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75 font-bold'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
+                        ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75 font-bold'
+                        : 'bg-[#12110E] text-[#918C82] border-[#2B2822] hover:text-white'
                     }`}
                   >
                     Today
@@ -662,8 +662,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     onClick={() => setDateFilter('LAST_30')}
                     className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border cursor-pointer ${
                       dateFilter === 'LAST_30'
-                        ? 'bg-[#1B2413] text-[#AEFF00] border-[#AEFF00]/75 font-bold'
-                        : 'bg-[#0E110B] text-[#8E9587] border-[#262B20] hover:text-white'
+                        ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75 font-bold'
+                        : 'bg-[#12110E] text-[#918C82] border-[#2B2822] hover:text-white'
                     }`}
                   >
                     Last 30 Days
@@ -672,7 +672,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                   <select
                     value={selectedLeague}
                     onChange={e => setSelectedLeague(e.target.value)}
-                    className="px-3 py-1.5 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white focus:outline-none focus:border-[#AEFF00]"
+                    className="px-3 py-1.5 text-xs bg-[#12110E] border border-[#2B2822] rounded-full text-white focus:outline-none focus:border-[#F7B02E]"
                   >
                     <option value="ALL">All Leagues</option>
                     {leagues.map(l => (
@@ -687,13 +687,13 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
             {/* Search Input */}
             <div className="relative pt-1">
-              <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-[#8E9587]" />
+              <Search className="w-4 h-4 absolute left-3.5 top-3.5 text-[#918C82]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search team, league, or market selection..."
-                className="w-full pl-10 pr-3 py-2 text-xs bg-[#0E110B] border border-[#262B20] rounded-full text-white placeholder-[#6D7466] focus:outline-none focus:border-[#AEFF00]"
+                className="w-full pl-10 pr-3 py-2 text-xs bg-[#12110E] border border-[#2B2822] rounded-full text-white placeholder-[#757067] focus:outline-none focus:border-[#F7B02E]"
               />
             </div>
           </div>
@@ -701,15 +701,15 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
           {/* Content List: Slips View vs Matches View */}
           {selectedMarket === 'SLIPS' ? (
             filteredSlips.length === 0 ? (
-              <div className="bg-[#151812] border border-dashed border-[#262B20] rounded-3xl p-10 text-center space-y-3">
-                <Receipt className="w-8 h-8 text-[#6D7466] mx-auto" />
+              <div className="bg-[#181714] border border-dashed border-[#2B2822] rounded-3xl p-10 text-center space-y-3">
+                <Receipt className="w-8 h-8 text-[#757067] mx-auto" />
                 <p className="text-sm font-bold text-white">No slip history matches this filter</p>
-                <p className="text-xs text-[#8E9587] max-w-md mx-auto">
+                <p className="text-xs text-[#918C82] max-w-md mx-auto">
                   Build a slip and tap &ldquo;Track Won &amp; Lost&rdquo; in the Slip Builder to save its settled win/loss outcome here.
                 </p>
                 <button
                   onClick={onGoToSlipBuilder}
-                  className="flat-press px-5 py-2 text-xs font-bold bg-[#AEFF00] text-[#0A0C08] rounded-full cursor-pointer"
+                  className="flat-press px-5 py-2 text-xs font-bold bg-[#F7B02E] text-[#0D0C0A] rounded-full cursor-pointer"
                 >
                   Open Slip Builder
                 </button>
@@ -719,25 +719,25 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                 {filteredSlips.map(slip => (
                   <div
                     key={slip.id}
-                    className="bg-[#151812] border border-[#262B20] rounded-3xl p-5 space-y-3"
+                    className="bg-[#181714] border border-[#2B2822] rounded-3xl p-5 space-y-3"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#262B20]">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-[#2B2822]">
                       <div className="flex flex-wrap items-center gap-2.5 text-xs">
                         {renderResultBadge(slip.status)}
                         <span className="font-sport text-base font-bold text-white">
                           {slip.mode} Slip
                         </span>
-                        <span className="font-mono text-[#AEFF00] font-bold tabular-nums">
+                        <span className="font-mono text-[#F7B02E] font-bold tabular-nums">
                           {slip.totalOdds.toFixed(2)}x
                         </span>
-                        <span className="text-[#8E9587] font-mono tabular-nums">
+                        <span className="text-[#918C82] font-mono tabular-nums">
                           ${slip.stake} → ${slip.potentialPayout}
                         </span>
                       </div>
 
                       <button
                         onClick={() => void onDeleteSlip(slip.id)}
-                        className="p-1.5 text-[#6D7466] hover:text-rose-400 cursor-pointer"
+                        className="p-1.5 text-[#757067] hover:text-rose-400 cursor-pointer"
                         title="Delete tracked slip"
                       >
                         <Trash2 className="w-4 h-4" />
@@ -759,22 +759,22 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                                 onOpenMatch(resolveMatchForEntry(leg));
                               }
                             }}
-                            className={`bg-[#0E110B] border border-[#262B20] rounded-2xl p-3 flex items-center justify-between gap-2 text-xs ${
+                            className={`bg-[#12110E] border border-[#2B2822] rounded-2xl p-3 flex items-center justify-between gap-2 text-xs ${
                               onOpenMatch
-                                ? 'cursor-pointer hover:border-[#AEFF00]/50 transition-colors'
+                                ? 'cursor-pointer hover:border-[#F7B02E]/50 transition-colors'
                                 : ''
                             }`}
                           >
                             <div className="min-w-0">
                               <div className="font-bold text-white truncate">{leg.label}</div>
-                              <div className="text-[11px] text-[#8E9587] truncate">
+                              <div className="text-[11px] text-[#918C82] truncate">
                                 {leg.homeTeam} vs {leg.awayTeam} · {leg.date}
                               </div>
                             </div>
                             <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-                              <span className="text-[#8E9587]">@{leg.odds.toFixed(2)}</span>
+                              <span className="text-[#918C82]">@{leg.odds.toFixed(2)}</span>
                               {res === 'WON' && (
-                                <span className="text-[#AEFF00] font-bold">
+                                <span className="text-[#F7B02E] font-bold">
                                   WON ({leg.realScore})
                                 </span>
                               )}
@@ -784,7 +784,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                                 </span>
                               )}
                               {res === 'PENDING' && (
-                                <span className="text-[#AEFF00] font-bold">Pending</span>
+                                <span className="text-[#F7B02E] font-bold">Pending</span>
                               )}
                             </div>
                           </div>
@@ -796,12 +796,12 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
               </div>
             )
           ) : filteredPicks.length === 0 ? (
-            <div className="bg-[#151812] border border-dashed border-[#262B20] rounded-3xl p-10 text-center space-y-3">
-              <History className="w-8 h-8 text-[#6D7466] mx-auto" />
+            <div className="bg-[#181714] border border-dashed border-[#2B2822] rounded-3xl p-10 text-center space-y-3">
+              <History className="w-8 h-8 text-[#757067] mx-auto" />
               <p className="text-sm font-bold text-white">
                 No predictions match {currentMarketMeta.label} for the selected filter
               </p>
-              <p className="text-xs text-[#8E9587] max-w-md mx-auto">
+              <p className="text-xs text-[#918C82] max-w-md mx-auto">
                 {allPicks.length === 0
                   ? 'Live scores are syncing and will automatically grade into your Won & Lost history.'
                   : 'Try selecting another market, date window, or changing the status filter.'}
@@ -826,21 +826,21 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                           onOpenMatch(resolveMatchForEntry(pick));
                         }
                       }}
-                      className={`flat-hover-lift bg-[#151812] border rounded-3xl p-5 flex flex-col justify-between gap-3 ${
-                        onOpenMatch ? 'cursor-pointer hover:border-[#AEFF00]/50 transition-colors' : ''
+                      className={`flat-hover-lift bg-[#181714] border rounded-3xl p-5 flex flex-col justify-between gap-3 ${
+                        onOpenMatch ? 'cursor-pointer hover:border-[#F7B02E]/50 transition-colors' : ''
                       } ${
                         pick.result === 'WON'
-                          ? 'border-[#2D3B1D]'
+                          ? 'border-[#3E3119]'
                           : pick.result === 'LOST'
                           ? 'border-rose-500/25'
-                          : 'border-[#262B20]'
+                          : 'border-[#2B2822]'
                       }`}
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#8E9587]">
+                          <div className="flex flex-wrap items-center gap-1.5 text-xs text-[#918C82]">
                             <LeagueEmblem league={pick.league} size="sm" />
-                            <span className="font-semibold text-[#AEFF00]">{pick.league}</span>
+                            <span className="font-semibold text-[#F7B02E]">{pick.league}</span>
                             <span aria-hidden="true">·</span>
                             <span className="font-mono tabular-nums">
                               {isToday ? `Today (${pick.date})` : pick.date}
@@ -860,28 +860,28 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                         {renderResultBadge(pick.result)}
                       </div>
 
-                      <div className="pt-2.5 border-t border-[#262B20] flex items-center justify-between gap-3">
+                      <div className="pt-2.5 border-t border-[#2B2822] flex items-center justify-between gap-3">
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-white truncate">{pick.label}</div>
                           {pick.reason && (
-                            <div className="text-xs text-[#8E9587] mt-0.5 line-clamp-1">
+                            <div className="text-xs text-[#918C82] mt-0.5 line-clamp-1">
                               {pick.reason}
                             </div>
                           )}
                         </div>
 
                         <div className="text-right shrink-0">
-                          <div className="font-sport text-2xl font-extrabold text-[#AEFF00] tabular-nums leading-none">
+                          <div className="font-sport text-2xl font-extrabold text-[#F7B02E] tabular-nums leading-none">
                             {pick.modelProb}%
                           </div>
-                          <div className="text-[11px] font-mono text-[#8E9587] tabular-nums">
+                          <div className="text-[11px] font-mono text-[#918C82] tabular-nums">
                             @{pick.odds.toFixed(2)}
                           </div>
                         </div>
                       </div>
 
-                      <div className="flex items-center justify-between text-xs text-[#8E9587] pt-2 border-t border-[#262B20]">
-                        <span className="font-medium text-[#C8CEC0] truncate">
+                      <div className="flex items-center justify-between text-xs text-[#918C82] pt-2 border-t border-[#2B2822]">
+                        <span className="font-medium text-[#CEC9BE] truncate">
                           {pick.category === 'LOCK_PICK'
                             ? 'Best Lock Prediction'
                             : pick.category === 'OUTCOME_1X2'
@@ -907,7 +907,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                             FT {pick.realScore}
                           </span>
                         ) : (
-                          <span className="text-[#AEFF00] font-semibold">Kickoff Pending</span>
+                          <span className="text-[#F7B02E] font-semibold">Kickoff Pending</span>
                         )}
                       </div>
                     </div>
@@ -920,7 +920,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                   <button
                     type="button"
                     onClick={() => setVisibleCount(prev => prev + 30)}
-                    className="flat-press px-6 py-2.5 text-xs font-bold bg-[#151812] hover:bg-[#AEFF00] text-white hover:text-[#0A0C08] border border-[#262B20] hover:border-[#AEFF00] rounded-full cursor-pointer"
+                    className="flat-press px-6 py-2.5 text-xs font-bold bg-[#181714] hover:bg-[#F7B02E] text-white hover:text-[#0D0C0A] border border-[#2B2822] hover:border-[#F7B02E] rounded-full cursor-pointer"
                   >
                     Show More History ({filteredPicks.length - visibleCount} remaining)
                   </button>

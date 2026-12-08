@@ -37,11 +37,11 @@ const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
 
 const TabFallback: React.FC = () => (
   <div className="space-y-4 py-4" aria-label="Loading view">
-    <div className="h-28 rounded-3xl bg-[#151812] border border-[#262B20] skeleton-shimmer" />
+    <div className="h-28 rounded-3xl bg-[#181714] border border-[#2B2822] skeleton-shimmer" />
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div className="h-48 rounded-[28px] bg-[#151812] border border-[#262B20] skeleton-shimmer" />
-      <div className="h-48 rounded-[28px] bg-[#151812] border border-[#262B20] skeleton-shimmer" />
-      <div className="h-48 rounded-[28px] bg-[#151812] border border-[#262B20] skeleton-shimmer hidden md:block" />
+      <div className="h-48 rounded-[28px] bg-[#181714] border border-[#2B2822] skeleton-shimmer" />
+      <div className="h-48 rounded-[28px] bg-[#181714] border border-[#2B2822] skeleton-shimmer" />
+      <div className="h-48 rounded-[28px] bg-[#181714] border border-[#2B2822] skeleton-shimmer hidden md:block" />
     </div>
   </div>
 );
@@ -364,7 +364,7 @@ export default function App() {
   }, [trackerLedger]);
 
   return (
-    <div className="min-h-screen bg-[#0B0E08] text-white flex flex-col font-sans">
+    <div className="min-h-screen bg-[#0E0D0B] text-white flex flex-col font-sans">
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -454,8 +454,8 @@ export default function App() {
         </Suspense>
       </main>
 
-      <footer className="border-t border-white/10 bg-[#090B06] mt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#8E9587]">
+      <footer className="border-t border-white/10 bg-[#0B0A08] mt-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#918C82]">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-white">Soccer Predictor</span>
             <span aria-hidden="true">·</span>

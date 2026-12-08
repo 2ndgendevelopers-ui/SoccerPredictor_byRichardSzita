@@ -83,7 +83,7 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
         className={`${dims} ${pad} relative rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden select-none ${
           onLight
             ? 'bg-white/95 border border-black/15 shadow-[0_6px_16px_rgba(0,0,0,0.14)]'
-            : 'bg-[#1D2218] border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.35)]'
+            : 'bg-[#211F1B] border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.35)]'
         }`}
       >
         <img
@@ -106,10 +106,10 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
     <div
       className={`${dims} relative shrink-0 inline-flex items-center justify-center rounded-full select-none border ${
         onLight
-          ? 'bg-[#0A0C08] text-[#AEFF00] border-black/20'
+          ? 'bg-[#0D0C0A] text-[#F7B02E] border-black/20'
           : variant === 'home'
-          ? 'bg-[#1E2419] text-[#AEFF00] border-[#AEFF00]/40'
-          : 'bg-[#1E2419] text-white border-white/20'
+          ? 'bg-[#211F1B] text-[#F7B02E] border-[#F7B02E]/45'
+          : 'bg-[#211F1B] text-white border-white/20'
       }`}
       aria-hidden="true"
     >
@@ -138,7 +138,7 @@ export const LeagueEmblem: React.FC<LeagueEmblemProps> = ({ league, size = 'sm' 
 
   if (!logoUrl || imgFailed) {
     return (
-      <span className={`${dims} rounded-full bg-white text-[#0A0C08] inline-flex items-center justify-center font-bold text-[10px] shrink-0`}>
+      <span className={`${dims} rounded-full bg-white text-[#0D0C0A] inline-flex items-center justify-center font-bold text-[10px] shrink-0`}>
         {league.slice(0, 2).toUpperCase()}
       </span>
     );
@@ -237,7 +237,7 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
 
   return (
     <div
-      className={`relative rounded-[26px] sm:rounded-[30px] overflow-hidden border border-[#2A3022] bg-[#12150E] flex flex-col justify-between shadow-2xl ${
+      className={`relative rounded-[26px] sm:rounded-[30px] overflow-hidden border border-[#2B2822] bg-[#141310] flex flex-col justify-between shadow-2xl ${
         variant === 'mobile' ? 'min-h-[240px] max-h-[290px]' : 'min-h-[260px] max-h-[320px]'
       }`}
     >
@@ -262,12 +262,12 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
           }`}
         />
       ) : (
-        <div className="absolute inset-0 bg-gradient-to-br from-[#1C2611] via-[#0F140B] to-[#0A0C08]" />
+        <div className="absolute inset-0 bg-gradient-to-br from-[#241D12] via-[#181714] to-[#0E0D0B]" />
       )}
 
       {/* Measured Contrast Scrim */}
       <div
-        className="absolute inset-0 bg-gradient-to-t from-[#0A0C08] via-black/30 to-black/55"
+        className="absolute inset-0 bg-gradient-to-t from-[#0E0D0B] via-black/30 to-black/55"
         aria-hidden="true"
       />
 
@@ -277,7 +277,7 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
           type="button"
           onClick={() => setPhotoIdx(prev => (prev - 1 + photos.length) % photos.length)}
           aria-label="Previous match photo"
-          className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer active:scale-95 transition-all"
+          className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#F7B02E] cursor-pointer active:scale-95 transition-all"
         >
           <ChevronLeft className="w-4 h-4" />
         </button>
@@ -288,15 +288,15 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
             onClick={() => void fetchLivePhotos(true)}
             aria-label="Pull fresh action photos"
             title="Pull new action photos"
-            className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer active:scale-95 transition-all"
+            className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#F7B02E] cursor-pointer active:scale-95 transition-all"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#AEFF00]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#F7B02E]' : ''}`} />
           </button>
           <button
             type="button"
             onClick={() => setPhotoIdx(prev => (prev + 1) % photos.length)}
             aria-label="Next match photo"
-            className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#AEFF00] cursor-pointer active:scale-95 transition-all"
+            className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-[#F7B02E] cursor-pointer active:scale-95 transition-all"
           >
             <ChevronRight className="w-4 h-4" />
           </button>

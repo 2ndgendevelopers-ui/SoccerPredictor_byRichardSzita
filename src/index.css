@@ -8,19 +8,19 @@
 
 @layer base {
   :root {
-    --primary: #AEFF00;
+    --primary: #F7B02E;
   }
 
   html {
     font-family: "DM Sans", system-ui, sans-serif;
-    background-color: #0B0E08;
+    background-color: #0E0D0B;
     color: #FFFFFF;
     scroll-behavior: smooth;
   }
 
   body {
     overflow-x: hidden;
-    background-image: radial-gradient(ellipse at 12% 0%, rgba(174, 255, 0, 0.08) 0%, transparent 48%);
+    background-image: radial-gradient(ellipse at 18% 0%, rgba(245, 173, 47, 0.14) 0%, transparent 50%);
     background-attachment: fixed;
   }
 
@@ -85,8 +85,8 @@
   bottom: 0;
   left: 0;
   height: 2px;
-  background: linear-gradient(90deg, #AEFF00 0%, #C5FF3D 50%, #9EEB00 100%);
-  box-shadow: 0 0 10px rgba(174, 255, 0, 0.7);
+  background: linear-gradient(90deg, #F7B02E 0%, #FFC857 50%, #E59A17 100%);
+  box-shadow: 0 0 10px rgba(247, 176, 46, 0.7);
   transition: width 90ms ease-out;
   pointer-events: none;
   z-index: 50;
@@ -204,13 +204,13 @@
           background-clip: text;
 }
 
-/* Luminous Electric Lime Variant for Dark-Theme Views */
+/* Luminous Amber Gold Variant for Dark-Theme Views */
 .loader-lime {
   width: fit-content;
   font-weight: 700;
   font-family: "Chakra Petch", monospace;
   font-size: 26px;
-  background: linear-gradient(135deg, transparent calc(50% - 0.5em), #AEFF00 0 calc(50% + 0.5em), transparent 0) right/300% 100%;
+  background: linear-gradient(135deg, transparent calc(50% - 0.5em), #F7B02E 0 calc(50% + 0.5em), transparent 0) right/300% 100%;
   animation: l22 2s infinite;
 }
 .loader-lime::before {
@@ -218,7 +218,7 @@
   color: transparent;
   padding: 0 6px;
   background: inherit;
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.3) calc(50% - 0.5em), #AEFF00 0 calc(50% + 0.5em), rgba(255, 255, 255, 0.3) 0);
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.3) calc(50% - 0.5em), #F7B02E 0 calc(50% + 0.5em), rgba(255, 255, 255, 0.3) 0);
   -webkit-background-clip: text;
           background-clip: text;
 }
@@ -241,9 +241,9 @@
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    #161a12 20%,
-    #22291b 50%,
-    #161a12 80%
+    #181714 20%,
+    #26231D 50%,
+    #181714 80%
   );
   background-size: 200% 100%;
   animation: skeletonShimmer 1.5s ease-in-out infinite;
@@ -291,7 +291,7 @@
 }
 
 .hamburger input:checked + svg .line {
-  stroke: #AEFF00;
+  stroke: #F7B02E;
 }
 
 .hamburger input:checked + svg .line-top-bottom {
@@ -495,13 +495,13 @@
 
 /* Smoked Glass Tab Bar */
 .glass-tabs {
-  --tab-accent: var(--primary, #AEFF00);
+  --tab-accent: var(--primary, #F7B02E);
   display: flex;
   align-items: stretch;
   gap: 0;
   padding: 4px 6px;
   border-radius: 16px;
-  background: rgba(24, 24, 28, 0.72);
+  background: rgba(25, 24, 21, 0.78);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -586,14 +586,14 @@
 
 /* Persistent 4-column Mobile Smoked Glass Tab Bar (All 4 tabs visible simultaneously) */
 .glass-tabs-mobile {
-  --tab-accent: var(--primary, #AEFF00);
+  --tab-accent: var(--primary, #F7B02E);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   gap: 2px;
   padding: 3px;
   border-radius: 14px;
-  background: rgba(20, 22, 18, 0.78);
+  background: rgba(25, 24, 21, 0.82);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.08);

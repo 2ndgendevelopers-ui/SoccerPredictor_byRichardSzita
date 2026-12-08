@@ -81,14 +81,14 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
       }}
       className={`relative rounded-[28px] p-5 sm:p-6 transition-transform duration-150 ease-out cursor-pointer select-none flat-hover-lift ${
         isFeatured
-          ? 'bg-gradient-to-b from-[#171E12] to-[#11150E] text-white border border-[#AEFF00]/45 shadow-[0_14px_34px_rgba(0,0,0,0.45),0_0_24px_rgba(174,255,0,0.08)] hover:border-[#AEFF00]/75'
-          : 'bg-[#151812] text-white border border-[#262B20] hover:border-[#AEFF00]/50'
+          ? 'bg-gradient-to-b from-[#1D2E6E] via-[#172456] to-[#111A3D] text-white border border-[#3B5BDB]/55 shadow-[0_14px_34px_rgba(0,0,0,0.45),0_0_24px_rgba(59,91,219,0.16)] hover:border-[#F7B02E]/70'
+          : 'bg-[#181714] text-white border border-[#2B2822] hover:border-[#F7B02E]/50'
       }`}
     >
       {/* Subtle Top Accent Bar on Featured Card */}
       {isFeatured && (
         <div
-          className="pointer-events-none absolute top-0 left-8 right-8 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#AEFF00]/80 to-transparent"
+          className="pointer-events-none absolute top-0 left-8 right-8 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#5B7CFA]/80 to-transparent"
           aria-hidden="true"
         />
       )}
@@ -105,10 +105,10 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
         <span
           className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 tracking-wide ${
             statusLabel === 'Ongoing'
-              ? 'bg-[#AEFF00]/15 text-[#AEFF00] border border-[#AEFF00]/45'
+              ? 'bg-[#F7B02E] text-[#0D0C0A] shadow-[0_4px_14px_rgba(247,176,46,0.35)]'
               : isFeatured
-              ? 'bg-[#1D2615] text-[#AEFF00] border border-[#AEFF00]/35'
-              : 'bg-[#22271D] text-[#C8CEC0] border border-white/10'
+              ? 'bg-[#F7B02E] text-[#0D0C0A] shadow-[0_4px_14px_rgba(247,176,46,0.3)]'
+              : 'bg-[#26241F] text-[#CEC9BE] border border-white/10'
           }`}
         >
           {statusLabel}
@@ -134,10 +134,18 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
 
         {/* Center: Matchday/Round Label & Projected Scoreline */}
         <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2 gap-1">
-          <span className="text-[11px] sm:text-xs font-medium whitespace-nowrap text-[#9AA293]">
+          <span
+            className={`text-[11px] sm:text-xs font-medium whitespace-nowrap ${
+              isFeatured ? 'text-[#B9C6EA]' : 'text-[#918C82]'
+            }`}
+          >
             {matchdayLabel}
           </span>
-          <span className="font-sport text-sm sm:text-base font-bold text-[#AEFF00] tabular-nums tracking-wider">
+          <span
+            className={`font-sport text-sm sm:text-base font-bold tabular-nums tracking-wider ${
+              isFeatured ? 'text-[#F7B02E]' : 'text-[#F7B02E]'
+            }`}
+          >
             {getCardScoreline(match)}
           </span>
         </div>
@@ -171,10 +179,10 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
             ).map(item => (
               <div
                 key={item.id}
-                className="min-h-[36px] py-1.5 px-2 rounded-xl border bg-[#0E110B] text-[#C8CEC0] border-[#262B20] flex items-center justify-between"
+                className="min-h-[36px] py-1.5 px-2 rounded-xl border bg-[#11100E] text-[#CEC9BE] border-[#2B2822] flex items-center justify-between"
               >
                 <span className="font-bold whitespace-nowrap">{item.label}</span>
-                <span className="text-[#AEFF00] font-bold">{item.prob}%</span>
+                <span className="text-[#F7B02E] font-bold">{item.prob}%</span>
               </div>
             ))}
           </div>
@@ -189,7 +197,7 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
             ).map(item => (
               <div
                 key={item.id}
-                className="min-h-[36px] py-1.5 px-2 rounded-xl border bg-[#0E110B] text-[#C8CEC0] border-[#262B20] flex items-center justify-between"
+                className="min-h-[36px] py-1.5 px-2 rounded-xl border bg-[#11100E] text-[#CEC9BE] border-[#2B2822] flex items-center justify-between"
               >
                 <span className="font-bold whitespace-nowrap">{item.label}</span>
                 <span className="text-white font-bold">{item.prob}%</span>
@@ -204,12 +212,12 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
               key={qm.id}
               className={`min-h-[34px] py-1.5 px-2 rounded-full text-center font-mono text-[11px] font-bold tabular-nums whitespace-nowrap flex items-center justify-center gap-1 ${
                 isFeatured
-                  ? 'bg-[#0E120A] text-white border border-[#2C3621]'
-                  : 'bg-[#1D2218] text-white border border-white/8'
+                  ? 'bg-[#0F1634]/90 text-white border border-[#3B5BDB]/40'
+                  : 'bg-[#211F1B] text-white border border-white/8'
               }`}
             >
-              <span className="text-[#9AA293]">{qm.short}</span>
-              <span className="text-[#AEFF00]">{qm.prob}%</span>
+              <span className={isFeatured ? 'text-[#B9C6EA]' : 'text-[#918C82]'}>{qm.short}</span>
+              <span className="text-[#F7B02E]">{qm.prob}%</span>
             </div>
           ))}
         </div>
