@@ -1,8 +1,7 @@
-import React, { useState, useEffect, memo } from 'react';
+import React, { useState, useEffect } from 'react';
 import { LogIn, LogOut, User as UserIcon } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { MascotIcon } from './SportsVisuals';
-import { useScrollProgress } from '../hooks/useScrollAnimation';
 
 export type AppTab =
   | 'matches'
@@ -22,18 +21,7 @@ interface HeaderProps {
   isMobile: boolean;
 }
 
-const ScrollProgressBar: React.FC = memo(() => {
-  const scrollProgress = useScrollProgress();
-  if (scrollProgress <= 0) return null;
-  return (
-    <div
-      className="scroll-progress-line"
-      style={{ width: `${scrollProgress}%` }}
-      aria-hidden="true"
-    />
-  );
-});
-ScrollProgressBar.displayName = 'ScrollProgressBar';
+
 
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
@@ -115,7 +103,6 @@ export const Header: React.FC<HeaderProps> = ({
   if (isMobile) {
     return (
       <header className="border-b border-[#2B2822] bg-[#0E0D0B]/95 sticky top-0 z-40 relative">
-        <ScrollProgressBar />
         <div className="px-4 h-14 flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <button
@@ -197,7 +184,6 @@ export const Header: React.FC<HeaderProps> = ({
   // Standard PC / Desktop 3-Zone Header
   return (
     <header className="border-b border-[#2B2822] bg-[#0E0D0B]/95 sticky top-0 z-40 relative">
-      <ScrollProgressBar />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6">
         {/* Zone 1: Mascot App Icon + Brand Wordmark */}
         <button

@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import { Search, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Match, SlipLeg, Team } from '../types/predictor';
+import type { Match, PosterFixture, SlipLeg, Team } from '../types/predictor';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { LeagueEmblem } from './SportsVisuals';
 import { EventMatchCard } from './EventMatchCard';
@@ -16,6 +16,7 @@ interface MatchExplorerProps {
   allMatches?: Match[];
   teams?: Team[];
   leagues: { name: string; matchesCount: number }[];
+  posterFixtures?: PosterFixture[];
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
   isSyncing?: boolean;
@@ -37,6 +38,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
   allMatches = [],
   teams = [],
   leagues,
+  posterFixtures,
   slipLegs,
   onToggleLeg,
   isSyncing = false,
@@ -195,6 +197,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-7">
           <PreMatchPosterHero
+            initialFixtures={posterFixtures}
             onOpenFixture={fixture => {
               const pool = allMatches.length > 0 ? allMatches : matches;
               setExpandedMatch(resolveMatchFromPosterFixture(fixture, pool));
@@ -231,7 +234,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   setSelectedLeague('ALL');
                   setSelectedDate('ALL');
                   setOutcomeFilter('ALL');
-                  predictionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                  predictionsSectionRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
                 }}
                 className="text-xs font-semibold text-[#CEC9BE] hover:text-[#F7B02E] cursor-pointer transition-colors whitespace-nowrap"
               >

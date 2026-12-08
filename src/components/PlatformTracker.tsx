@@ -413,37 +413,6 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
             Automatic real-time settlement &amp; performance analysis across all soccer betting markets.
           </p>
         </div>
-
-        {/* Automatic Live Grading Status Indicator */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="px-3.5 py-2 rounded-xl bg-[#181714] border border-[#2B2822] flex items-center gap-2.5 text-xs shadow-inner">
-            <span className="relative flex h-2.5 w-2.5">
-              <span
-                className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                  isSyncing ? 'bg-amber-400' : 'bg-[#F7B02E]'
-                }`}
-              />
-              <span
-                className={`relative inline-flex rounded-full h-2.5 w-2.5 ${
-                  isSyncing ? 'bg-amber-400' : 'bg-[#F7B02E]'
-                }`}
-              />
-            </span>
-            <span className="font-mono text-xs font-semibold text-[#D6D0C4] flex items-center gap-1.5">
-              {isSyncing ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-amber-400" />
-                  <span>Auto-Syncing &amp; Re-grading...</span>
-                </>
-              ) : (
-                <>
-                  <CheckCircle2 className="w-3.5 h-3.5 text-[#F7B02E]" />
-                  <span>Auto-Graded · Settled Live</span>
-                </>
-              )}
-            </span>
-          </div>
-        </div>
       </div>
 
       {/* Skeleton Loader while initial history sync runs */}

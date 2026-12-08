@@ -2,13 +2,16 @@ import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspens
 import { Header, type AppTab } from './components/Header';
 import { MatchExplorer } from './components/MatchExplorer';
 import { MobileMatchDashboard } from './components/MobileMatchDashboard';
+import { MascotIcon } from './components/SportsVisuals';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
+import { PLAYER_DUEL_PHOTOS } from './utils/teamMedia';
 import type {
   Match,
   Team,
   SoccerDataSyncResult,
   SlipLeg,
   TrackerLedger,
+  PosterFixture,
 } from './types/predictor';
 import {
   createEmptyLedger,
@@ -51,8 +54,10 @@ export default function App() {
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
   const [matches, setMatches] = useState<Match[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [posterFixtures, setPosterFixtures] = useState<PosterFixture[]>([]);
   const [lastSync, setLastSync] = useState<SoccerDataSyncResult | null>(null);
   const [slipLegs, setSlipLegs] = useState<SlipLeg[]>([]);
+  const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
   const [isSyncingLive, setIsSyncingLive] = useState<boolean>(false);
   const [globalExpandedMatch, setGlobalExpandedMatch] = useState<Match | null>(null);
 
@@ -188,31 +193,75 @@ export default function App() {
 
   useEffect(() => {
     let cancelled = false;
-    let hydrateTimer: ReturnType<typeof setTimeout> | undefined;
     const todayStr = getTodayIsoDate();
 
-    // Fast initial fetch: load only active/upcoming fixtures + tracker first
-    void refreshFromServer(true).then(loaded => {
-      if (cancelled) return;
-      const hasTodayOrFuture = loaded.some(m => m.date >= todayStr);
+    const preloadImages = (urls: string[]) => {
+      const unique = Array.from(new Set(urls.filter(Boolean))).slice(0, 8);
+      if (unique.length === 0) return Promise.resolve();
+      const loaders = unique.map(
+        src =>
+          new Promise<void>(resolve => {
+            const img = new Image();
+            img.referrerPolicy = 'no-referrer';
+            img.onload = () => resolve();
+            img.onerror = () => resolve();
+            img.src = src;
+          })
+      );
+      const cap = new Promise<void>(resolve => setTimeout(resolve, 2500));
+      return Promise.race([Promise.all(loaders).then(() => undefined), cap]);
+    };
 
-      if (!hasTodayOrFuture) {
-        // Cold server fallback: trigger cached live sync once when no upcoming fixtures exist yet
-        void handleSyncLive(false);
-      } else {
-        // Background hydrate full archive + teams after initial paint without blocking UI
-        hydrateTimer = setTimeout(() => {
-          if (!cancelled && !hasHydratedFullArchiveRef.current) {
-            hasHydratedFullArchiveRef.current = true;
-            void refreshFromServer(false);
+    const bootApp = async () => {
+      try {
+        const [loadedMatches, posterRes] = await Promise.all([
+          refreshFromServer(false),
+          fetch('/api/posters/upcoming')
+            .then(r => (r.ok ? r.json() : null))
+            .catch(() => null),
+        ]);
+
+        if (cancelled) return;
+        hasHydratedFullArchiveRef.current = true;
+
+        let initialPosters: PosterFixture[] =
+          posterRes && Array.isArray(posterRes.fixtures) ? posterRes.fixtures : [];
+
+        const hasTodayOrFuture = loadedMatches.some(m => m.date >= todayStr);
+        if (!hasTodayOrFuture) {
+          await handleSyncLive(false);
+          if (cancelled) return;
+          if (initialPosters.length === 0) {
+            const retryPoster = await fetch('/api/posters/upcoming')
+              .then(r => (r.ok ? r.json() : null))
+              .catch(() => null);
+            if (!cancelled && retryPoster && Array.isArray(retryPoster.fixtures)) {
+              initialPosters = retryPoster.fixtures;
+            }
           }
-        }, 450);
+        }
+
+        if (initialPosters.length > 0) {
+          setPosterFixtures(initialPosters);
+        }
+
+        const firstPoster = initialPosters[0];
+        await preloadImages([
+          PLAYER_DUEL_PHOTOS[0]?.url || '',
+          firstPoster?.homeTeam?.crest || '',
+          firstPoster?.awayTeam?.crest || '',
+        ]);
+      } finally {
+        if (!cancelled) {
+          setIsInitialLoading(false);
+        }
       }
-    });
+    };
+
+    void bootApp();
 
     return () => {
       cancelled = true;
-      if (hydrateTimer) clearTimeout(hydrateTimer);
     };
   }, [refreshFromServer, handleSyncLive]);
 
@@ -363,6 +412,31 @@ export default function App() {
     };
   }, [trackerLedger]);
 
+  if (isInitialLoading) {
+    return (
+      <div
+        className="min-h-screen bg-[#0E0D0B] text-white flex flex-col items-center justify-center px-6 font-sans"
+        aria-busy="true"
+        aria-label="Loading Soccer Predictor"
+      >
+        <div className="flex flex-col items-center text-center gap-5 max-w-sm">
+          <MascotIcon size="lg" className="shadow-2xl" />
+          <div className="space-y-1.5">
+            <h1 className="font-sport text-2xl font-bold tracking-tight text-white">
+              Soccer Predictor
+            </h1>
+            <p className="text-xs text-[#918C82]">
+              Loading matches, odds, and predictions...
+            </p>
+          </div>
+          <div className="w-48 h-1.5 rounded-full bg-[#181714] border border-[#2B2822] overflow-hidden">
+            <div className="h-full w-full skeleton-shimmer" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-[#0E0D0B] text-white flex flex-col font-sans">
       <Header
@@ -388,6 +462,7 @@ export default function App() {
                 allMatches={matches}
                 teams={teams}
                 leagues={leagues}
+                posterFixtures={posterFixtures}
                 slipLegs={slipLegs}
                 onToggleLeg={handleToggleLeg}
                 isSyncing={isSyncingLive}
@@ -398,6 +473,7 @@ export default function App() {
                 allMatches={matches}
                 teams={teams}
                 leagues={leagues}
+                posterFixtures={posterFixtures}
                 slipLegs={slipLegs}
                 onToggleLeg={handleToggleLeg}
                 isSyncing={isSyncingLive}

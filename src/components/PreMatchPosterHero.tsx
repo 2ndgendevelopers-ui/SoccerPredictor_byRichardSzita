@@ -10,6 +10,7 @@ import { PLAYER_DUEL_PHOTOS, formatLeagueDisplayName } from '../utils/teamMedia'
 import { PosterSkeleton } from './SkeletonLoaders';
 
 interface PreMatchPosterHeroProps {
+  initialFixtures?: PosterFixture[];
   onSelectFixtureToBet?: (matchId: string) => void;
   onOpenFixture?: (fixture: PosterFixture) => void;
 }
@@ -131,13 +132,17 @@ function formatLocalizedKickoff(utcIso: string): {
 
 
 export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
+  initialFixtures,
   onSelectFixtureToBet,
   onOpenFixture,
 }) => {
-  const [fixtures, setFixtures] = useState<PosterFixture[]>([]);
+  const hasPreloaded = Array.isArray(initialFixtures) && initialFixtures.length > 0;
+  const [fixtures, setFixtures] = useState<PosterFixture[]>(() =>
+    hasPreloaded ? initialFixtures : []
+  );
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [aspectRatio, setAspectRatio] = useState<PosterAspectRatio>('16:9');
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isLoading, setIsLoading] = useState<boolean>(!hasPreloaded);
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [sourceNote, setSourceNote] = useState<string>('Football-Data.org API');
@@ -145,8 +150,16 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
 
   const posterCardRef = useRef<HTMLDivElement | null>(null);
 
-  // Fetch upcoming fixtures from server proxy (cached 12h)
   useEffect(() => {
+    if (Array.isArray(initialFixtures) && initialFixtures.length > 0) {
+      setFixtures(initialFixtures);
+      setIsLoading(false);
+    }
+  }, [initialFixtures]);
+
+  // Fetch upcoming fixtures from server proxy only if not preloaded
+  useEffect(() => {
+    if (hasPreloaded) return;
     let isMounted = true;
     async function loadFixtures() {
       setIsLoading(true);
@@ -173,7 +186,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [hasPreloaded]);
 
   const activeFixture = useMemo(() => {
     if (fixtures.length === 0) return null;

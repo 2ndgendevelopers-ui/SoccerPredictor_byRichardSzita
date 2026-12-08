@@ -4,7 +4,7 @@ import {
   SlidersHorizontal,
   Calendar,
 } from 'lucide-react';
-import type { Match, SlipLeg, Team } from '../types/predictor';
+import type { Match, PosterFixture, SlipLeg, Team } from '../types/predictor';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { LeagueEmblem } from './SportsVisuals';
 import { EventMatchCard } from './EventMatchCard';
@@ -20,6 +20,7 @@ interface MobileMatchDashboardProps {
   allMatches?: Match[];
   teams?: Team[];
   leagues: { name: string; matchesCount: number }[];
+  posterFixtures?: PosterFixture[];
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
   isSyncing?: boolean;
@@ -41,6 +42,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   allMatches = [],
   teams = [],
   leagues,
+  posterFixtures,
   slipLegs,
   onToggleLeg,
   isSyncing = false,
@@ -142,6 +144,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         {/* Automated Pre-Match Poster Engine (same live auto-switching poster as PC version) */}
         <div className="pt-1">
           <PreMatchPosterHero
+            initialFixtures={posterFixtures}
             onOpenFixture={fixture => {
               const pool = allMatches.length > 0 ? allMatches : matches;
               setExpandedMatch(resolveMatchFromPosterFixture(fixture, pool));
