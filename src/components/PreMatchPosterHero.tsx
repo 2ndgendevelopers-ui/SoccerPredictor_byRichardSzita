@@ -213,7 +213,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
       setSelectedIdx(prev => (prev + 1) % fixtures.length);
     }, 3000);
     return () => clearInterval(autoRotate);
-  }, [fixtures.length, selectedIdx, isPaused]);
+  }, [fixtures.length, isPaused]);
 
   // Live countdown ticker
   useEffect(() => {
@@ -467,6 +467,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
             <img
               src={currentDuelPhoto.url}
               alt="Matchday Stadium Atmosphere"
+              decoding="async"
               referrerPolicy="no-referrer"
               className="absolute inset-0 w-full h-full object-cover object-center opacity-80"
             />
@@ -477,12 +478,15 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               aria-hidden="true"
             />
             <div
-              className="absolute -top-32 left-1/2 -translate-x-1/2 w-[600px] h-[340px] bg-[#AEFF00]/10 rounded-full blur-[100px] pointer-events-none"
+              className="absolute inset-0 pointer-events-none"
+              style={{
+                background: 'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(174, 255, 0, 0.12), transparent 70%)',
+              }}
               aria-hidden="true"
             />
 
             {/* Poster Header: Competition, Matchday Badge & Localized Countdown */}
-            <div className="relative z-10 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/25 backdrop-blur-sm">
+            <div className="relative z-10 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/45">
               <div className="flex items-center gap-2 min-w-0">
                 <LeagueEmblem league={activeFixture.competition.name} size="sm" />
                 <div className="min-w-0">
@@ -490,7 +494,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                     {formatLeagueDisplayName(activeFixture.competition.name)}
                   </div>
                   <div className="text-[10px] sm:text-[11px] font-mono text-[#AEFF00] font-semibold truncate flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#AEFF00] animate-pulse" />
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#AEFF00]" />
                     <span>Matchday {activeFixture.matchday || 'Clash'}</span>
                     <span className="hidden sm:inline text-white/50">·</span>
                     <span className="hidden sm:inline text-white/80">{currentDuelPhoto.caption}</span>
@@ -501,10 +505,10 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               {/* Localized Countdown Badge */}
               <div className="flex items-center gap-2 shrink-0">
                 <span
-                  className={`px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1.5 shadow-md tabular-nums border backdrop-blur-md ${
+                  className={`px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1.5 shadow-md tabular-nums border ${
                     isLiveNow
                       ? 'bg-rose-600/95 text-white border-rose-400 animate-pulse'
-                      : 'bg-[#12170D]/90 text-[#AEFF00] border-[#AEFF00]/45'
+                      : 'bg-[#12170D]/95 text-[#AEFF00] border-[#AEFF00]/45'
                   }`}
                 >
                   <Clock className="w-3.5 h-3.5" />
@@ -576,7 +580,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               </div>
 
               {/* Localized Kickoff Display Box (Automatically converted to viewer's timezone) */}
-              <div className="flex flex-col items-center justify-center text-center bg-[#0F140A]/95 backdrop-blur-md border border-[#2B371E] rounded-2xl px-4 sm:px-6 py-3 sm:py-4 shadow-2xl max-w-md w-full">
+              <div className="flex flex-col items-center justify-center text-center bg-[#0F140A]/95 border border-[#2B371E] rounded-2xl px-4 sm:px-6 py-3 sm:py-4 shadow-2xl max-w-md w-full">
                 <div className="flex items-center justify-center flex-wrap gap-1.5 sm:gap-2 text-xs font-mono text-[#C8CEC0]">
                   <Calendar className="w-4 h-4 text-[#AEFF00]" />
                   <span className="font-bold text-white text-xs sm:text-sm">{timingInfo.dateFormatted}</span>

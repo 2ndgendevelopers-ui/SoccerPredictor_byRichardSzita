@@ -343,9 +343,18 @@ app.get('/api/health', (_req, res) => {
 
 // Get active matches
 app.get('/api/matches', (req, res) => {
-  const { league, status, search, limit = '1500', offset = '0' } = req.query;
-  let filtered = [...activeMatches];
+  const { league, status, search, excludeFinished, limit = '1500', offset = '0' } = req.query;
+  let filtered = activeMatches;
 
+  if (excludeFinished === 'true') {
+    filtered = filtered.filter(
+      m =>
+        (!m.date || !m.date.startsWith('2024')) &&
+        m.status !== 'FINISHED' &&
+        m.realHomeGoals === null &&
+        m.realAwayGoals === null
+    );
+  }
   if (league && typeof league === 'string' && league !== 'ALL') {
     filtered = filtered.filter(m => m.league === league);
   }

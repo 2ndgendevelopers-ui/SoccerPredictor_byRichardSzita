@@ -86,20 +86,15 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
             : 'bg-[#1D2218] border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.35)]'
         }`}
       >
-        {!imgLoaded && (
-          <span
-            className="absolute inset-0 rounded-full skeleton-shimmer"
-            aria-hidden="true"
-          />
-        )}
         <img
           src={crestUrl}
           alt={`${name} crest`}
-          loading="eager"
+          loading={size === '2xl' ? 'eager' : 'lazy'}
+          decoding="async"
           referrerPolicy="no-referrer"
           onLoad={() => setImgLoaded(true)}
           onError={() => setImgFailed(true)}
-          className={`relative z-10 w-full h-full object-contain transition-opacity duration-200 ${
+          className={`relative z-10 w-full h-full object-contain transition-opacity duration-150 ${
             imgLoaded ? 'opacity-100' : 'opacity-0'
           }`}
         />
@@ -151,17 +146,15 @@ export const LeagueEmblem: React.FC<LeagueEmblemProps> = ({ league, size = 'sm' 
 
   return (
     <span className={`${dims} relative rounded-full bg-white inline-flex items-center justify-center overflow-hidden shrink-0 shadow-sm`}>
-      {!imgLoaded && (
-        <span className="absolute inset-0 rounded-full skeleton-shimmer" aria-hidden="true" />
-      )}
       <img
         src={logoUrl}
         alt={league}
-        loading="eager"
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onLoad={() => setImgLoaded(true)}
         onError={() => setImgFailed(true)}
-        className={`relative z-10 w-full h-full object-contain transition-opacity duration-200 ${
+        className={`relative z-10 w-full h-full object-contain transition-opacity duration-150 ${
           imgLoaded ? 'opacity-100' : 'opacity-0'
         }`}
       />

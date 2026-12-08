@@ -1,16 +1,8 @@
-import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef, lazy, Suspense } from 'react';
 import { Header, type AppTab } from './components/Header';
-import { IntroSplash } from './components/IntroSplash';
 import { MatchExplorer } from './components/MatchExplorer';
 import { MobileMatchDashboard } from './components/MobileMatchDashboard';
-import { SlipBuilder } from './components/SlipBuilder';
-import { BetSlipAnalyzer } from './components/BetSlipAnalyzer';
-import { PlatformTracker } from './components/PlatformTracker';
-import { SoccerDataHub } from './components/SoccerDataHub';
-import { MatchMarketsModal } from './components/MatchMarketsModal';
-import { AdCampaignStudio } from './components/AdCampaignStudio';
 import { useDeviceDetection } from './hooks/useDeviceDetection';
-import { testFirestoreConnection } from './services/firebase';
 import type {
   Match,
   Team,
@@ -24,38 +16,56 @@ import {
   reconcileTrackerLedger,
   addSlipToLedger,
 } from './utils/trackerEngine';
-import matchesStatic from './data/matches.json';
-import teamsStatic from './data/teams.json';
+
+const SlipBuilder = lazy(() =>
+  import('./components/SlipBuilder').then(m => ({ default: m.SlipBuilder }))
+);
+const BetSlipAnalyzer = lazy(() =>
+  import('./components/BetSlipAnalyzer').then(m => ({ default: m.BetSlipAnalyzer }))
+);
+const PlatformTracker = lazy(() =>
+  import('./components/PlatformTracker').then(m => ({ default: m.PlatformTracker }))
+);
+const SoccerDataHub = lazy(() =>
+  import('./components/SoccerDataHub').then(m => ({ default: m.SoccerDataHub }))
+);
+const MatchMarketsModal = lazy(() =>
+  import('./components/MatchMarketsModal').then(m => ({ default: m.MatchMarketsModal }))
+);
 
 const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
 
+const TabFallback: React.FC = () => (
+  <div className="space-y-4 py-4" aria-label="Loading view">
+    <div className="h-28 rounded-3xl bg-[#151812] border border-[#262B20] skeleton-shimmer" />
+    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+      <div className="h-48 rounded-[28px] bg-[#151812] border border-[#262B20] skeleton-shimmer" />
+      <div className="h-48 rounded-[28px] bg-[#151812] border border-[#262B20] skeleton-shimmer" />
+      <div className="h-48 rounded-[28px] bg-[#151812] border border-[#262B20] skeleton-shimmer hidden md:block" />
+    </div>
+  </div>
+);
+
 export default function App() {
   const { isMobile } = useDeviceDetection();
-  const [showIntro, setShowIntro] = useState<boolean>(false);
-  const [showAdStudio, setShowAdStudio] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const params = new URLSearchParams(window.location.search);
-    return params.get('ads') === '1' || window.location.hash === '#ads';
-  });
   const [activeTab, setActiveTab] = useState<AppTab>('matches');
-  const [matches, setMatches] = useState<Match[]>(matchesStatic as Match[]);
-  const [teams, setTeams] = useState<Team[]>(teamsStatic as Team[]);
+  const [matches, setMatches] = useState<Match[]>([]);
+  const [teams, setTeams] = useState<Team[]>([]);
   const [lastSync, setLastSync] = useState<SoccerDataSyncResult | null>(null);
   const [slipLegs, setSlipLegs] = useState<SlipLeg[]>([]);
   const [isSyncingLive, setIsSyncingLive] = useState<boolean>(false);
   const [globalExpandedMatch, setGlobalExpandedMatch] = useState<Match | null>(null);
 
   const [trackerLedger, setTrackerLedger] = useState<TrackerLedger>(() => {
-    const initialMatches = matchesStatic as Match[];
     try {
       const raw = localStorage.getItem(TRACKER_LOCAL_KEY);
       if (raw) {
-        return reconcileTrackerLedger(JSON.parse(raw) as TrackerLedger, initialMatches);
+        return JSON.parse(raw) as TrackerLedger;
       }
     } catch {
       // Ignore storage errors
     }
-    return reconcileTrackerLedger(createEmptyLedger(), initialMatches);
+    return createEmptyLedger();
   });
 
   useEffect(() => {
@@ -92,12 +102,16 @@ export default function App() {
       .sort((a, b) => b.matchesCount - a.matchesCount);
   }, [dashboardMatches]);
 
-  const refreshFromServer = useCallback(async () => {
+  const refreshFromServer = useCallback(async (onlyActive = false) => {
     try {
       const todayStr = getTodayIsoDate();
+      const matchesUrl = onlyActive
+        ? '/api/matches?excludeFinished=true&limit=300'
+        : '/api/matches?limit=2500';
+
       const [mRes, tRes, trkRes] = await Promise.all([
-        fetch('/api/matches?limit=2500'),
-        fetch('/api/teams'),
+        fetch(matchesUrl),
+        onlyActive ? Promise.resolve(null) : fetch('/api/teams'),
         fetch(`/api/tracker?clientDate=${encodeURIComponent(todayStr)}`),
       ]);
 
@@ -109,7 +123,7 @@ export default function App() {
           setMatches(loadedMatches);
         }
       }
-      if (tRes.ok) {
+      if (tRes && tRes.ok) {
         const tData = await tRes.json();
         if (Array.isArray(tData) && tData.length > 0) {
           setTeams(tData);
@@ -127,56 +141,10 @@ export default function App() {
     }
   }, []);
 
-  const hasAutoSyncedLiveRef = useRef(false);
-
-  useEffect(() => {
-    void testFirestoreConnection();
-  }, []);
-
-  useEffect(() => {
-    let retryTimer: ReturnType<typeof setTimeout> | undefined;
-    const todayStr = getTodayIsoDate();
-
-    void refreshFromServer().then(loaded => {
-      const hasTodayOrFuture = loaded.some(m => m.date >= todayStr);
-      if (!hasTodayOrFuture) {
-        retryTimer = setTimeout(() => {
-          void refreshFromServer();
-        }, 2500);
-      }
-
-      // Automatically sync live match results & tracker on first website load
-      if (!hasAutoSyncedLiveRef.current) {
-        hasAutoSyncedLiveRef.current = true;
-        setTimeout(() => {
-          void handleSyncLive();
-        }, 500);
-      }
-    });
-
-    return () => {
-      if (retryTimer) clearTimeout(retryTimer);
-    };
-  }, [refreshFromServer]);
-
-  const handleSyncComplete = (result: SoccerDataSyncResult & { tracker?: TrackerLedger }) => {
-    setLastSync(result);
-    if (Array.isArray(result.matches) && result.matches.length > 0) {
-      setMatches(result.matches);
-    }
-    if (Array.isArray(result.teams) && result.teams.length > 0) {
-      setTeams(result.teams);
-    }
-    if (result.tracker) {
-      setTrackerLedger(result.tracker);
-    } else if (Array.isArray(result.matches)) {
-      setTrackerLedger(prev => reconcileTrackerLedger(prev, result.matches));
-    }
-  };
-
+  const hasHydratedFullArchiveRef = useRef(false);
   const isSyncingLiveRef = useRef(false);
 
-  const handleSyncLive = async () => {
+  const handleSyncLive = useCallback(async (forceNoCache = false) => {
     if (isSyncingLiveRef.current) return;
     isSyncingLiveRef.current = true;
     setIsSyncingLive(true);
@@ -193,17 +161,73 @@ export default function App() {
             'FRA-Ligue 1',
           ],
           season: '2627',
-          noCache: true,
+          noCache: forceNoCache,
           mergeWithArchive: true,
         }),
       });
       if (res.ok) {
         const data = (await res.json()) as SoccerDataSyncResult & { tracker?: TrackerLedger };
-        handleSyncComplete(data);
+        setLastSync(data);
+        if (Array.isArray(data.matches) && data.matches.length > 0) {
+          setMatches(data.matches);
+        }
+        if (Array.isArray(data.teams) && data.teams.length > 0) {
+          setTeams(data.teams);
+        }
+        if (data.tracker) {
+          setTrackerLedger(data.tracker);
+        } else if (Array.isArray(data.matches)) {
+          setTrackerLedger(prev => reconcileTrackerLedger(prev, data.matches));
+        }
       }
     } finally {
       isSyncingLiveRef.current = false;
       setIsSyncingLive(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    let hydrateTimer: ReturnType<typeof setTimeout> | undefined;
+    const todayStr = getTodayIsoDate();
+
+    // Fast initial fetch: load only active/upcoming fixtures + tracker first
+    void refreshFromServer(true).then(loaded => {
+      if (cancelled) return;
+      const hasTodayOrFuture = loaded.some(m => m.date >= todayStr);
+
+      if (!hasTodayOrFuture) {
+        // Cold server fallback: trigger cached live sync once when no upcoming fixtures exist yet
+        void handleSyncLive(false);
+      } else {
+        // Background hydrate full archive + teams after initial paint without blocking UI
+        hydrateTimer = setTimeout(() => {
+          if (!cancelled && !hasHydratedFullArchiveRef.current) {
+            hasHydratedFullArchiveRef.current = true;
+            void refreshFromServer(false);
+          }
+        }, 450);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      if (hydrateTimer) clearTimeout(hydrateTimer);
+    };
+  }, [refreshFromServer, handleSyncLive]);
+
+  const handleSyncComplete = (result: SoccerDataSyncResult & { tracker?: TrackerLedger }) => {
+    setLastSync(result);
+    if (Array.isArray(result.matches) && result.matches.length > 0) {
+      setMatches(result.matches);
+    }
+    if (Array.isArray(result.teams) && result.teams.length > 0) {
+      setTeams(result.teams);
+    }
+    if (result.tracker) {
+      setTrackerLedger(result.tracker);
+    } else if (Array.isArray(result.matches)) {
+      setTrackerLedger(prev => reconcileTrackerLedger(prev, result.matches));
     }
   };
 
@@ -211,13 +235,21 @@ export default function App() {
   useEffect(() => {
     if (activeTab === 'tracker') {
       const now = Date.now();
-      // Auto-sync settled results and regrade predictions as soon as the user taps on the Won & Lost tab
-      if (now - lastTrackerAutoSyncRef.current > 3000) {
+      // Respect server cache when switching tabs so navigation stays instant
+      if (now - lastTrackerAutoSyncRef.current > 60000) {
         lastTrackerAutoSyncRef.current = now;
-        void handleSyncLive();
+        void handleSyncLive(false);
       }
     }
-  }, [activeTab]);
+  }, [activeTab, handleSyncLive]);
+
+  // Ensure full archive & teams are loaded immediately if user opens secondary tabs early
+  useEffect(() => {
+    if (activeTab !== 'matches' && !hasHydratedFullArchiveRef.current) {
+      hasHydratedFullArchiveRef.current = true;
+      void refreshFromServer(false);
+    }
+  }, [activeTab, refreshFromServer]);
 
   const handleResetArchive = (resetMatches: Match[], resetTeams: Team[]) => {
     setLastSync(null);
@@ -331,18 +363,11 @@ export default function App() {
     };
   }, [trackerLedger]);
 
-  if (showIntro) {
-    return <IntroSplash onEnterDashboard={() => setShowIntro(false)} />;
-  }
-
   return (
     <div className="min-h-screen bg-[#0B0E08] text-white flex flex-col font-sans">
       <Header
         activeTab={activeTab}
-        setActiveTab={tab => {
-          setShowAdStudio(false);
-          setActiveTab(tab);
-        }}
+        setActiveTab={setActiveTab}
         matchesCount={dashboardMatches.length}
         teamsCount={teams.length}
         isLiveSynced={
@@ -352,86 +377,81 @@ export default function App() {
         slipLegsCount={slipLegs.length}
         trackerSummary={trackerSummary}
         isMobile={isMobile}
-        isViewingAds={showAdStudio}
       />
 
       <main className={`flex-1 max-w-7xl w-full mx-auto ${isMobile ? 'px-4 py-4' : 'px-4 sm:px-6 lg:px-8 py-6'}`}>
-        {showAdStudio ? (
-          <AdCampaignStudio onBackToApp={() => setShowAdStudio(false)} />
-        ) : (
-          <>
-            {activeTab === 'matches' &&
-          (isMobile ? (
-            <MobileMatchDashboard
-              matches={dashboardMatches}
-              allMatches={matches}
+        <Suspense fallback={<TabFallback />}>
+          {activeTab === 'matches' &&
+            (isMobile ? (
+              <MobileMatchDashboard
+                matches={dashboardMatches}
+                allMatches={matches}
+                teams={teams}
+                leagues={leagues}
+                slipLegs={slipLegs}
+                onToggleLeg={handleToggleLeg}
+                isSyncing={isSyncingLive}
+              />
+            ) : (
+              <MatchExplorer
+                matches={dashboardMatches}
+                allMatches={matches}
+                teams={teams}
+                leagues={leagues}
+                slipLegs={slipLegs}
+                onToggleLeg={handleToggleLeg}
+                isSyncing={isSyncingLive}
+              />
+            ))}
+
+          {activeTab === 'analyzer' && (
+            <BetSlipAnalyzer
+              matches={matches}
               teams={teams}
+              onImportToSlipBuilder={importedLegs => {
+                setSlipLegs(importedLegs);
+                setActiveTab('slip');
+              }}
+            />
+          )}
+
+          {activeTab === 'slip' && (
+            <SlipBuilder
+              matches={matches}
               leagues={leagues}
               slipLegs={slipLegs}
               onToggleLeg={handleToggleLeg}
-              isSyncing={isSyncingLive}
+              onRemoveLeg={handleRemoveLeg}
+              onClearSlip={handleClearSlip}
+              onReplaceSlip={handleReplaceSlip}
+              onTrackSlip={handleTrackSlip}
+              onOpenAnalyzer={() => setActiveTab('analyzer')}
             />
-          ) : (
-            <MatchExplorer
-              matches={dashboardMatches}
-              allMatches={matches}
-              teams={teams}
-              leagues={leagues}
-              slipLegs={slipLegs}
-              onToggleLeg={handleToggleLeg}
+          )}
+
+          {activeTab === 'tracker' && (
+            <PlatformTracker
+              ledger={trackerLedger}
+              matches={matches}
               isSyncing={isSyncingLive}
-            />
-          ))}
-
-        {activeTab === 'analyzer' && (
-          <BetSlipAnalyzer
-            matches={matches}
-            teams={teams}
-            onImportToSlipBuilder={importedLegs => {
-              setSlipLegs(importedLegs);
-              setActiveTab('slip');
-            }}
-          />
-        )}
-
-        {activeTab === 'slip' && (
-          <SlipBuilder
-            matches={matches}
-            leagues={leagues}
-            slipLegs={slipLegs}
-            onToggleLeg={handleToggleLeg}
-            onRemoveLeg={handleRemoveLeg}
-            onClearSlip={handleClearSlip}
-            onReplaceSlip={handleReplaceSlip}
-            onTrackSlip={handleTrackSlip}
-            onOpenAnalyzer={() => setActiveTab('analyzer')}
-          />
-        )}
-
-        {activeTab === 'tracker' && (
-          <PlatformTracker
-            ledger={trackerLedger}
-            matches={matches}
-            isSyncing={isSyncingLive}
-            onSyncLive={handleSyncLive}
-            onDeleteSlip={handleDeleteTrackedSlip}
-            onResetTracker={handleResetTracker}
-            onGoToSlipBuilder={() => setActiveTab('slip')}
-            onOpenMatch={setGlobalExpandedMatch}
-          />
-        )}
-
-        {activeTab === 'soccerdata' && (
-          <SoccerDataHub
-            matches={matches}
-            lastSync={lastSync}
-            onSyncComplete={handleSyncComplete}
-            onResetArchive={handleResetArchive}
+              onSyncLive={() => handleSyncLive(true)}
+              onDeleteSlip={handleDeleteTrackedSlip}
+              onResetTracker={handleResetTracker}
+              onGoToSlipBuilder={() => setActiveTab('slip')}
               onOpenMatch={setGlobalExpandedMatch}
             />
           )}
-          </>
-        )}
+
+          {activeTab === 'soccerdata' && (
+            <SoccerDataHub
+              matches={matches}
+              lastSync={lastSync}
+              onSyncComplete={handleSyncComplete}
+              onResetArchive={handleResetArchive}
+              onOpenMatch={setGlobalExpandedMatch}
+            />
+          )}
+        </Suspense>
       </main>
 
       <footer className="border-t border-white/10 bg-[#090B06] mt-8">
@@ -441,28 +461,21 @@ export default function App() {
             <span aria-hidden="true">·</span>
             <span>Matchday Intelligence</span>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              setShowAdStudio(prev => !prev);
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }}
-            className="text-xs font-semibold text-[#C8CEC0] hover:text-[#AEFF00] transition-colors cursor-pointer"
-          >
-            {showAdStudio ? 'Back to Matches' : 'Campaign Ads'}
-          </button>
         </div>
       </footer>
 
-      <MatchMarketsModal
-        match={globalExpandedMatch}
-        allMatches={matches}
-        teams={teams}
-        slipLegs={slipLegs}
-        onToggleLeg={handleToggleLeg}
-        onClose={() => setGlobalExpandedMatch(null)}
-      />
+      {globalExpandedMatch && (
+        <Suspense fallback={null}>
+          <MatchMarketsModal
+            match={globalExpandedMatch}
+            allMatches={matches}
+            teams={teams}
+            slipLegs={slipLegs}
+            onToggleLeg={handleToggleLeg}
+            onClose={() => setGlobalExpandedMatch(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 }

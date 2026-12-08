@@ -53108,79 +53108,148 @@ function reconcileTrackerLedger(inputLedger, matches) {
     if (m.date && m.date < earliestDate) {
       earliestDate = m.date;
     }
-    const lockNaturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__LOCK_PICK`;
-    const lockId = `${m.id}__LOCK_PICK`;
-    const existingLock = picksByNaturalKey.get(lockNaturalKey);
-    if (!existingLock) {
-      const generated = generateBestLockSlip([m], {
-        tier: "BANKER",
-        legCount: 1,
-        allowedMarkets: ["OVER_15", "UNDER_35", "DC_1X", "DC_X2"],
-        scope: "ALL"
-      });
-      const leg = generated.slipLegs[0] ?? buildLegFromMatch(m, "OVER_15");
-      picksByNaturalKey.set(lockNaturalKey, {
-        id: lockId,
-        matchId: m.id,
-        date: m.date,
-        kickoffIso: m.kickoffIso,
-        league: m.league,
-        homeTeam: m.homeTeam,
-        awayTeam: m.awayTeam,
-        category: "LOCK_PICK",
-        market: leg.market,
-        label: leg.label,
-        odds: leg.odds,
-        modelProb: leg.modelProb,
-        reason: leg.reason,
-        safetyTier: leg.safetyTier,
-        result: "PENDING",
-        realHomeGoals: m.realHomeGoals,
-        realAwayGoals: m.realAwayGoals,
-        realScore: m.realScore,
-        createdAt: nowIso
-      });
-    } else if (existingLock.matchId !== m.id) {
-      picksByNaturalKey.set(lockNaturalKey, {
-        ...existingLock,
-        id: lockId,
-        matchId: m.id,
-        kickoffIso: existingLock.kickoffIso || m.kickoffIso
+    const registerPick = (cat, leg) => {
+      const naturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__${cat}`;
+      const pickId = `${m.id}__${cat}`;
+      const existing = picksByNaturalKey.get(naturalKey);
+      if (!existing) {
+        picksByNaturalKey.set(naturalKey, {
+          id: pickId,
+          matchId: m.id,
+          date: m.date,
+          kickoffIso: m.kickoffIso,
+          league: m.league,
+          homeTeam: m.homeTeam,
+          awayTeam: m.awayTeam,
+          category: cat,
+          market: leg.market,
+          label: leg.label,
+          odds: leg.odds,
+          modelProb: leg.modelProb,
+          reason: leg.reason,
+          safetyTier: leg.safetyTier || (leg.modelProb >= 85 ? "ULTRA_LOCK" : leg.modelProb >= 72 ? "BANKER" : "SOLID"),
+          result: "PENDING",
+          realHomeGoals: m.realHomeGoals,
+          realAwayGoals: m.realAwayGoals,
+          realScore: m.realScore,
+          createdAt: nowIso
+        });
+      } else if (existing.matchId !== m.id) {
+        picksByNaturalKey.set(naturalKey, {
+          ...existing,
+          id: pickId,
+          matchId: m.id,
+          kickoffIso: existing.kickoffIso || m.kickoffIso
+        });
+      }
+    };
+    const generated = generateBestLockSlip([m], {
+      tier: "BANKER",
+      legCount: 1,
+      allowedMarkets: ["OVER_15", "UNDER_35", "DC_1X", "DC_X2"],
+      scope: "ALL"
+    });
+    const lockLeg = generated.slipLegs[0] ?? buildLegFromMatch(m, "OVER_15");
+    registerPick("LOCK_PICK", {
+      market: lockLeg.market,
+      label: lockLeg.label,
+      odds: lockLeg.odds,
+      modelProb: lockLeg.modelProb,
+      reason: lockLeg.reason,
+      safetyTier: lockLeg.safetyTier
+    });
+    const oMarket = outcomeMarketForMatch(m);
+    const oLeg = buildLegFromMatch(m, oMarket);
+    registerPick("OUTCOME_1X2", {
+      market: oLeg.market,
+      label: oLeg.label,
+      odds: oLeg.odds,
+      modelProb: oLeg.modelProb,
+      reason: `Model 1X2 outcome forecast (${oLeg.modelProb}% probability).`,
+      safetyTier: oLeg.safetyTier
+    });
+    const mkts = computeMatchMarkets(m);
+    if (mkts.over25 >= 50) {
+      registerPick("OVER_25", {
+        market: "OVER_25",
+        label: "Over 2.5 Goals",
+        odds: mkts.odds.OVER_25,
+        modelProb: mkts.over25,
+        reason: `Combined expected goals (${mkts.totalLambda.toFixed(2)}) favor a high-scoring game.`
       });
     }
-    const outcomeNaturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__OUTCOME_1X2`;
-    const outcomeId = `${m.id}__OUTCOME_1X2`;
-    const existingOutcome = picksByNaturalKey.get(outcomeNaturalKey);
-    if (!existingOutcome) {
-      const oMarket = outcomeMarketForMatch(m);
-      const leg = buildLegFromMatch(m, oMarket);
-      picksByNaturalKey.set(outcomeNaturalKey, {
-        id: outcomeId,
-        matchId: m.id,
-        date: m.date,
-        kickoffIso: m.kickoffIso,
-        league: m.league,
-        homeTeam: m.homeTeam,
-        awayTeam: m.awayTeam,
-        category: "OUTCOME_1X2",
-        market: leg.market,
-        label: leg.label,
-        odds: leg.odds,
-        modelProb: leg.modelProb,
-        reason: `Model outcome forecast (${leg.modelProb}% certainty).`,
-        safetyTier: leg.safetyTier,
-        result: "PENDING",
-        realHomeGoals: m.realHomeGoals,
-        realAwayGoals: m.realAwayGoals,
-        realScore: m.realScore,
-        createdAt: nowIso
+    if (mkts.under25 >= 50) {
+      registerPick("UNDER_25", {
+        market: "UNDER_25",
+        label: "Under 2.5 Goals",
+        odds: mkts.odds.UNDER_25,
+        modelProb: mkts.under25,
+        reason: `Defensive setup and combined xG (${mkts.totalLambda.toFixed(2)}) favor Under 2.5.`
       });
-    } else if (existingOutcome.matchId !== m.id) {
-      picksByNaturalKey.set(outcomeNaturalKey, {
-        ...existingOutcome,
-        id: outcomeId,
-        matchId: m.id,
-        kickoffIso: existingOutcome.kickoffIso || m.kickoffIso
+    }
+    if (mkts.over15 >= 65) {
+      registerPick("OVER_15", {
+        market: "OVER_15",
+        label: "Over 1.5 Goals",
+        odds: mkts.odds.OVER_15,
+        modelProb: mkts.over15,
+        reason: `High scoring floor (${mkts.over15}% probability of 2+ goals).`
+      });
+    }
+    if (mkts.under35 >= 65) {
+      registerPick("UNDER_35", {
+        market: "UNDER_35",
+        label: "Under 3.5 Goals",
+        odds: mkts.odds.UNDER_35,
+        modelProb: mkts.under35,
+        reason: `High safety margin for under 4 goals (${mkts.under35}% certainty).`
+      });
+    }
+    if (mkts.btts >= 50) {
+      registerPick("BTTS", {
+        market: "BTTS",
+        label: "Both Teams to Score (GG)",
+        odds: mkts.odds.BTTS,
+        modelProb: mkts.btts,
+        reason: `Both clubs exhibit consistent offensive output and xG > 1.0 each.`
+      });
+    }
+    if (mkts.homeWin >= mkts.awayWin) {
+      registerPick("DOUBLE_CHANCE", {
+        market: "DC_1X",
+        label: `${m.homeTeam} or Draw (1X)`,
+        odds: mkts.odds.DC_1X,
+        modelProb: mkts.dc1X,
+        reason: `Double chance covering Home Win or Draw (${mkts.dc1X}% probability).`
+      });
+    } else {
+      registerPick("DOUBLE_CHANCE", {
+        market: "DC_X2",
+        label: `Draw or ${m.awayTeam} (X2)`,
+        odds: mkts.odds.DC_X2,
+        modelProb: mkts.dcX2,
+        reason: `Double chance covering Draw or Away Win (${mkts.dcX2}% probability).`
+      });
+    }
+    const dnbProbHome = Math.round(mkts.homeWin / Math.max(1, mkts.homeWin + mkts.awayWin) * 100);
+    const dnbOddsHome = Math.round(1 / Math.max(0.01, dnbProbHome / 100) * 100) / 100;
+    const dnbProbAway = Math.round(mkts.awayWin / Math.max(1, mkts.homeWin + mkts.awayWin) * 100);
+    const dnbOddsAway = Math.round(1 / Math.max(0.01, dnbProbAway / 100) * 100) / 100;
+    if (mkts.homeWin >= mkts.awayWin) {
+      registerPick("DNB", {
+        market: "DNB_1",
+        label: `${m.homeTeam} Draw No Bet`,
+        odds: dnbOddsHome,
+        modelProb: dnbProbHome,
+        reason: `Draw No Bet protection favoring ${m.homeTeam} (stakes returned on draw).`
+      });
+    } else {
+      registerPick("DNB", {
+        market: "DNB_2",
+        label: `${m.awayTeam} Draw No Bet`,
+        odds: dnbOddsAway,
+        modelProb: dnbProbAway,
+        reason: `Draw No Bet protection favoring ${m.awayTeam} (stakes returned on draw).`
       });
     }
   }
@@ -55058,8 +55127,13 @@ app.get("/api/health", (_req, res) => {
   });
 });
 app.get("/api/matches", (req, res) => {
-  const { league, status, search, limit = "1500", offset = "0" } = req.query;
-  let filtered = [...activeMatches];
+  const { league, status, search, excludeFinished, limit = "1500", offset = "0" } = req.query;
+  let filtered = activeMatches;
+  if (excludeFinished === "true") {
+    filtered = filtered.filter(
+      (m) => (!m.date || !m.date.startsWith("2024")) && m.status !== "FINISHED" && m.realHomeGoals === null && m.realAwayGoals === null
+    );
+  }
   if (league && typeof league === "string" && league !== "ALL") {
     filtered = filtered.filter((m) => m.league === league);
   }

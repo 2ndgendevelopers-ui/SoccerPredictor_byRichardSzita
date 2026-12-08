@@ -1,12 +1,15 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import { Search, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
 import type { Match, SlipLeg, Team } from '../types/predictor';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { LeagueEmblem } from './SportsVisuals';
 import { EventMatchCard } from './EventMatchCard';
-import { MatchMarketsModal } from './MatchMarketsModal';
 import { PreMatchPosterHero, resolveMatchFromPosterFixture } from './PreMatchPosterHero';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
+
+const MatchMarketsModal = lazy(() =>
+  import('./MatchMarketsModal').then(m => ({ default: m.MatchMarketsModal }))
+);
 
 interface MatchExplorerProps {
   matches: Match[];
@@ -178,7 +181,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 className={`flat-press scroll-snap-item p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
                     ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)]'
-                    : 'bg-[#151912]/85 backdrop-blur-md border-white/10 hover:border-white/20'
+                    : 'bg-[#151912] border-white/10 hover:border-white/20'
                 }`}
               >
                 <LeagueEmblem league={l.name} size="lg" />
@@ -302,7 +305,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 className={`flat-press scroll-snap-item px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                   selectedDate === 'ALL'
                     ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)]'
-                    : 'bg-[#151912]/80 backdrop-blur-md text-[#9AA293] hover:text-white border border-white/8 hover:border-white/20'
+                    : 'bg-[#151912] text-[#9AA293] hover:text-white border border-white/8 hover:border-white/20'
                 }`}
               >
                 All Days
@@ -318,7 +321,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                     className={`flat-press scroll-snap-item min-w-[50px] py-1.5 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
                       active
                         ? 'bg-gradient-to-b from-[#1E2616] to-[#12180E] text-white border border-[#AEFF00] shadow-[0_0_14px_rgba(174,255,0,0.25)] font-bold'
-                        : 'bg-[#151912]/80 backdrop-blur-md text-[#9AA293] hover:text-white border border-white/8 hover:border-white/20'
+                        : 'bg-[#151912] text-[#9AA293] hover:text-white border border-white/8 hover:border-white/20'
                     }`}
                   >
                     <span className="text-[10px] uppercase font-bold tracking-wider leading-none">{dayName}</span>
@@ -393,14 +396,18 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
         )}
       </section>
 
-      <MatchMarketsModal
-        match={expandedMatch}
-        allMatches={allMatches.length > 0 ? allMatches : matches}
-        teams={teams}
-        slipLegs={slipLegs}
-        onToggleLeg={onToggleLeg}
-        onClose={() => setExpandedMatch(null)}
-      />
+      {expandedMatch && (
+        <Suspense fallback={null}>
+          <MatchMarketsModal
+            match={expandedMatch}
+            allMatches={allMatches.length > 0 ? allMatches : matches}
+            teams={teams}
+            slipLegs={slipLegs}
+            onToggleLeg={onToggleLeg}
+            onClose={() => setExpandedMatch(null)}
+          />
+        </Suspense>
+      )}
     </div>
   );
 };

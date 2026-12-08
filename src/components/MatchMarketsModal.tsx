@@ -1,10 +1,13 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
 import { X, Search, Check, BarChart3, Layers } from 'lucide-react';
 import type { Match, MarketCategory, SlipLeg, Team } from '../types/predictor';
 import { computeFullMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
-import { AnalystBreakdownPanel } from './AnalystBreakdownPanel';
+
+const AnalystBreakdownPanel = lazy(() =>
+  import('./AnalystBreakdownPanel').then(m => ({ default: m.AnalystBreakdownPanel }))
+);
 
 interface MatchMarketsModalProps {
   match: Match | null;
@@ -210,11 +213,13 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
         {/* Scrollable Body: Either 31 Markets or 3-Pillar Analyst Breakdown */}
         <div className="flex-1 overflow-y-auto p-5 sm:p-6 space-y-4">
           {modalTab === 'ANALYST' ? (
-            <AnalystBreakdownPanel
-              match={match}
-              allMatches={allMatches.length > 0 ? allMatches : [match]}
-              teams={teams}
-            />
+            <Suspense fallback={<div className="py-8 text-center text-xs text-[#8E9587]">Loading 3-pillar breakdown...</div>}>
+              <AnalystBreakdownPanel
+                match={match}
+                allMatches={allMatches.length > 0 ? allMatches : [match]}
+                teams={teams}
+              />
+            </Suspense>
           ) : filteredGroups.length === 0 ? (
             <div className="text-center py-12 text-xs text-[#8E9587]">
               No markets matched &ldquo;{marketSearch}&rdquo;.

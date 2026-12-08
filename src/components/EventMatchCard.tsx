@@ -3,7 +3,6 @@ import type { Match } from '../types/predictor';
 import { computeMatchMarkets } from '../utils/predictionEngine';
 import { getTeamShortCode, formatLeagueDisplayName } from '../utils/teamMedia';
 import { ClubCrest } from './SportsVisuals';
-import { useScrollAnimation } from '../hooks/useScrollAnimation';
 
 export function getCardStatusLabel(match: Match): 'Ongoing' | 'Finished' | 'Upcoming' {
   if (match.matchState === 'in') return 'Ongoing';
@@ -48,15 +47,9 @@ interface EventMatchCardProps {
 export const EventMatchCard: React.FC<EventMatchCardProps> = ({
   match,
   variant = 'grid',
-  animationDelayMs = 0,
   onOpenMatch,
   showExtendedMarkets = false,
 }) => {
-  const { ref: cardRef, isVisible } = useScrollAnimation<HTMLElement>({
-    threshold: 0.05,
-    rootMargin: '0px 0px -25px 0px',
-  });
-
   const mkts = computeMatchMarkets(match);
   const statusLabel = getCardStatusLabel(match);
   const matchdayLabel = getCardMatchdayLabel(match);
@@ -77,7 +70,6 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
 
   return (
     <article
-      ref={cardRef}
       role="button"
       tabIndex={0}
       onClick={() => onOpenMatch(match)}
@@ -87,12 +79,7 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
           onOpenMatch(match);
         }
       }}
-      style={{
-        animationDelay: `${animationDelayMs}ms`,
-      }}
-      className={`scroll-animate-item ${
-        isVisible ? 'is-visible' : ''
-      } animate-card-fall relative rounded-[28px] p-5 sm:p-6 transition-transform duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] cursor-pointer select-none flat-hover-lift ${
+      className={`relative rounded-[28px] p-5 sm:p-6 transition-transform duration-150 ease-out cursor-pointer select-none flat-hover-lift ${
         isFeatured
           ? 'bg-gradient-to-b from-[#171E12] to-[#11150E] text-white border border-[#AEFF00]/45 shadow-[0_14px_34px_rgba(0,0,0,0.45),0_0_24px_rgba(174,255,0,0.08)] hover:border-[#AEFF00]/75'
           : 'bg-[#151812] text-white border border-[#262B20] hover:border-[#AEFF00]/50'
