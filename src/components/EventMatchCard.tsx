@@ -21,19 +21,18 @@ export function getCardMatchdayLabel(match: Match): string {
   return `Match day · ${month} ${day}`;
 }
 
-export function getCardScoreline(match: Match): string {
-  if (match.realHomeGoals !== null && match.realAwayGoals !== null) {
-    return `${match.realHomeGoals} : ${match.realAwayGoals}`;
-  }
-  if (match.scorePred1 && match.scorePred1.includes('-')) {
-    const [h, a] = match.scorePred1.split('-').map(s => s.trim());
-    if (h !== undefined && a !== undefined && h !== '' && a !== '') {
-      return `${h} : ${a}`;
+export function getCardKickoffTime(match: Match): string {
+  if (match.kickoffIso) {
+    const d = new Date(match.kickoffIso);
+    if (!Number.isNaN(d.getTime())) {
+      return new Intl.DateTimeFormat(undefined, {
+        hour: '2-digit',
+        minute: '2-digit',
+        hourCycle: 'h23',
+      }).format(d);
     }
   }
-  const h = Number.isFinite(match.homeGoalsPredRounded) ? match.homeGoalsPredRounded : 0;
-  const a = Number.isFinite(match.awayGoalsPredRounded) ? match.awayGoalsPredRounded : 0;
-  return `${h} : ${a}`;
+  return match.status === 'FINISHED' ? 'FT' : 'TBD';
 }
 
 interface EventMatchCardProps {
@@ -132,7 +131,7 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
           </span>
         </div>
 
-        {/* Center: Matchday/Round Label & Projected Scoreline */}
+        {/* Center: Matchday/Round Label & Specific Match Kickoff Time */}
         <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2 gap-1">
           <span
             className={`text-[11px] sm:text-xs font-medium whitespace-nowrap ${
@@ -142,11 +141,9 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
             {matchdayLabel}
           </span>
           <span
-            className={`font-sport text-sm sm:text-base font-bold tabular-nums tracking-wider ${
-              isFeatured ? 'text-[#F7B02E]' : 'text-[#F7B02E]'
-            }`}
+            className="font-sport text-sm sm:text-base font-bold tabular-nums tracking-wider text-[#F7B02E]"
           >
-            {getCardScoreline(match)}
+            {getCardKickoffTime(match)}
           </span>
         </div>
 

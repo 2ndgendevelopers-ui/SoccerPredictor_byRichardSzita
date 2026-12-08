@@ -2,8 +2,6 @@ import React, { useState, useMemo, useRef, lazy, Suspense } from 'react';
 import {
   Search,
   SlidersHorizontal,
-  ChevronLeft,
-  ChevronRight,
   Calendar,
 } from 'lucide-react';
 import type { Match, SlipLeg, Team } from '../types/predictor';
@@ -53,7 +51,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'UPCOMING' | 'VALUE'>('ALL');
   const [showFilters, setShowFilters] = useState<boolean>(false);
   const [visibleCount, setVisibleCount] = useState<number>(20);
-  const [spotlightIdx, setSpotlightIdx] = useState<number>(0);
+  const [spotlightIdx] = useState<number>(0);
   const [expandedMatch, setExpandedMatch] = useState<Match | null>(null);
 
   const liveScoreRef = useRef<HTMLDivElement | null>(null);
@@ -99,11 +97,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   const topPool = filteredMatches.length > 0 ? filteredMatches : matches;
   const featuredPrimary = topPool.length > 0 ? topPool[spotlightIdx % topPool.length] : null;
   const featuredSecondary = topPool.length > 1 ? topPool[(spotlightIdx + 1) % topPool.length] : null;
-
-  const cycleSpotlight = (delta: number) => {
-    if (topPool.length <= 1) return;
-    setSpotlightIdx(prev => (prev + delta + topPool.length) % topPool.length);
-  };
 
   return (
     <div className="space-y-7 pb-8 animate-flat-reveal">
@@ -162,38 +155,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         <section className="space-y-3.5">
           <div className="flex items-center justify-between px-1">
             <h2 className="font-sport text-2xl font-bold text-white tracking-tight">Top Events</h2>
-            <div className="flex items-center gap-2">
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => cycleSpotlight(-1)}
-                  aria-label="Previous top event"
-                  className="w-8 h-8 rounded-full bg-[#181714] border border-[#2B2822] text-[#CEC9BE] active:text-[#F7B02E] flex items-center justify-center cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => cycleSpotlight(1)}
-                  aria-label="Next top event"
-                  className="w-8 h-8 rounded-full bg-[#181714] border border-[#2B2822] text-[#CEC9BE] active:text-[#F7B02E] flex items-center justify-center cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedLeague('ALL');
-                  setSelectedDate('ALL');
-                  setOutcomeFilter('ALL');
-                  liveScoreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                }}
-                className="text-xs font-semibold text-[#CEC9BE] hover:text-[#F7B02E] cursor-pointer whitespace-nowrap"
-              >
-                View All
-              </button>
-            </div>
           </div>
 
           <div className="flex flex-col gap-4">

@@ -185,17 +185,6 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="text-[11px] font-extrabold leading-tight whitespace-nowrap">
                     {item.label}
                   </span>
-                  {item.suffix && (
-                    <span
-                      className={`font-mono text-[9px] tabular-nums font-bold px-1.5 py-0.2 rounded-full border leading-tight whitespace-nowrap ${
-                        isActive
-                          ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/55'
-                          : 'bg-[#151411] text-[#918C82] border-[#2B2822]'
-                      }`}
-                    >
-                      {item.suffix}
-                    </span>
-                  )}
                 </button>
               );
             })}

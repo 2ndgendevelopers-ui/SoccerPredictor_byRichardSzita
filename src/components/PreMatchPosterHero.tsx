@@ -1,8 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   Calendar,
-  Clock,
-  MapPin,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -130,29 +128,7 @@ function formatLocalizedKickoff(utcIso: string): {
   }
 }
 
-// Compute live countdown to kickoff
-function computeCountdown(utcIso: string): {
-  text: string;
-  isLive: boolean;
-  isPast: boolean;
-} {
-  const diff = new Date(utcIso).getTime() - Date.now();
-  if (diff <= 0) {
-    if (diff > -105 * 60 * 1000) {
-      return { text: 'LIVE MATCHDAY', isLive: true, isPast: false };
-    }
-    return { text: 'KICKOFF COMPLETED', isLive: false, isPast: true };
-  }
 
-  const days = Math.floor(diff / (1000 * 60 * 60 * 24));
-  const hours = Math.floor((diff / (1000 * 60 * 60)) % 24);
-  const minutes = Math.floor((diff / (1000 * 60)) % 60);
-
-  if (days > 0) {
-    return { text: `${days}d ${hours}h ${minutes}m to Kickoff`, isLive: false, isPast: false };
-  }
-  return { text: `${hours}h ${minutes}m to Kickoff`, isLive: false, isPast: false };
-}
 
 export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
   onSelectFixtureToBet,
@@ -165,8 +141,6 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
   const [isExporting, setIsExporting] = useState<boolean>(false);
   const [exportNotice, setExportNotice] = useState<string | null>(null);
   const [sourceNote, setSourceNote] = useState<string>('Football-Data.org API');
-  const [countdownStr, setCountdownStr] = useState<string>('');
-  const [isLiveNow, setIsLiveNow] = useState<boolean>(false);
   const [isPaused, setIsPaused] = useState<boolean>(false);
 
   const posterCardRef = useRef<HTMLDivElement | null>(null);
@@ -214,19 +188,6 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     }, 3000);
     return () => clearInterval(autoRotate);
   }, [fixtures.length, isPaused]);
-
-  // Live countdown ticker
-  useEffect(() => {
-    if (!activeFixture?.utcDate) return;
-    const updateCountdown = () => {
-      const { text, isLive } = computeCountdown(activeFixture.utcDate);
-      setCountdownStr(text);
-      setIsLiveNow(isLive);
-    };
-    updateCountdown();
-    const interval = setInterval(updateCountdown, 60000); // Update every minute
-    return () => clearInterval(interval);
-  }, [activeFixture?.utcDate]);
 
   const timingInfo = useMemo(() => {
     if (!activeFixture?.utcDate) {
@@ -485,7 +446,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               aria-hidden="true"
             />
 
-            {/* Poster Header: Competition, Matchday Badge & Localized Countdown */}
+            {/* Poster Header: Competition */}
             <div className="relative z-10 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/45">
               <div className="flex items-center gap-2 min-w-0">
                 <LeagueEmblem league={activeFixture.competition.name} size="sm" />
@@ -493,27 +454,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                   <div className="font-sport text-xs sm:text-sm font-bold text-white uppercase tracking-wider truncate">
                     {formatLeagueDisplayName(activeFixture.competition.name)}
                   </div>
-                  <div className="text-[10px] sm:text-[11px] font-mono text-[#F7B02E] font-semibold truncate flex items-center gap-1.5">
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#F7B02E]" />
-                    <span>Matchday {activeFixture.matchday || 'Clash'}</span>
-                    <span className="hidden sm:inline text-white/50">·</span>
-                    <span className="hidden sm:inline text-white/80">{currentDuelPhoto.caption}</span>
-                  </div>
                 </div>
-              </div>
-
-              {/* Localized Countdown Badge */}
-              <div className="flex items-center gap-2 shrink-0">
-                <span
-                  className={`px-3 py-1 rounded-full text-[11px] sm:text-xs font-mono font-bold flex items-center gap-1.5 shadow-md tabular-nums border ${
-                    isLiveNow
-                      ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E]'
-                      : 'bg-[#141310]/95 text-[#F7B02E] border-[#F7B02E]/45'
-                  }`}
-                >
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{countdownStr}</span>
-                </span>
               </div>
             </div>
 
@@ -589,13 +530,6 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
                     {timingInfo.timeFormatted} {timingInfo.tzAbbreviation}
                   </span>
                 </div>
-
-                {activeFixture.venue && (
-                  <div className="flex items-center gap-1.5 text-xs text-[#E1E6DC] mt-1.5 font-medium truncate max-w-full">
-                    <MapPin className="w-3.5 h-3.5 text-[#F7B02E] shrink-0" />
-                    <span className="truncate">{activeFixture.venue}</span>
-                  </div>
-                )}
               </div>
             </div>
           </div>
