@@ -458,6 +458,48 @@ export interface TrackerLedger {
   slips: TrackedSlip[];
 }
 
+export interface StarredPick {
+  id: string; // `${matchId}__${market}`
+  matchId: string;
+  date: string; // YYYY-MM-DD
+  kickoffIso?: string;
+  league: string;
+  homeTeam: string;
+  awayTeam: string;
+  market: SlipMarket;
+  label: string;
+  odds: number;
+  modelProb: number;
+  reason?: string;
+  safetyTier?: 'ULTRA_LOCK' | 'BANKER' | 'SOLID';
+  result: 'WON' | 'LOST' | 'PENDING';
+  matchStatus?: 'FINISHED' | 'UPCOMING';
+  realHomeGoals: number | null;
+  realAwayGoals: number | null;
+  realScore: string | null;
+  starredAt: string;
+  settledAt?: string;
+}
+
+export interface StarredPickInput {
+  matchId: string;
+  date: string;
+  kickoffIso?: string;
+  league: string;
+  homeTeam: string;
+  awayTeam: string;
+  market: SlipMarket;
+  label: string;
+  odds: number;
+  modelProb: number;
+  reason?: string;
+  safetyTier?: 'ULTRA_LOCK' | 'BANKER' | 'SOLID';
+  status?: 'FINISHED' | 'UPCOMING';
+  realHomeGoals?: number | null;
+  realAwayGoals?: number | null;
+  realScore?: string | null;
+}
+
 export type PosterAspectRatio = '16:9' | '9:16' | '1:1';
 
 export interface PosterTeamInfo {
@@ -548,4 +590,30 @@ export interface GeminiMissingLegAssessment {
   risk_factors?: string[];
   sources?: GroundingSource[];
   hasLiveInfo?: boolean;
+}
+
+export interface StakingPlan {
+  id: string;
+  name: string;
+  startingStake: number;
+  targetOdds: number;
+  durationDays: number;
+  skimPercent: number; // 0 to 80
+  skimStartDay: number; // 1 to durationDays
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface StakingDay {
+  dayNumber: number;
+  stake: number;
+  targetOdds: number;
+  actualOdds: number | null;
+  status: 'PENDING' | 'WON' | 'LOST' | 'SKIPPED';
+  grossReturn: number;
+  profitSkimmed: number;
+  safeBank: number;
+  rolloverBalance: number;
+  linkedMatchId?: string;
+  note?: string;
 }

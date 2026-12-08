@@ -6,6 +6,8 @@ import type {
   TrackedSlip,
   TrackerLedger,
   PickCategory,
+  StarredPick,
+  StarredPickInput,
 } from '../types/predictor.ts';
 import {
   buildLegFromMatch,
@@ -512,4 +514,176 @@ export function addSlipToLedger(
     added: true,
     skippedPastCount: 0,
   };
+}
+
+export function getStarredPickId(matchId: string, market: string): string {
+  return `${matchId}__${market}`;
+}
+
+export function buildPrimaryStarInputFromMatch(m: Match): StarredPickInput {
+  const mkts = computeMatchMarkets(m);
+  const market: SlipMarket =
+    mkts.homeWin >= mkts.draw && mkts.homeWin >= mkts.awayWin
+      ? 'HOME_WIN'
+      : mkts.awayWin >= mkts.draw
+      ? 'AWAY_WIN'
+      : 'DRAW';
+  const leg = buildLegFromMatch(m, market);
+  return {
+    matchId: m.id,
+    date: m.date,
+    kickoffIso: m.kickoffIso,
+    league: m.league,
+    homeTeam: m.homeTeam,
+    awayTeam: m.awayTeam,
+    market: leg.market,
+    label: leg.label,
+    odds: leg.odds,
+    modelProb: leg.modelProb,
+    reason: leg.reason,
+    safetyTier: leg.safetyTier,
+    status: m.status,
+    realHomeGoals: m.realHomeGoals,
+    realAwayGoals: m.realAwayGoals,
+    realScore: m.realScore,
+  };
+}
+
+export function createStarredPickFromInput(input: StarredPickInput): StarredPick {
+  const nowIso = new Date().toISOString();
+  const isFinished =
+    input.status === 'FINISHED' &&
+    input.realHomeGoals !== null &&
+    input.realHomeGoals !== undefined &&
+    input.realAwayGoals !== null &&
+    input.realAwayGoals !== undefined;
+
+  let result: 'WON' | 'LOST' | 'PENDING' = 'PENDING';
+  const realHomeGoals = input.realHomeGoals ?? null;
+  const realAwayGoals = input.realAwayGoals ?? null;
+  const realScore =
+    input.realScore ??
+    (isFinished ? `${realHomeGoals}-${realAwayGoals}` : null);
+
+  if (isFinished) {
+    const leg: SlipLeg = {
+      matchId: input.matchId,
+      date: input.date,
+      league: input.league,
+      homeTeam: input.homeTeam,
+      awayTeam: input.awayTeam,
+      market: input.market,
+      label: input.label,
+      odds: input.odds,
+      modelProb: input.modelProb,
+      status: 'FINISHED',
+      realHomeGoals,
+      realAwayGoals,
+      realScore,
+    };
+    result = evaluateLegResult(leg);
+  }
+
+  return {
+    id: getStarredPickId(input.matchId, input.market),
+    matchId: input.matchId,
+    date: input.date,
+    kickoffIso: input.kickoffIso,
+    league: input.league,
+    homeTeam: input.homeTeam,
+    awayTeam: input.awayTeam,
+    market: input.market,
+    label: input.label,
+    odds: Number.isFinite(input.odds) ? Math.round(input.odds * 100) / 100 : 1.9,
+    modelProb: Number.isFinite(input.modelProb) ? Math.round(input.modelProb * 10) / 10 : 50,
+    reason: input.reason,
+    safetyTier:
+      input.safetyTier ||
+      (input.modelProb >= 85 ? 'ULTRA_LOCK' : input.modelProb >= 72 ? 'BANKER' : 'SOLID'),
+    result,
+    matchStatus: isFinished ? 'FINISHED' : 'UPCOMING',
+    realHomeGoals,
+    realAwayGoals,
+    realScore,
+    starredAt: nowIso,
+    settledAt: result !== 'PENDING' ? nowIso : undefined,
+  };
+}
+
+export function reconcileStarredPicks(
+  starredPicks: StarredPick[],
+  matches: Match[]
+): StarredPick[] {
+  if (starredPicks.length === 0) return starredPicks;
+
+  const nowIso = new Date().toISOString();
+  const matchMap = new Map<string, Match>();
+  for (const m of matches) {
+    matchMap.set(m.id, m);
+    matchMap.set(`${m.date}|${m.homeTeam}|${m.awayTeam}`, m);
+  }
+
+  const next = starredPicks.map(pick => {
+    const matched = findMatchingMatch(matchMap, pick);
+    if (matched && isMatchFinished(matched)) {
+      const realScore =
+        matched.realScore ?? `${matched.realHomeGoals}-${matched.realAwayGoals}`;
+      const syntheticLeg: SlipLeg = {
+        matchId: pick.matchId,
+        date: pick.date,
+        league: pick.league,
+        homeTeam: pick.homeTeam,
+        awayTeam: pick.awayTeam,
+        market: pick.market,
+        label: pick.label,
+        odds: pick.odds,
+        modelProb: pick.modelProb,
+        status: 'FINISHED',
+        realHomeGoals: matched.realHomeGoals,
+        realAwayGoals: matched.realAwayGoals,
+        realScore,
+      };
+      const result = evaluateLegResult(syntheticLeg);
+      return {
+        ...pick,
+        kickoffIso: pick.kickoffIso || matched.kickoffIso,
+        matchStatus: 'FINISHED' as const,
+        result,
+        realHomeGoals: matched.realHomeGoals,
+        realAwayGoals: matched.realAwayGoals,
+        realScore,
+        settledAt: result !== 'PENDING' ? pick.settledAt || nowIso : pick.settledAt,
+      };
+    }
+
+    if (
+      pick.realHomeGoals !== null &&
+      pick.realAwayGoals !== null &&
+      pick.result !== 'PENDING'
+    ) {
+      return {
+        ...pick,
+        matchStatus: 'FINISHED' as const,
+      };
+    }
+
+    if (matched) {
+      return {
+        ...pick,
+        kickoffIso: pick.kickoffIso || matched.kickoffIso,
+        matchStatus: matched.status,
+      };
+    }
+
+    return pick;
+  });
+
+  next.sort(
+    (a, b) =>
+      (b.kickoffIso || b.date).localeCompare(a.kickoffIso || a.date) ||
+      b.starredAt.localeCompare(a.starredAt) ||
+      a.id.localeCompare(b.id)
+  );
+
+  return next;
 }

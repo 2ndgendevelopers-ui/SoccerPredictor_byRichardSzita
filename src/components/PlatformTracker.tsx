@@ -15,15 +15,30 @@ import {
   RotateCcw,
   Layers,
   ChevronDown,
+  Star,
 } from 'lucide-react';
-import type { Match, SlipLeg, TrackerLedger, TrackedPick, TrackedSlip } from '../types/predictor';
+import type {
+  Match,
+  SlipLeg,
+  TrackerLedger,
+  TrackedPick,
+  TrackedSlip,
+  StarredPick,
+  StarredPickInput,
+} from '../types/predictor';
 import { evaluateLegResult } from '../utils/predictionEngine';
-import { getTodayIsoDate, getCurrentWeekMondayIsoDate } from '../utils/trackerEngine';
+import {
+  getTodayIsoDate,
+  getCurrentWeekMondayIsoDate,
+  reconcileStarredPicks,
+  getStarredPickId,
+} from '../utils/trackerEngine';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 import { TrackerSkeleton } from './SkeletonLoaders';
 
 export type TrackerMarketId =
   | 'LOCK_PICK'
+  | 'STARRED'
   | 'OUTCOME_1X2'
   | 'OVER_25'
   | 'UNDER_25'
@@ -50,6 +65,13 @@ export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
     shortLabel: 'Best Locks',
     description: 'High-conviction Banker predictions curated by the platform model',
     icon: Lock,
+  },
+  {
+    id: 'STARRED',
+    label: 'Starred Picks',
+    shortLabel: 'Starred',
+    description: 'Predictions you starred to follow up on the next day with final scores',
+    icon: Star,
   },
   {
     id: 'OUTCOME_1X2',
@@ -132,6 +154,11 @@ interface PlatformTrackerProps {
   onResetTracker?: () => Promise<void>;
   onGoToSlipBuilder: () => void;
   onOpenMatch?: (match: Match) => void;
+  starredPicks?: StarredPick[];
+  starredPickIds?: Set<string>;
+  onToggleStarPick?: (input: StarredPickInput) => void;
+  onRemoveStarredPick?: (pickId: string) => void;
+  focusMarketRequest?: { market: TrackerMarketId; nonce: number } | null;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -189,14 +216,40 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   onDeleteSlip,
   onGoToSlipBuilder,
   onOpenMatch,
+  starredPicks = [],
+  starredPickIds,
+  onToggleStarPick,
+  onRemoveStarredPick,
+  focusMarketRequest,
 }) => {
-  const [selectedMarket, setSelectedMarket] = useState<TrackerMarketId>('LOCK_PICK');
-  const [resultFilter, setResultFilter] = useState<'SETTLED' | 'WON' | 'LOST' | 'PENDING'>('SETTLED');
+  const [selectedMarket, setSelectedMarket] = useState<TrackerMarketId>(
+    focusMarketRequest?.market ?? 'LOCK_PICK'
+  );
+  const [resultFilter, setResultFilter] = useState<'ALL' | 'SETTLED' | 'WON' | 'LOST' | 'PENDING'>(
+    focusMarketRequest?.market === 'STARRED' ? 'ALL' : 'SETTLED'
+  );
   const [selectedWeek, setSelectedWeek] = useState<string>('ALL');
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [collapsedWeeks, setCollapsedWeeks] = useState<Record<string, boolean>>({});
   const [visibleWeeksCount, setVisibleWeeksCount] = useState<number>(6);
+
+  useEffect(() => {
+    if (!focusMarketRequest) return;
+    setSelectedMarket(focusMarketRequest.market);
+    if (focusMarketRequest.market === 'STARRED') {
+      setResultFilter('ALL');
+    }
+  }, [focusMarketRequest]);
+
+  const handleSelectMarket = (marketId: TrackerMarketId) => {
+    setSelectedMarket(marketId);
+    if (marketId === 'STARRED') {
+      setResultFilter('ALL');
+    } else if (resultFilter === 'ALL') {
+      setResultFilter('SETTLED');
+    }
+  };
 
   const hasTriggeredInitialMountSyncRef = useRef(false);
   useEffect(() => {
@@ -212,12 +265,23 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   }, [selectedMarket, resultFilter, selectedWeek, selectedLeague, searchQuery]);
 
   const todayStr = useMemo(() => getTodayIsoDate(), []);
+  const yesterdayStr = useMemo(() => {
+    const parts = todayStr.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 1));
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(d);
+  }, [todayStr]);
   const currentMondayStr = useMemo(() => getCurrentWeekMondayIsoDate(todayStr), [todayStr]);
   const lastMondayStr = useMemo(() => {
     const parts = currentMondayStr.split('-').map(Number);
     const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 7));
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(d);
   }, [currentMondayStr]);
+
+  const reconciledStarred = useMemo(
+    () => reconcileStarredPicks(starredPicks, matches),
+    [starredPicks, matches]
+  );
 
   const allPicks = useMemo(
     () => ledger.picks.filter(p => !p.date || p.date >= '2025-01-01'),
@@ -226,15 +290,17 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
   const leagues = useMemo(() => {
     const set = new Set<string>();
-    allPicks.forEach(p => set.add(p.league));
+    const source = selectedMarket === 'STARRED' ? reconciledStarred : allPicks;
+    source.forEach(p => set.add(p.league));
     return Array.from(set).sort();
-  }, [allPicks]);
+  }, [allPicks, reconciledStarred, selectedMarket]);
 
-  const activeCategoryPicks = useMemo(() => {
+  const activeCategoryPicks = useMemo<(TrackedPick | StarredPick)[]>(() => {
     if (selectedMarket === 'SLIPS') return [];
+    if (selectedMarket === 'STARRED') return reconciledStarred;
     if (selectedMarket === 'ALL_MARKETS') return allPicks;
     return allPicks.filter(p => p.category === selectedMarket);
-  }, [allPicks, selectedMarket]);
+  }, [allPicks, reconciledStarred, selectedMarket]);
 
   // Available weeks for the week selector strip
   const availableWeeks = useMemo(() => {
@@ -270,6 +336,14 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
         map.set('SLIPS', { settled, won, lost, winRate, total: ledger.slips.length });
         continue;
       }
+      if (opt.id === 'STARRED') {
+        const won = reconciledStarred.filter(p => p.result === 'WON').length;
+        const lost = reconciledStarred.filter(p => p.result === 'LOST').length;
+        const settled = won + lost;
+        const winRate = settled > 0 ? Math.round((won / settled) * 1000) / 10 : 0;
+        map.set('STARRED', { settled, won, lost, winRate, total: reconciledStarred.length });
+        continue;
+      }
       const picks =
         opt.id === 'ALL_MARKETS' ? allPicks : allPicks.filter(p => p.category === opt.id);
       const won = picks.filter(p => p.result === 'WON').length;
@@ -279,7 +353,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       map.set(opt.id, { settled, won, lost, winRate, total: picks.length });
     }
     return map;
-  }, [allPicks, ledger.slips]);
+  }, [allPicks, ledger.slips, reconciledStarred]);
 
   // Picks scoped to selected week + league + search (used for KPIs and weekly groups)
   const weekScopedPicks = useMemo(() => {
@@ -347,11 +421,12 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   // Group filtered picks by week (Monday ISO key)
   const weeklyPickGroups = useMemo(() => {
     const filtered = weekScopedPicks.filter(p => {
+      if (resultFilter === 'ALL') return true;
       if (resultFilter === 'SETTLED') return p.result === 'WON' || p.result === 'LOST';
       return p.result === resultFilter;
     });
 
-    const groupsMap = new Map<string, TrackedPick[]>();
+    const groupsMap = new Map<string, (TrackedPick | StarredPick)[]>();
     for (const pick of filtered) {
       const wKey = toWeekKey(pick.date);
       const bucket = groupsMap.get(wKey);
@@ -391,6 +466,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   // Group filtered slips by week
   const weeklySlipGroups = useMemo(() => {
     const filtered = weekScopedSlips.filter(s => {
+      if (resultFilter === 'ALL') return true;
       if (resultFilter === 'SETTLED') return s.status === 'WON' || s.status === 'LOST';
       return s.status === resultFilter;
     });
@@ -435,7 +511,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     setCollapsedWeeks(prev => ({ ...prev, [weekKey]: !prev[weekKey] }));
   };
 
-  const renderResultBadge = (result: 'WON' | 'LOST' | 'PENDING') => {
+  const renderResultBadge = (result: 'WON' | 'LOST' | 'PENDING', matchFinished?: boolean) => {
     if (result === 'WON') {
       return (
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F7B02E]/12 border border-[#F7B02E]/35 text-[11px] font-mono font-bold text-[#F7B02E] shrink-0">
@@ -449,6 +525,13 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
         <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/12 border border-rose-500/30 text-[11px] font-mono font-bold text-rose-400 shrink-0">
           <XCircle className="w-3 h-3" />
           LOST
+        </span>
+      );
+    }
+    if (matchFinished) {
+      return (
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#211F1B] border border-[#2B2822] text-[11px] font-mono font-bold text-[#CEC9BE] shrink-0">
+          FT
         </span>
       );
     }
@@ -613,6 +696,15 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                 const mktStat = marketStatsMap.get(opt.id);
                 const winRate = mktStat?.winRate ?? 0;
                 const settled = mktStat?.settled ?? 0;
+                const total = mktStat?.total ?? 0;
+                const badgeText =
+                  opt.id === 'STARRED'
+                    ? settled > 0
+                      ? `${winRate}%`
+                      : String(total)
+                    : settled > 0
+                    ? `${winRate}%`
+                    : String(settled);
 
                 return (
                   <button
@@ -620,14 +712,18 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                     type="button"
                     role="tab"
                     aria-selected={isSelected}
-                    onClick={() => setSelectedMarket(opt.id)}
+                    onClick={() => handleSelectMarket(opt.id)}
                     className={`flat-press scroll-snap-item shrink-0 px-3.5 py-2 rounded-2xl border text-xs font-sport font-extrabold uppercase tracking-wide cursor-pointer transition-all flex items-center gap-2 ${
                       isSelected
                         ? 'bg-[#241D12] text-white border-[#F7B02E]/80 shadow-[0_0_14px_rgba(247,176,46,0.16)]'
                         : 'bg-[#12110E] text-[#CEC9BE] border-[#2B2822] hover:border-[#F7B02E]/40 hover:text-white'
                     }`}
                   >
-                    <IconComponent className="w-3.5 h-3.5 text-[#F7B02E]" />
+                    <IconComponent
+                      className={`w-3.5 h-3.5 text-[#F7B02E] ${
+                        opt.id === 'STARRED' && total > 0 ? 'fill-[#F7B02E]' : ''
+                      }`}
+                    />
                     <span>{opt.shortLabel}</span>
                     <span
                       className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
@@ -636,7 +732,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                           : 'bg-[#1D1B16] text-[#918C82] border border-[#2B2822]'
                       }`}
                     >
-                      {settled > 0 ? `${winRate}%` : settled}
+                      {badgeText}
                     </span>
                   </button>
                 );
@@ -687,6 +783,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
               <div className="flex items-center gap-1.5 flex-wrap">
                 {(
                   [
+                    { id: 'ALL', label: 'All' },
                     { id: 'SETTLED', label: 'Won & Lost' },
                     { id: 'WON', label: 'Won' },
                     { id: 'LOST', label: 'Lost' },
@@ -885,15 +982,33 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
             )
           ) : weeklyPickGroups.length === 0 ? (
             <div className="bg-[#181714] border border-dashed border-[#2B2822] rounded-3xl p-10 text-center space-y-3">
-              <Calendar className="w-8 h-8 text-[#757067] mx-auto" />
-              <p className="text-sm font-bold text-white">
-                No predictions match {currentMarketMeta.label} for this selection
-              </p>
-              <p className="text-xs text-[#918C82] max-w-md mx-auto">
-                {allPicks.length === 0
-                  ? 'Live scores are syncing and will automatically grade into your weekly Won & Lost breakdown.'
-                  : 'Try switching to All Weeks, another market, or changing the status filter.'}
-              </p>
+              {selectedMarket === 'STARRED' ? (
+                <>
+                  <Star className="w-8 h-8 text-[#F7B02E] mx-auto" />
+                  <p className="text-sm font-bold text-white">
+                    {reconciledStarred.length === 0
+                      ? 'No starred predictions yet'
+                      : 'No starred predictions match this filter'}
+                  </p>
+                  <p className="text-xs text-[#918C82] max-w-md mx-auto">
+                    {reconciledStarred.length === 0
+                      ? 'Tap the star icon on any match card, market pick, or Lock Slip leg to save predictions you like and follow up the next day with final scores.'
+                      : 'Try switching the status filter to All or Pending, or choosing All Weeks.'}
+                  </p>
+                </>
+              ) : (
+                <>
+                  <Calendar className="w-8 h-8 text-[#757067] mx-auto" />
+                  <p className="text-sm font-bold text-white">
+                    No predictions match {currentMarketMeta.label} for this selection
+                  </p>
+                  <p className="text-xs text-[#918C82] max-w-md mx-auto">
+                    {allPicks.length === 0
+                      ? 'Live scores are syncing and will automatically grade into your weekly Won & Lost breakdown.'
+                      : 'Try switching to All Weeks, another market, or changing the status filter.'}
+                  </p>
+                </>
+              )}
             </div>
           ) : (
             <div className="space-y-4">
@@ -968,6 +1083,21 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                       <div className="divide-y divide-[#2B2822]/80">
                         {group.picks.map(pick => {
                           const isToday = pick.date === todayStr;
+                          const isYesterday = Boolean(yesterdayStr && pick.date === yesterdayStr);
+                          const dateLabel = isToday
+                            ? 'Today'
+                            : isYesterday
+                            ? 'Yesterday'
+                            : formatShortDate(pick.date);
+                          const starKey = getStarredPickId(pick.matchId, pick.market);
+                          const isStarred =
+                            selectedMarket === 'STARRED' ||
+                            Boolean(starredPickIds?.has(starKey));
+                          const isFinished =
+                            'matchStatus' in pick
+                              ? pick.matchStatus === 'FINISHED'
+                              : pick.result !== 'PENDING';
+
                           return (
                             <div
                               key={pick.id}
@@ -994,8 +1124,12 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                                     {pick.league}
                                   </span>
                                   <span aria-hidden="true">·</span>
-                                  <span className="font-mono tabular-nums shrink-0">
-                                    {isToday ? 'Today' : formatShortDate(pick.date)}
+                                  <span
+                                    className={`font-mono tabular-nums shrink-0 ${
+                                      isYesterday || isToday ? 'text-[#F7B02E] font-semibold' : ''
+                                    }`}
+                                  >
+                                    {dateLabel}
                                   </span>
                                 </div>
 
@@ -1008,7 +1142,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                                 </div>
                               </div>
 
-                              {/* Right: Pick + Prob/Odds + Score + Status */}
+                              {/* Right: Pick + Prob/Odds + Score + Status + Star Action */}
                               <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-[#2B2822]/60">
                                 <div className="sm:text-right min-w-0">
                                   <div className="text-xs font-semibold text-white truncate">
@@ -1022,7 +1156,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                                   </div>
                                 </div>
 
-                                <div className="flex items-center gap-2.5 shrink-0">
+                                <div className="flex items-center gap-2 shrink-0">
                                   {pick.realScore ? (
                                     <span className="font-mono text-xs font-bold text-white tabular-nums min-w-[42px] text-right">
                                       {pick.realScore}
@@ -1032,7 +1166,56 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                                       —
                                     </span>
                                   )}
-                                  {renderResultBadge(pick.result)}
+                                  {renderResultBadge(pick.result, isFinished)}
+
+                                  {(onToggleStarPick || onRemoveStarredPick) && (
+                                    <button
+                                      type="button"
+                                      onClick={e => {
+                                        e.stopPropagation();
+                                        if (selectedMarket === 'STARRED' && onRemoveStarredPick) {
+                                          onRemoveStarredPick(pick.id);
+                                        } else if (onToggleStarPick) {
+                                          onToggleStarPick({
+                                            matchId: pick.matchId,
+                                            date: pick.date,
+                                            kickoffIso: pick.kickoffIso,
+                                            league: pick.league,
+                                            homeTeam: pick.homeTeam,
+                                            awayTeam: pick.awayTeam,
+                                            market: pick.market,
+                                            label: pick.label,
+                                            odds: pick.odds,
+                                            modelProb: pick.modelProb,
+                                            reason: pick.reason,
+                                            safetyTier: pick.safetyTier,
+                                            status: isFinished ? 'FINISHED' : 'UPCOMING',
+                                            realHomeGoals: pick.realHomeGoals,
+                                            realAwayGoals: pick.realAwayGoals,
+                                            realScore: pick.realScore,
+                                          });
+                                        }
+                                      }}
+                                      onKeyDown={e => e.stopPropagation()}
+                                      aria-pressed={isStarred}
+                                      title={
+                                        isStarred
+                                          ? 'Remove star'
+                                          : 'Star this pick for follow-up'
+                                      }
+                                      className={`p-1.5 rounded-full border cursor-pointer transition-colors ${
+                                        isStarred
+                                          ? 'bg-[#241D12] border-[#F7B02E]/65 text-[#F7B02E]'
+                                          : 'bg-[#12110E] border-[#2B2822] text-[#757067] hover:text-[#F7B02E]'
+                                      }`}
+                                    >
+                                      <Star
+                                        className={`w-3.5 h-3.5 ${
+                                          isStarred ? 'fill-[#F7B02E] text-[#F7B02E]' : ''
+                                        }`}
+                                      />
+                                    </button>
+                                  )}
                                 </div>
                               </div>
                             </div>

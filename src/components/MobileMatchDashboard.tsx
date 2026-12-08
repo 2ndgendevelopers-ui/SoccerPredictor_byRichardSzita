@@ -3,8 +3,9 @@ import {
   Search,
   SlidersHorizontal,
   Calendar,
+  Star,
 } from 'lucide-react';
-import type { Match, PosterFixture, SlipLeg, Team } from '../types/predictor';
+import type { Match, PosterFixture, SlipLeg, StarredPickInput, Team } from '../types/predictor';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { LeagueEmblem } from './SportsVisuals';
 import { EventMatchCard } from './EventMatchCard';
@@ -24,6 +25,10 @@ interface MobileMatchDashboardProps {
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
   isSyncing?: boolean;
+  starredPickIds?: Set<string>;
+  starredCount?: number;
+  onToggleStarPick?: (input: StarredPickInput) => void;
+  onOpenStarredTracker?: () => void;
 }
 
 function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
@@ -46,6 +51,10 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   slipLegs,
   onToggleLeg,
   isSyncing = false,
+  starredPickIds,
+  starredCount = 0,
+  onToggleStarPick,
+  onOpenStarredTracker,
 }) => {
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>('ALL');
@@ -167,6 +176,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
               variant="featured"
               animationDelayMs={0}
               onOpenMatch={setExpandedMatch}
+              starredPickIds={starredPickIds}
+              onToggleStarPick={onToggleStarPick}
             />
             {featuredSecondary && (
               <EventMatchCard
@@ -175,6 +186,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 variant="stacked-dark"
                 animationDelayMs={75}
                 onOpenMatch={setExpandedMatch}
+                starredPickIds={starredPickIds}
+                onToggleStarPick={onToggleStarPick}
               />
             )}
           </div>
@@ -211,9 +224,9 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         </div>
 
         {/* Optional Filter Pills */}
-        {showFilters && (
+        {(showFilters || starredCount > 0) && (
           <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
-            {(
+            {showFilters && (
               [
                 { id: 'ALL', label: 'All Fixtures' },
                 { id: 'UPCOMING', label: `Upcoming (${upcomingCount})` },
@@ -233,6 +246,21 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 {tab.label}
               </button>
             ))}
+
+            {onOpenStarredTracker && (
+              <button
+                type="button"
+                onClick={onOpenStarredTracker}
+                className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border inline-flex items-center gap-1.5 ${
+                  starredCount > 0
+                    ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75'
+                    : 'bg-[#181714] text-[#918C82] border-[#2B2822]'
+                }`}
+              >
+                <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-current' : ''}`} />
+                <span className="tabular-nums">Starred ({starredCount})</span>
+              </button>
+            )}
           </div>
         )}
 
@@ -315,6 +343,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
               showExtendedMarkets={true}
               animationDelayMs={Math.min(idx * 40, 240)}
               onOpenMatch={setExpandedMatch}
+              starredPickIds={starredPickIds}
+              onToggleStarPick={onToggleStarPick}
             />
           ))}
         </div>
@@ -342,6 +372,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             slipLegs={slipLegs}
             onToggleLeg={onToggleLeg}
             onClose={() => setExpandedMatch(null)}
+            starredPickIds={starredPickIds}
+            onToggleStarPick={onToggleStarPick}
           />
         </Suspense>
       )}

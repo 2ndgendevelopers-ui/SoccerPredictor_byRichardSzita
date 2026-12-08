@@ -1,6 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
-import { Search, SlidersHorizontal, ChevronLeft, ChevronRight } from 'lucide-react';
-import type { Match, PosterFixture, SlipLeg, Team } from '../types/predictor';
+import { Search, SlidersHorizontal, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import type { Match, PosterFixture, SlipLeg, StarredPickInput, Team } from '../types/predictor';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { LeagueEmblem } from './SportsVisuals';
 import { EventMatchCard } from './EventMatchCard';
@@ -20,6 +20,10 @@ interface MatchExplorerProps {
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
   isSyncing?: boolean;
+  starredPickIds?: Set<string>;
+  starredCount?: number;
+  onToggleStarPick?: (input: StarredPickInput) => void;
+  onOpenStarredTracker?: () => void;
 }
 
 function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
@@ -42,6 +46,10 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
   slipLegs,
   onToggleLeg,
   isSyncing = false,
+  starredPickIds,
+  starredCount = 0,
+  onToggleStarPick,
+  onOpenStarredTracker,
 }) => {
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>('ALL');
@@ -225,6 +233,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 variant="featured"
                 animationDelayMs={0}
                 onOpenMatch={setExpandedMatch}
+                starredPickIds={starredPickIds}
+                onToggleStarPick={onToggleStarPick}
               />
             )}
             {featuredSecondary && (
@@ -234,6 +244,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 variant="stacked-dark"
                 animationDelayMs={75}
                 onOpenMatch={setExpandedMatch}
+                starredPickIds={starredPickIds}
+                onToggleStarPick={onToggleStarPick}
               />
             )}
           </div>
@@ -332,6 +344,21 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   {tab.label}
                 </button>
               ))}
+
+              {onOpenStarredTracker && (
+                <button
+                  type="button"
+                  onClick={onOpenStarredTracker}
+                  className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border inline-flex items-center gap-1.5 ${
+                    starredCount > 0
+                      ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75 hover:bg-[#F7B02E] hover:text-[#0D0C0A]'
+                      : 'bg-[#12110E] text-[#918C82] hover:text-[#F7B02E] border-[#2B2822]'
+                  }`}
+                >
+                  <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-current' : ''}`} />
+                  <span className="tabular-nums">Starred ({starredCount})</span>
+                </button>
+              )}
             </div>
           </div>
         )}
@@ -355,6 +382,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
               showExtendedMarkets={true}
               animationDelayMs={Math.min(idx * 35, 245)}
               onOpenMatch={setExpandedMatch}
+              starredPickIds={starredPickIds}
+              onToggleStarPick={onToggleStarPick}
             />
           ))}
         </div>
@@ -382,6 +411,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
             slipLegs={slipLegs}
             onToggleLeg={onToggleLeg}
             onClose={() => setExpandedMatch(null)}
+            starredPickIds={starredPickIds}
+            onToggleStarPick={onToggleStarPick}
           />
         </Suspense>
       )}

@@ -1,8 +1,15 @@
 import React, { useState, useMemo, useEffect, lazy, Suspense } from 'react';
 import { createPortal } from 'react-dom';
-import { X, Search, Check, BarChart3, Layers } from 'lucide-react';
-import type { Match, MarketCategory, SlipLeg, Team } from '../types/predictor';
+import { X, Search, Check, BarChart3, Layers, Star } from 'lucide-react';
+import type {
+  Match,
+  MarketCategory,
+  SlipLeg,
+  StarredPickInput,
+  Team,
+} from '../types/predictor';
 import { computeFullMatchMarkets, buildLegFromMatch } from '../utils/predictionEngine';
+import { getStarredPickId } from '../utils/trackerEngine';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 
 const AnalystBreakdownPanel = lazy(() =>
@@ -16,6 +23,8 @@ interface MatchMarketsModalProps {
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
   onClose: () => void;
+  starredPickIds?: Set<string>;
+  onToggleStarPick?: (input: StarredPickInput) => void;
 }
 
 const CATEGORY_TABS: { id: 'ALL' | MarketCategory; label: string }[] = [
@@ -35,6 +44,8 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
   slipLegs,
   onToggleLeg,
   onClose,
+  starredPickIds,
+  onToggleStarPick,
 }) => {
   const [modalTab, setModalTab] = useState<'MARKETS' | 'ANALYST'>('MARKETS');
   const [category, setCategory] = useState<'ALL' | MarketCategory>('ALL');
@@ -90,6 +101,14 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
   const safeHomeXg = Number.isFinite(match.homeGoalsPred) ? match.homeGoalsPred : 0;
   const safeAwayXg = Number.isFinite(match.awayGoalsPred) ? match.awayGoalsPred : 0;
 
+  let matchStarredCount = 0;
+  if (starredPickIds && starredPickIds.size > 0) {
+    const prefix = `${match.id}__`;
+    starredPickIds.forEach(id => {
+      if (id.startsWith(prefix)) matchStarredCount += 1;
+    });
+  }
+
   const modalContent = (
     <div
       className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6"
@@ -135,10 +154,16 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
               <ClubCrest name={match.awayTeam} size="md" variant="away" />
             </div>
 
-            <div className="flex items-center gap-2 shrink-0 text-xs font-mono tabular-nums">
+            <div className="flex flex-wrap items-center gap-2 shrink-0 text-xs font-mono tabular-nums">
               <span className="px-3 py-1 rounded-full bg-[#12110E] border border-[#2B2822] text-[#F7B02E]">
                 λ {safeHomeXg} – {safeAwayXg}
               </span>
+              {matchStarredCount > 0 && (
+                <span className="px-3 py-1 rounded-full bg-[#241D12] border border-[#F7B02E]/60 text-[#F7B02E] font-bold inline-flex items-center gap-1">
+                  <Star className="w-3 h-3 fill-[#F7B02E]" />
+                  <span>{matchStarredCount} Starred</span>
+                </span>
+              )}
               {activeLeg && (
                 <span className="px-3 py-1 rounded-full bg-[#F7B02E] text-[#0D0C0A] font-bold">
                   Slip: {activeLeg.label} ({activeLeg.modelProb}%)
@@ -237,47 +262,100 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
                   {group.selections.map(sel => {
                     const isSelected = activeLeg?.market === sel.code;
                     const isHighProb = sel.prob >= 75;
+                    const starId = getStarredPickId(match.id, sel.code);
+                    const isStarred = Boolean(starredPickIds?.has(starId));
+
+                    const handleToggleStar = () => {
+                      if (!onToggleStarPick) return;
+                      const built = buildLegFromMatch(match, sel.code);
+                      onToggleStarPick({
+                        ...built,
+                        kickoffIso: match.kickoffIso,
+                      });
+                    };
+
                     return (
-                      <button
+                      <div
                         key={sel.code}
-                        type="button"
-                        onClick={() => onToggleLeg(buildLegFromMatch(match, sel.code))}
-                        className={`flat-press flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl border text-left transition-all cursor-pointer ${
+                        className={`flex items-stretch rounded-xl border overflow-hidden transition-all ${
                           isSelected
                             ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E] font-bold'
-                            : 'bg-[#12110E] text-[#ECE8DF] border-[#2B2822] hover:border-[#F7B02E]'
+                            : isStarred
+                            ? 'bg-[#1D1810] text-[#ECE8DF] border-[#F7B02E]/70 shadow-[0_0_12px_rgba(247,176,46,0.12)]'
+                            : 'bg-[#12110E] text-[#ECE8DF] border-[#2B2822] hover:border-[#F7B02E]/60'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="text-xs font-semibold truncate flex items-center gap-1">
-                            {isSelected && <Check className="w-3 h-3 shrink-0" />}
-                            <span className="truncate">{sel.shortLabel}</span>
+                        <button
+                          type="button"
+                          onClick={() => onToggleLeg(buildLegFromMatch(match, sel.code))}
+                          className="flat-press flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2.5 text-left cursor-pointer"
+                        >
+                          <div className="min-w-0">
+                            <div className="text-xs font-semibold truncate flex items-center gap-1">
+                              {isSelected && <Check className="w-3 h-3 shrink-0" />}
+                              <span className="truncate">{sel.shortLabel}</span>
+                            </div>
+                            <div
+                              className={`text-[10px] font-mono tabular-nums ${
+                                isSelected ? 'text-[#4A3510]' : 'text-[#757067]'
+                              }`}
+                            >
+                              @{(Number.isFinite(sel.odds) ? sel.odds : 1.9).toFixed(2)}
+                            </div>
                           </div>
-                          <div
-                            className={`text-[10px] font-mono tabular-nums ${
-                              isSelected ? 'text-[#4A3510]' : 'text-[#757067]'
+
+                          <span
+                            className={`font-mono text-xs font-extrabold tabular-nums shrink-0 ${
+                              isSelected
+                                ? 'text-[#0D0C0A]'
+                                : isHighProb
+                                ? 'text-[#F7B02E]'
+                                : 'text-white'
                             }`}
                           >
-                            @{(Number.isFinite(sel.odds) ? sel.odds : 1.9).toFixed(2)}
-                          </div>
-                        </div>
+                            {sel.prob}%
+                          </span>
+                        </button>
 
-                        <span
-                          className={`font-mono text-xs font-extrabold tabular-nums shrink-0 ${
-                            isSelected
-                              ? 'text-[#0D0C0A]'
-                              : isHighProb
-                              ? 'text-[#F7B02E]'
-                              : 'text-white'
-                          }`}
-                        >
-                          {sel.prob}%
-                        </span>
-                      </button>
+                        {onToggleStarPick && (
+                          <button
+                            type="button"
+                            onClick={handleToggleStar}
+                            aria-pressed={isStarred}
+                            aria-label={
+                              isStarred
+                                ? `Unstar ${sel.label}`
+                                : `Star ${sel.label} for next-day follow-up`
+                            }
+                            title={
+                              isStarred
+                                ? 'Starred — click to remove star'
+                                : 'Star this prediction to follow up tomorrow'
+                            }
+                            className={`px-2.5 flex items-center justify-center border-l cursor-pointer transition-colors shrink-0 ${
+                              isSelected
+                                ? 'border-[#0D0C0A]/20 text-[#0D0C0A] hover:bg-[#0D0C0A]/10'
+                                : isStarred
+                                ? 'border-[#F7B02E]/35 bg-[#241D12] text-[#F7B02E]'
+                                : 'border-[#2B2822] text-[#757067] hover:text-[#F7B02E] hover:bg-[#1B1914]'
+                            }`}
+                          >
+                            <Star
+                              className={`w-3.5 h-3.5 ${
+                                isStarred
+                                  ? isSelected
+                                    ? 'fill-[#0D0C0A] text-[#0D0C0A]'
+                                    : 'fill-[#F7B02E] text-[#F7B02E]'
+                                  : ''
+                              }`}
+                            />
+                          </button>
+                        )}
+                      </div>
                     );
                   })}
                 </div>

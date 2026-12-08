@@ -167,6 +167,69 @@ service cloud.firestore {
         && data.createdAt is string && data.createdAt.size() <= 50;
     }
 
+    function isValidStarredPick(data) {
+      return data.keys().hasAll([
+          'uid',
+          'pickId',
+          'matchId',
+          'date',
+          'league',
+          'homeTeam',
+          'awayTeam',
+          'market',
+          'label',
+          'odds',
+          'modelProb',
+          'result',
+          'starredAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'pickId',
+          'matchId',
+          'date',
+          'kickoffIso',
+          'league',
+          'homeTeam',
+          'awayTeam',
+          'market',
+          'label',
+          'odds',
+          'modelProb',
+          'reason',
+          'safetyTier',
+          'result',
+          'matchStatus',
+          'realHomeGoals',
+          'realAwayGoals',
+          'realScore',
+          'starredAt',
+          'settledAt'
+        ])
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.pickId is string && data.pickId.size() > 0 && data.pickId.size() <= 128
+        && data.matchId is string && data.matchId.size() > 0 && data.matchId.size() <= 128
+        && data.date is string && data.date.size() > 0 && data.date.size() <= 32
+        && (!('kickoffIso' in data) || data.kickoffIso == null || (data.kickoffIso is string && data.kickoffIso.size() <= 50))
+        && data.league is string && data.league.size() > 0 && data.league.size() <= 100
+        && data.homeTeam is string && data.homeTeam.size() > 0 && data.homeTeam.size() <= 100
+        && data.awayTeam is string && data.awayTeam.size() > 0 && data.awayTeam.size() <= 100
+        && data.market is string && data.market.size() > 0 && data.market.size() <= 64
+        && data.label is string && data.label.size() > 0 && data.label.size() <= 140
+        && data.odds is number && data.odds >= 1 && data.odds <= 1000
+        && data.modelProb is number && data.modelProb >= 0 && data.modelProb <= 100
+        && (!('reason' in data) || data.reason == null || (data.reason is string && data.reason.size() <= 400))
+        && (!('safetyTier' in data) || data.safetyTier == null || data.safetyTier in ['ULTRA_LOCK', 'BANKER', 'SOLID'])
+        && data.result in ['WON', 'LOST', 'PENDING']
+        && (!('matchStatus' in data) || data.matchStatus == null || data.matchStatus in ['FINISHED', 'UPCOMING'])
+        && (!('realHomeGoals' in data) || data.realHomeGoals == null || (data.realHomeGoals is number && data.realHomeGoals >= 0 && data.realHomeGoals <= 50))
+        && (!('realAwayGoals' in data) || data.realAwayGoals == null || (data.realAwayGoals is number && data.realAwayGoals >= 0 && data.realAwayGoals <= 50))
+        && (!('realScore' in data) || data.realScore == null || (data.realScore is string && data.realScore.size() <= 20))
+        && data.starredAt is string && data.starredAt.size() > 0 && data.starredAt.size() <= 50
+        && (!('settledAt' in data) || data.settledAt == null || (data.settledAt is string && data.settledAt.size() <= 50));
+    }
+
     // Users collection (PII strictly owner-only)
     match /users/{uid} {
       allow get: if isValidId(uid) && isOwner(uid);
@@ -246,5 +309,80 @@ service cloud.firestore {
       allow update: if false;
       allow delete: if isValidId(runId) && isSignedIn() && existing().uid == request.auth.uid;
     }
+
+    // StarredPicks collection (User-starred predictions for next-day follow-up)
+    match /starredPicks/{starId} {
+      allow get: if isValidId(starId) && isSignedIn() && (resource == null || existing().uid == request.auth.uid);
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(starId) && isSignedIn() && isValidStarredPick(incoming());
+      allow update: if isValidId(starId) && isSignedIn() && isValidStarredPick(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().pickId == existing().pickId
+        && incoming().matchId == existing().matchId
+        && incoming().market == existing().market
+        && incoming().starredAt == existing().starredAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'result',
+          'matchStatus',
+          'realHomeGoals',
+          'realAwayGoals',
+          'realScore',
+          'kickoffIso',
+          'settledAt'
+        ]);
+      allow delete: if isValidId(starId) && isSignedIn() && existing().uid == request.auth.uid;
+    }
+
+    // StakingPlans collection
+    match /stakingPlans/{planId} {
+      allow get: if isValidId(planId) && isSignedIn() && (resource == null || existing().uid == request.auth.uid);
+      allow list: if isSignedIn() && existing().uid == request.auth.uid;
+      allow create: if isValidId(planId) && isSignedIn() && isValidStakingPlan(incoming());
+      allow update: if isValidId(planId) && isSignedIn() && isValidStakingPlan(incoming())
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt;
+      allow delete: if isValidId(planId) && isSignedIn() && existing().uid == request.auth.uid;
+    }
+  }
+
+  function isValidStakingPlan(data) {
+    return data.keys().hasAll([
+        'id',
+        'uid',
+        'name',
+        'startingStake',
+        'targetOdds',
+        'durationDays',
+        'skimPercent',
+        'skimStartDay',
+        'createdAt',
+        'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'id',
+        'uid',
+        'name',
+        'startingStake',
+        'targetOdds',
+        'durationDays',
+        'skimPercent',
+        'skimStartDay',
+        'createdAt',
+        'updatedAt'
+      ])
+      && isValidId(data.id)
+      && isValidId(data.uid)
+      && data.uid == request.auth.uid
+      && data.name is string && data.name.size() > 0 && data.name.size() <= 100
+      && data.startingStake is number && data.startingStake > 0 && data.startingStake <= 1000000
+      && data.targetOdds is number && data.targetOdds >= 1.01 && data.targetOdds <= 100
+      && data.durationDays is number && data.durationDays >= 3 && data.durationDays <= 30
+      && data.skimPercent is number && data.skimPercent >= 0 && data.skimPercent <= 100
+      && data.skimStartDay is number && data.skimStartDay >= 1 && data.skimStartDay <= 30
+      && data.createdAt is string && data.createdAt.size() <= 50
+      && data.updatedAt is string && data.updatedAt.size() <= 50;
   }
 }

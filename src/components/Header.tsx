@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { LogIn, LogOut, User as UserIcon } from 'lucide-react';
+import { LogIn, LogOut, User as UserIcon, Star } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { MascotIcon } from './SportsVisuals';
 
@@ -8,7 +8,8 @@ export type AppTab =
   | 'tracker'
   | 'analyzer'
   | 'soccerdata'
-  | 'slip';
+  | 'slip'
+  | 'staking';
 
 interface HeaderProps {
   activeTab: AppTab;
@@ -19,6 +20,8 @@ interface HeaderProps {
   slipLegsCount: number;
   trackerSummary: { won: number; lost: number; pending: number };
   isMobile: boolean;
+  starredCount?: number;
+  onOpenStarred?: () => void;
 }
 
 
@@ -27,8 +30,9 @@ export const Header: React.FC<HeaderProps> = ({
   activeTab,
   setActiveTab,
   slipLegsCount,
-  trackerSummary,
   isMobile,
+  starredCount = 0,
+  onOpenStarred,
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
@@ -86,8 +90,8 @@ export const Header: React.FC<HeaderProps> = ({
   }[] = [
     { id: 'matches', label: 'Matches' },
     { id: 'tracker', label: 'Won & Lost' },
+    { id: 'staking', label: 'Staking Plan' },
     { id: 'analyzer', label: 'Slip Analyzer' },
-    { id: 'soccerdata', label: 'Data Hub' },
   ];
 
   const isNavTabActive = (tabId: AppTab) => activeTab === tabId;
@@ -110,8 +114,27 @@ export const Header: React.FC<HeaderProps> = ({
             </span>
           </button>
 
-          {/* Right Controls: Slip Builder Button */}
-          <div className="flex items-center gap-2 shrink-0">
+          {/* Right Controls: Starred Shortcut + Slip Builder Button */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenStarred && (
+              <button
+                type="button"
+                onClick={onOpenStarred}
+                title="View Starred Picks Follow-Up"
+                aria-label={`View ${starredCount} starred predictions`}
+                className={`flat-press flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] border transition-all ${
+                  starredCount > 0
+                    ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/70'
+                    : 'bg-[#181714] text-[#918C82] border-[#2B2822] hover:text-[#F7B02E]'
+                }`}
+              >
+                <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-[#F7B02E] text-[#F7B02E]' : ''}`} />
+                <span className="font-mono font-extrabold tabular-nums text-[11px]">
+                  {starredCount}
+                </span>
+              </button>
+            )}
+
             <button
               type="button"
               aria-current={isBuilderActive ? 'page' : undefined}
@@ -216,8 +239,27 @@ export const Header: React.FC<HeaderProps> = ({
           })}
         </nav>
 
-        {/* Zone 3: Slip Builder Action Button + Auth Control */}
+        {/* Zone 3: Starred Shortcut + Slip Builder Action Button + Auth Control */}
         <div className="flex items-center gap-2.5 shrink-0">
+          {onOpenStarred && (
+            <button
+              type="button"
+              onClick={onOpenStarred}
+              title="View Starred Picks Follow-Up"
+              aria-label={`View ${starredCount} starred predictions`}
+              className={`flat-press flex items-center gap-1.5 py-2 px-3 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer border transition-all ${
+                starredCount > 0
+                  ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/70 hover:bg-[#F7B02E] hover:text-[#0D0C0A]'
+                  : 'bg-[#181714] hover:bg-[#211F1B] text-[#918C82] hover:text-[#F7B02E] border-[#2B2822]'
+              }`}
+            >
+              <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-current' : ''}`} />
+              <span className="font-mono font-extrabold tabular-nums text-xs">
+                {starredCount}
+              </span>
+            </button>
+          )}
+
           <button
             type="button"
             aria-current={isBuilderActive ? 'page' : undefined}

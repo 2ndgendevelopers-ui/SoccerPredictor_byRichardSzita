@@ -12,12 +12,18 @@ import type {
   SlipLeg,
   TrackerLedger,
   PosterFixture,
+  StarredPick,
+  StarredPickInput,
 } from './types/predictor';
+import type { TrackerMarketId } from './components/PlatformTracker';
 import {
   createEmptyLedger,
   getTodayIsoDate,
   reconcileTrackerLedger,
   addSlipToLedger,
+  createStarredPickFromInput,
+  getStarredPickId,
+  reconcileStarredPicks,
 } from './utils/trackerEngine';
 
 const SlipBuilder = lazy(() =>
@@ -35,8 +41,12 @@ const SoccerDataHub = lazy(() =>
 const MatchMarketsModal = lazy(() =>
   import('./components/MatchMarketsModal').then(m => ({ default: m.MatchMarketsModal }))
 );
+const StakingPlannerTab = lazy(() =>
+  import('./components/StakingPlannerTab').then(m => ({ default: m.StakingPlannerTab }))
+);
 
 const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
+const LOCAL_STARRED_PICKS_KEY = 'soccer_predictor_starred_picks_v1';
 
 const TabFallback: React.FC = () => (
   <div className="space-y-4 py-4" aria-label="Loading view">
@@ -95,10 +105,208 @@ export default function App() {
     }
   }, [trackerLedger]);
 
+  const [trackerFocusRequest, setTrackerFocusRequest] = useState<{
+    market: TrackerMarketId;
+    nonce: number;
+  } | null>(null);
+
+  const [starredPicks, setStarredPicks] = useState<StarredPick[]>(() => {
+    try {
+      const raw = localStorage.getItem(LOCAL_STARRED_PICKS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          return parsed.slice(0, 150) as StarredPick[];
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return [];
+  });
+
+  const starredPicksRef = useRef<StarredPick[]>(starredPicks);
+  useEffect(() => {
+    starredPicksRef.current = starredPicks;
+    try {
+      localStorage.setItem(
+        LOCAL_STARRED_PICKS_KEY,
+        JSON.stringify(starredPicks.slice(0, 150))
+      );
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [starredPicks]);
+
   // Exclude 2024 historical matches from frontend UI views while keeping full matches for ML engine
   const frontendMatches = useMemo(() => {
     return matches.filter(m => !m.date || m.date >= '2025-01-01');
   }, [matches]);
+
+  const frontendMatchesRef = useRef<Match[]>(frontendMatches);
+  useEffect(() => {
+    frontendMatchesRef.current = frontendMatches;
+  }, [frontendMatches]);
+
+  // Auto-reconcile starred picks whenever match archive or live scores update
+  useEffect(() => {
+    if (frontendMatches.length === 0 || starredPicksRef.current.length === 0) {
+      return;
+    }
+    const newlySettled: StarredPick[] = [];
+    setStarredPicks(prev => {
+      if (prev.length === 0) return prev;
+      const reconciled = reconcileStarredPicks(prev, frontendMatches);
+      const changed =
+        reconciled.length !== prev.length ||
+        reconciled.some((item, idx) => {
+          const old = prev[idx];
+          if (!old) return true;
+          if (
+            old.result === 'PENDING' &&
+            item.result !== 'PENDING'
+          ) {
+            newlySettled.push(item);
+          }
+          return (
+            item.id !== old.id ||
+            item.result !== old.result ||
+            item.realScore !== old.realScore ||
+            item.matchStatus !== old.matchStatus ||
+            item.kickoffIso !== old.kickoffIso
+          );
+        });
+      return changed ? reconciled : prev;
+    });
+
+    if (newlySettled.length > 0) {
+      void import('./services/firebase')
+        .then(fb => {
+          if (!fb.auth.currentUser) return;
+          newlySettled.slice(0, 20).forEach(pick => {
+            void fb.saveStarredPickToFirestore(pick);
+          });
+        })
+        .catch(() => {
+          // Ignore sync failures
+        });
+    }
+  }, [frontendMatches]);
+
+  // Merge & sync starred picks with Firestore when user signs in
+  useEffect(() => {
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+
+    const timer = setTimeout(() => {
+      void Promise.all([import('./services/firebase'), import('firebase/auth')])
+        .then(([fbMod, authMod]) => {
+          if (cancelled) return;
+          unsubscribe = authMod.onAuthStateChanged(fbMod.auth, async user => {
+            if (!user || cancelled) return;
+            const remote = await fbMod.fetchUserStarredPicks();
+            if (cancelled) return;
+
+            const mergedMap = new Map<string, StarredPick>();
+            remote.forEach(item => {
+              mergedMap.set(item.id, item);
+            });
+
+            const toUpload: StarredPick[] = [];
+            starredPicksRef.current.forEach(localItem => {
+              const existing = mergedMap.get(localItem.id);
+              if (!existing) {
+                mergedMap.set(localItem.id, localItem);
+                toUpload.push(localItem);
+              } else if (
+                existing.result === 'PENDING' &&
+                localItem.result !== 'PENDING'
+              ) {
+                mergedMap.set(localItem.id, localItem);
+                toUpload.push(localItem);
+              }
+            });
+
+            const mergedList = reconcileStarredPicks(
+              Array.from(mergedMap.values()),
+              frontendMatchesRef.current
+            );
+            setStarredPicks(mergedList);
+
+            toUpload.slice(0, 25).forEach(item => {
+              void fbMod.saveStarredPickToFirestore(item);
+            });
+          });
+        })
+        .catch(() => {
+          // Ignore auth initialization errors in restricted environments
+        });
+    }, 450);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
+  const starredPickIds = useMemo(
+    () => new Set(starredPicks.map(p => p.id)),
+    [starredPicks]
+  );
+
+  const handleToggleStarPick = useCallback((input: StarredPickInput) => {
+    const pickId = getStarredPickId(input.matchId, input.market);
+    const exists = starredPicksRef.current.some(p => p.id === pickId);
+
+    if (exists) {
+      setStarredPicks(prev => prev.filter(p => p.id !== pickId));
+      void import('./services/firebase')
+        .then(fb => fb.deleteStarredPickFromFirestore(input.matchId, input.market))
+        .catch(() => {});
+      return;
+    }
+
+    const created = createStarredPickFromInput(input);
+    const [reconciledSingle] = reconcileStarredPicks(
+      [created],
+      frontendMatchesRef.current
+    );
+    const finalPick = reconciledSingle || created;
+
+    setStarredPicks(prev => {
+      const next = [finalPick, ...prev.filter(p => p.id !== pickId)];
+      next.sort(
+        (a, b) =>
+          (b.kickoffIso || b.date).localeCompare(a.kickoffIso || a.date) ||
+          b.starredAt.localeCompare(a.starredAt) ||
+          a.id.localeCompare(b.id)
+      );
+      return next.slice(0, 150);
+    });
+
+    void import('./services/firebase')
+      .then(fb => fb.saveStarredPickToFirestore(finalPick))
+      .catch(() => {});
+  }, []);
+
+  const handleRemoveStarredPick = useCallback((pickId: string) => {
+    const found = starredPicksRef.current.find(p => p.id === pickId);
+    setStarredPicks(prev => prev.filter(p => p.id !== pickId));
+    if (found) {
+      void import('./services/firebase')
+        .then(fb => fb.deleteStarredPickFromFirestore(found.matchId, found.market))
+        .catch(() => {});
+    }
+  }, []);
+
+  const handleOpenStarredTracker = useCallback(() => {
+    setTrackerFocusRequest(prev => ({
+      market: 'STARRED',
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+    setActiveTab('tracker');
+  }, []);
 
   const dashboardMatches = useMemo(() => {
     return frontendMatches.filter(
@@ -465,6 +673,8 @@ export default function App() {
         slipLegsCount={slipLegs.length}
         trackerSummary={trackerSummary}
         isMobile={isMobile}
+        starredCount={starredPicks.length}
+        onOpenStarred={handleOpenStarredTracker}
       />
 
       <main className={`flex-1 max-w-7xl w-full mx-auto ${isMobile ? 'px-4 py-4' : 'px-4 sm:px-6 lg:px-8 py-6'}`}>
@@ -480,6 +690,10 @@ export default function App() {
                 slipLegs={slipLegs}
                 onToggleLeg={handleToggleLeg}
                 isSyncing={isSyncingLive}
+                starredPickIds={starredPickIds}
+                starredCount={starredPicks.length}
+                onToggleStarPick={handleToggleStarPick}
+                onOpenStarredTracker={handleOpenStarredTracker}
               />
             ) : (
               <MatchExplorer
@@ -491,6 +705,10 @@ export default function App() {
                 slipLegs={slipLegs}
                 onToggleLeg={handleToggleLeg}
                 isSyncing={isSyncingLive}
+                starredPickIds={starredPickIds}
+                starredCount={starredPicks.length}
+                onToggleStarPick={handleToggleStarPick}
+                onOpenStarredTracker={handleOpenStarredTracker}
               />
             ))}
 
@@ -516,6 +734,8 @@ export default function App() {
               onReplaceSlip={handleReplaceSlip}
               onTrackSlip={handleTrackSlip}
               onOpenAnalyzer={() => setActiveTab('analyzer')}
+              starredPickIds={starredPickIds}
+              onToggleStarPick={handleToggleStarPick}
             />
           )}
 
@@ -529,6 +749,18 @@ export default function App() {
               onResetTracker={handleResetTracker}
               onGoToSlipBuilder={() => setActiveTab('slip')}
               onOpenMatch={setGlobalExpandedMatch}
+              starredPicks={starredPicks}
+              starredPickIds={starredPickIds}
+              onToggleStarPick={handleToggleStarPick}
+              onRemoveStarredPick={handleRemoveStarredPick}
+              focusMarketRequest={trackerFocusRequest}
+            />
+          )}
+
+          {activeTab === 'staking' && (
+            <StakingPlannerTab
+              matches={frontendMatches}
+              onOpenMatchesTab={() => setActiveTab('matches')}
             />
           )}
 
@@ -563,6 +795,8 @@ export default function App() {
             slipLegs={slipLegs}
             onToggleLeg={handleToggleLeg}
             onClose={() => setGlobalExpandedMatch(null)}
+            starredPickIds={starredPickIds}
+            onToggleStarPick={handleToggleStarPick}
           />
         </Suspense>
       )}

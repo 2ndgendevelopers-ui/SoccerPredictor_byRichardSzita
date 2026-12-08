@@ -1,6 +1,8 @@
 import React from 'react';
-import type { Match } from '../types/predictor';
+import { Star } from 'lucide-react';
+import type { Match, StarredPickInput } from '../types/predictor';
 import { computeMatchMarkets } from '../utils/predictionEngine';
+import { buildPrimaryStarInputFromMatch, getStarredPickId } from '../utils/trackerEngine';
 import { getTeamShortCode, formatLeagueDisplayName } from '../utils/teamMedia';
 import { ClubCrest } from './SportsVisuals';
 
@@ -41,6 +43,8 @@ interface EventMatchCardProps {
   animationDelayMs?: number;
   onOpenMatch: (match: Match) => void;
   showExtendedMarkets?: boolean;
+  starredPickIds?: Set<string>;
+  onToggleStarPick?: (input: StarredPickInput) => void;
 }
 
 export const EventMatchCard: React.FC<EventMatchCardProps> = ({
@@ -48,6 +52,8 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
   variant = 'grid',
   onOpenMatch,
   showExtendedMarkets = false,
+  starredPickIds,
+  onToggleStarPick,
 }) => {
   const mkts = computeMatchMarkets(match);
   const statusLabel = getCardStatusLabel(match);
@@ -74,6 +80,22 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
       ? 'AWAY_WIN'
       : 'DRAW';
 
+  const primaryStarId = getStarredPickId(match.id, strongest1X2Id);
+  const isPrimaryStarred = Boolean(starredPickIds?.has(primaryStarId));
+  let matchStarCount = 0;
+  if (starredPickIds && starredPickIds.size > 0) {
+    const prefix = `${match.id}__`;
+    starredPickIds.forEach(id => {
+      if (id.startsWith(prefix)) matchStarCount += 1;
+    });
+  }
+  const hasAnyStar = isPrimaryStarred || matchStarCount > 0;
+
+  const handleStarClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onToggleStarPick?.(buildPrimaryStarInputFromMatch(match));
+  };
+
   return (
     <article
       role="button"
@@ -99,8 +121,8 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
         />
       )}
 
-      {/* Top Row: League/Competition Title on Left + Compact Status Pill on Right */}
-      <div className="flex items-center justify-between gap-3">
+      {/* Top Row: League/Competition Title on Left + Star Button & Status Pill on Right */}
+      <div className="flex items-center justify-between gap-2.5">
         <h3
           className="font-sport text-base sm:text-lg font-bold tracking-tight truncate text-white"
           title={leagueTitle}
@@ -108,17 +130,52 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
           {leagueTitle}
         </h3>
 
-        <span
-          className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 tracking-wide ${
-            statusLabel === 'Ongoing'
-              ? 'bg-[#F7B02E] text-[#0D0C0A] shadow-[0_4px_14px_rgba(247,176,46,0.35)]'
-              : isFeatured
-              ? 'bg-[#F7B02E] text-[#0D0C0A] shadow-[0_4px_14px_rgba(247,176,46,0.3)]'
-              : 'bg-[#26241F] text-[#CEC9BE] border border-white/10'
-          }`}
-        >
-          {statusLabel}
-        </span>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {onToggleStarPick && (
+            <button
+              type="button"
+              onClick={handleStarClick}
+              onKeyDown={e => e.stopPropagation()}
+              aria-pressed={isPrimaryStarred}
+              aria-label={
+                isPrimaryStarred
+                  ? `Unstar primary prediction for ${match.homeTeam} vs ${match.awayTeam}`
+                  : `Star primary prediction for ${match.homeTeam} vs ${match.awayTeam}`
+              }
+              title={
+                isPrimaryStarred
+                  ? 'Starred for follow-up — click to unstar'
+                  : 'Star top prediction for next-day follow-up'
+              }
+              className={`flat-press h-7 px-2 rounded-full border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+                hasAnyStar
+                  ? 'bg-[#241D12] border-[#F7B02E]/70 text-[#F7B02E] shadow-[0_0_10px_rgba(247,176,46,0.2)]'
+                  : isFeatured
+                  ? 'bg-[#0F1634]/75 border-[#3B5BDB]/40 text-[#B9C6EA] hover:border-[#F7B02E] hover:text-[#F7B02E]'
+                  : 'bg-[#211F1B] border-white/10 text-[#918C82] hover:border-[#F7B02E]/60 hover:text-[#F7B02E]'
+              }`}
+            >
+              <Star className={`w-3.5 h-3.5 ${hasAnyStar ? 'fill-[#F7B02E] text-[#F7B02E]' : ''}`} />
+              {matchStarCount > 1 && (
+                <span className="font-mono text-[10px] font-extrabold tabular-nums">
+                  {matchStarCount}
+                </span>
+              )}
+            </button>
+          )}
+
+          <span
+            className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 tracking-wide ${
+              statusLabel === 'Ongoing'
+                ? 'bg-[#F7B02E] text-[#0D0C0A] shadow-[0_4px_14px_rgba(247,176,46,0.35)]'
+                : isFeatured
+                ? 'bg-[#F7B02E] text-[#0D0C0A] shadow-[0_4px_14px_rgba(247,176,46,0.3)]'
+                : 'bg-[#26241F] text-[#CEC9BE] border border-white/10'
+            }`}
+          >
+            {statusLabel}
+          </span>
+        </div>
       </div>
 
       {/* Main 3-Column Row: Large Home Crest — Matchday — Large Away Crest */}
@@ -182,17 +239,21 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
               ] as const
             ).map(item => {
               const isStrongest = item.id === strongest1X2Id;
+              const isStarred = starredPickIds?.has(getStarredPickId(match.id, item.id));
               return (
                 <div
                   key={item.id}
                   className={`min-h-[36px] py-1.5 px-2 rounded-xl border flex items-center justify-between transition-colors ${
                     isStrongest
                       ? 'bg-[#241D12] text-white border-[#F7B02E]/65 shadow-[0_0_12px_rgba(247,176,46,0.12)]'
+                      : isStarred
+                      ? 'bg-[#1D1810] text-white border-[#F7B02E]/45'
                       : 'bg-[#11100E]/75 text-[#7E7970] border-[#24211B]'
                   }`}
                 >
-                  <span className={`whitespace-nowrap ${isStrongest ? 'font-bold text-white' : 'font-medium'}`}>
-                    {item.label}
+                  <span className={`whitespace-nowrap flex items-center gap-1 ${isStrongest ? 'font-bold text-white' : 'font-medium'}`}>
+                    {isStarred && <Star className="w-2.5 h-2.5 fill-[#F7B02E] text-[#F7B02E] shrink-0" />}
+                    <span>{item.label}</span>
                   </span>
                   <span className={isStrongest ? 'text-[#F7B02E] font-extrabold' : 'text-[#A39E93] font-semibold'}>
                     {item.prob}%
@@ -209,15 +270,25 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
                 { id: 'DC_X2', label: 'DC X2', prob: mkts.dcX2 },
                 { id: 'DC_12', label: 'DC 12', prob: mkts.dc12 },
               ] as const
-            ).map(item => (
-              <div
-                key={item.id}
-                className="min-h-[36px] py-1.5 px-2 rounded-xl border bg-[#11100E]/75 text-[#7E7970] border-[#24211B] flex items-center justify-between"
-              >
-                <span className="font-medium whitespace-nowrap">{item.label}</span>
-                <span className="text-[#B8B2A6] font-semibold">{item.prob}%</span>
-              </div>
-            ))}
+            ).map(item => {
+              const isStarred = starredPickIds?.has(getStarredPickId(match.id, item.id));
+              return (
+                <div
+                  key={item.id}
+                  className={`min-h-[36px] py-1.5 px-2 rounded-xl border flex items-center justify-between ${
+                    isStarred
+                      ? 'bg-[#1D1810] text-white border-[#F7B02E]/45'
+                      : 'bg-[#11100E]/75 text-[#7E7970] border-[#24211B]'
+                  }`}
+                >
+                  <span className="font-medium whitespace-nowrap flex items-center gap-1">
+                    {isStarred && <Star className="w-2.5 h-2.5 fill-[#F7B02E] text-[#F7B02E] shrink-0" />}
+                    <span>{item.label}</span>
+                  </span>
+                  <span className="text-[#B8B2A6] font-semibold">{item.prob}%</span>
+                </div>
+              );
+            })}
           </div>
         </div>
       ) : (

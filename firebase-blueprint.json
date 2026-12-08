@@ -119,6 +119,67 @@
         "reliabilityBins",
         "createdAt"
       ]
+    },
+    "StarredPick": {
+      "title": "StarredPick",
+      "description": "User-starred match prediction saved for next-day outcome follow-up",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "pickId": { "type": "string", "maxLength": 128 },
+        "matchId": { "type": "string", "maxLength": 128 },
+        "date": { "type": "string", "maxLength": 32 },
+        "kickoffIso": { "type": "string", "maxLength": 50 },
+        "league": { "type": "string", "maxLength": 100 },
+        "homeTeam": { "type": "string", "maxLength": 100 },
+        "awayTeam": { "type": "string", "maxLength": 100 },
+        "market": { "type": "string", "maxLength": 64 },
+        "label": { "type": "string", "maxLength": 140 },
+        "odds": { "type": "number" },
+        "modelProb": { "type": "number" },
+        "reason": { "type": "string", "maxLength": 400 },
+        "safetyTier": { "type": "string", "maxLength": 32, "enum": ["ULTRA_LOCK", "BANKER", "SOLID"] },
+        "result": { "type": "string", "maxLength": 16, "enum": ["WON", "LOST", "PENDING"] },
+        "matchStatus": { "type": "string", "maxLength": 16, "enum": ["FINISHED", "UPCOMING"] },
+        "realHomeGoals": { "type": "number" },
+        "realAwayGoals": { "type": "number" },
+        "realScore": { "type": "string", "maxLength": 20 },
+        "starredAt": { "type": "string", "maxLength": 50 },
+        "settledAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": [
+        "uid",
+        "pickId",
+        "matchId",
+        "date",
+        "league",
+        "homeTeam",
+        "awayTeam",
+        "market",
+        "label",
+        "odds",
+        "modelProb",
+        "result",
+        "starredAt"
+      ]
+    },
+    "StakingPlan": {
+      "title": "StakingPlan",
+      "description": "User daily rollover bankroll staking plan",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 64 },
+        "uid": { "type": "string", "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "maxLength": 100 },
+        "startingStake": { "type": "number" },
+        "targetOdds": { "type": "number" },
+        "durationDays": { "type": "number" },
+        "skimPercent": { "type": "number" },
+        "skimStartDay": { "type": "number" },
+        "createdAt": { "type": "string", "maxLength": 50 },
+        "updatedAt": { "type": "string", "maxLength": 50 }
+      },
+      "required": ["id", "uid", "name", "startingStake", "targetOdds", "durationDays", "skimPercent", "skimStartDay", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -141,6 +202,14 @@
     "calibrationRuns/{runId}": {
       "schema": "CalibrationRun",
       "description": "Time-split model calibration snapshots scoped by user UID"
+    },
+    "starredPicks/{starId}": {
+      "schema": "StarredPick",
+      "description": "User-starred predictions saved for next-day outcome follow-up"
+    },
+    "stakingPlans/{planId}": {
+      "schema": "StakingPlan",
+      "description": "User daily rollover bankroll staking plans"
     }
   }
 }

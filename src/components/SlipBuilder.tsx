@@ -16,14 +16,16 @@ import {
   TrendingUp,
   ScanLine,
   Calendar,
+  Star,
 } from 'lucide-react';
-import type { Match, SlipLeg, SlipMarket, SavedSlip } from '../types/predictor';
+import type { Match, SlipLeg, SlipMarket, SavedSlip, StarredPickInput } from '../types/predictor';
 import {
   computeMatchMarkets,
   buildLegFromMatch,
   evaluateLegResult,
   generateBestLockSlip,
 } from '../utils/predictionEngine';
+import { buildPrimaryStarInputFromMatch, getStarredPickId } from '../utils/trackerEngine';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 
 interface SlipBuilderProps {
@@ -42,6 +44,8 @@ interface SlipBuilderProps {
     legs: SlipLeg[];
   }) => Promise<{ added: boolean; error?: string; skippedPastCount?: number }>;
   onOpenAnalyzer?: () => void;
+  starredPickIds?: Set<string>;
+  onToggleStarPick?: (input: StarredPickInput) => void;
 }
 
 const SAVED_SLIPS_KEY = 'soccer_predictor_saved_slips_v1';
@@ -72,6 +76,8 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   onReplaceSlip,
   onTrackSlip,
   onOpenAnalyzer,
+  starredPickIds,
+  onToggleStarPick,
 }) => {
   const [tier, setTier] = useState<'ULTRA_SAFE' | 'BANKER' | 'BALANCED'>('ULTRA_SAFE');
   const [legCount, setLegCount] = useState<number>(4);
@@ -720,24 +726,61 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                             </div>
                           </div>
 
-                          {/* Action Button */}
-                          <button
-                            onClick={() => onToggleLeg(leg)}
-                            className={`px-3.5 sm:px-4 py-2 text-xs font-black tracking-wider uppercase rounded-xl cursor-pointer border transition-all duration-150 active:scale-95 flex items-center gap-1.5 shrink-0 ${
-                              isSelected
-                                ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E] shadow-[0_0_15px_rgba(247,176,46,0.3)]'
-                                : 'bg-[#211F1B] hover:bg-white hover:text-[#0D0C0A] text-white border-[#2B2822] hover:border-white shadow-sm'
-                            }`}
-                          >
-                            {isSelected ? (
-                              <>
-                                <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>IN SLIP</span>
-                              </>
-                            ) : (
-                              <span>+ ADD LEG</span>
-                            )}
-                          </button>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            {onToggleStarPick && (() => {
+                              const isLegStarred = Boolean(
+                                starredPickIds?.has(getStarredPickId(leg.matchId, leg.market))
+                              );
+                              const matchedFix = matches.find(m => m.id === leg.matchId);
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    onToggleStarPick({
+                                      ...leg,
+                                      kickoffIso: matchedFix?.kickoffIso,
+                                    })
+                                  }
+                                  aria-pressed={isLegStarred}
+                                  title={
+                                    isLegStarred
+                                      ? 'Starred — click to remove star'
+                                      : 'Star this prediction to follow up tomorrow'
+                                  }
+                                  className={`p-2 rounded-xl border cursor-pointer transition-colors ${
+                                    isLegStarred
+                                      ? 'bg-[#241D12] border-[#F7B02E]/75 text-[#F7B02E]'
+                                      : 'bg-[#211F1B] border-[#2B2822] text-[#918C82] hover:text-[#F7B02E] hover:border-[#F7B02E]/50'
+                                  }`}
+                                >
+                                  <Star
+                                    className={`w-3.5 h-3.5 ${
+                                      isLegStarred ? 'fill-[#F7B02E] text-[#F7B02E]' : ''
+                                    }`}
+                                  />
+                                </button>
+                              );
+                            })()}
+
+                            {/* Action Button */}
+                            <button
+                              onClick={() => onToggleLeg(leg)}
+                              className={`px-3 sm:px-3.5 py-2 text-xs font-black tracking-wider uppercase rounded-xl cursor-pointer border transition-all duration-150 active:scale-95 flex items-center gap-1.5 shrink-0 ${
+                                isSelected
+                                  ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E] shadow-[0_0_15px_rgba(247,176,46,0.3)]'
+                                  : 'bg-[#211F1B] hover:bg-white hover:text-[#0D0C0A] text-white border-[#2B2822] hover:border-white shadow-sm'
+                              }`}
+                            >
+                              {isSelected ? (
+                                <>
+                                  <CheckCircle2 className="w-3.5 h-3.5" />
+                                  <span>IN SLIP</span>
+                                </>
+                              ) : (
+                                <span>+ ADD LEG</span>
+                              )}
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -866,6 +909,39 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                           <span className="text-white font-bold">
                             {m.status === 'UPCOMING' ? 'Upcoming' : `FT ${m.realScore}`}
                           </span>
+                          {onToggleStarPick && (() => {
+                            const targetInput = activeLeg
+                              ? { ...activeLeg, kickoffIso: m.kickoffIso }
+                              : buildPrimaryStarInputFromMatch(m);
+                            const isFixStarred = Boolean(
+                              starredPickIds?.has(
+                                getStarredPickId(targetInput.matchId, targetInput.market)
+                              )
+                            );
+                            return (
+                              <button
+                                type="button"
+                                onClick={() => onToggleStarPick(targetInput)}
+                                aria-pressed={isFixStarred}
+                                title={
+                                  isFixStarred
+                                    ? `Starred (${targetInput.label}) — click to unstar`
+                                    : `Star ${targetInput.label} for tomorrow's follow-up`
+                                }
+                                className={`p-1.5 rounded-lg border cursor-pointer transition-colors ${
+                                  isFixStarred
+                                    ? 'bg-[#241D12] border-[#F7B02E]/70 text-[#F7B02E]'
+                                    : 'bg-[#12110E] border-[#2B2822] text-[#918C82] hover:text-[#F7B02E]'
+                                }`}
+                              >
+                                <Star
+                                  className={`w-3.5 h-3.5 ${
+                                    isFixStarred ? 'fill-[#F7B02E] text-[#F7B02E]' : ''
+                                  }`}
+                                />
+                              </button>
+                            );
+                          })()}
                         </div>
                       </div>
 
