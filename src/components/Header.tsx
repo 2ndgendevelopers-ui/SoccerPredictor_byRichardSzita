@@ -100,13 +100,13 @@ export const Header: React.FC<HeaderProps> = ({
   // Dedicated Mobile View: Top bar + Non-scrolling 4-Tab Smoked-Glass Bar
   if (isMobile) {
     return (
-      <header className="border-b border-[#2B2822] bg-[#0E0D0B]/95 sticky top-0 z-40 relative">
+      <header className="border-b border-[#1E2D3D] bg-[#05080B]/95 sticky top-0 z-40 relative">
         <div className="px-4 h-14 flex items-center justify-between gap-2">
           {/* Brand Logo */}
           <button
             type="button"
             onClick={() => setActiveTab('matches')}
-            className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-[#F7B02E]"
+            className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-white"
           >
             <MascotIcon size="sm" />
             <span className="font-sport text-lg font-bold tracking-tight text-white">
@@ -124,11 +124,11 @@ export const Header: React.FC<HeaderProps> = ({
                 aria-label={`View ${starredCount} starred predictions`}
                 className={`flat-press flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] border transition-all ${
                   starredCount > 0
-                    ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/70'
-                    : 'bg-[#181714] text-[#918C82] border-[#2B2822] hover:text-[#F7B02E]'
+                    ? 'bg-[#132230] text-[#00B4F0] border-white/70'
+                    : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D] hover:text-[#00B4F0]'
                 }`}
               >
-                <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-[#F7B02E] text-[#F7B02E]' : ''}`} />
+                <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-[#00B4F0] text-[#00B4F0]' : ''}`} />
                 <span className="font-mono font-extrabold tabular-nums text-[11px]">
                   {starredCount}
                 </span>
@@ -141,8 +141,8 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={() => setActiveTab('slip')}
               className={`flat-press flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] border transition-all ${
                 isBuilderActive
-                  ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E] shadow-[0_0_16px_rgba(247,176,46,0.3)]'
-                  : 'bg-[#181714] hover:bg-[#211F1B] text-white border-[#2B2822] hover:border-[#F7B02E]/60'
+                  ? 'bg-[#00B4F0] text-[#05080B] border-white shadow-[0_0_16px_rgba(255,255,255,0.3)]'
+                  : 'bg-[#0E1A24] hover:bg-[#132230] text-white border-[#1E2D3D] hover:border-white/60'
               }`}
             >
               <img
@@ -155,8 +155,8 @@ export const Header: React.FC<HeaderProps> = ({
                 <span
                   className={`font-mono font-extrabold tabular-nums px-1.5 py-0.2 rounded-full text-[11px] ${
                     isBuilderActive
-                      ? 'bg-[#0D0C0A]/15 text-[#0D0C0A]'
-                      : 'bg-[#F7B02E]/15 text-[#F7B02E]'
+                      ? 'bg-[#05080B]/15 text-[#05080B]'
+                      : 'bg-[#00B4F0]/15 text-[#00B4F0]'
                   }`}
                 >
                   {slipLegsCount}
@@ -167,7 +167,7 @@ export const Header: React.FC<HeaderProps> = ({
         </div>
 
         {/* Mobile Persistent 4-Tab Smoked-Glass Bar (All 4 routes always visible, zero off-screen clipping) */}
-        <div className="px-2.5 py-2 border-t border-white/5 bg-[#11100D]/95">
+        <div className="px-2.5 py-2 border-t border-white/5 bg-[#0A1118]/95">
           <nav
             aria-label="Mobile Primary Navigation Tabs"
             role="tablist"
@@ -200,13 +200,13 @@ export const Header: React.FC<HeaderProps> = ({
 
   // Standard PC / Desktop 3-Zone Header
   return (
-    <header className="border-b border-[#2B2822] bg-[#0E0D0B]/95 sticky top-0 z-40 relative">
+    <header className="border-b border-[#1E2D3D] bg-[#05080B]/95 sticky top-0 z-40 relative">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6">
         {/* Zone 1: Mascot App Icon + Brand Wordmark */}
         <button
           type="button"
           onClick={() => setActiveTab('matches')}
-          className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-[#F7B02E]"
+          className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-white"
         >
           <MascotIcon size="sm" />
           <span className="font-sport text-xl font-bold tracking-tight text-white">
@@ -249,8 +249,8 @@ export const Header: React.FC<HeaderProps> = ({
               aria-label={`View ${starredCount} starred predictions`}
               className={`flat-press flex items-center gap-1.5 py-2 px-3 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer border transition-all ${
                 starredCount > 0
-                  ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/70 hover:bg-[#F7B02E] hover:text-[#0D0C0A]'
-                  : 'bg-[#181714] hover:bg-[#211F1B] text-[#918C82] hover:text-[#F7B02E] border-[#2B2822]'
+                  ? 'bg-[#132230] text-[#00B4F0] border-white/70 hover:bg-[#00B4F0] hover:text-[#05080B]'
+                  : 'bg-[#0E1A24] hover:bg-[#132230] text-[#A1ADBD] hover:text-[#00B4F0] border-[#1E2D3D]'
               }`}
             >
               <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-current' : ''}`} />
@@ -266,8 +266,8 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => setActiveTab('slip')}
             className={`flat-press flex items-center gap-2 py-2 px-4 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer border transition-all ${
               isBuilderActive
-                ? 'bg-[#F7B02E] text-[#0D0C0A] border-[#F7B02E] shadow-[0_0_20px_rgba(247,176,46,0.28)]'
-                : 'bg-[#181714] hover:bg-[#211F1B] text-white border-[#2B2822] hover:border-[#F7B02E]/60'
+                ? 'bg-[#00B4F0] text-[#05080B] border-white shadow-[0_0_20px_rgba(255,255,255,0.28)]'
+                : 'bg-[#0E1A24] hover:bg-[#132230] text-white border-[#1E2D3D] hover:border-white/60'
             }`}
           >
             <img
@@ -280,8 +280,8 @@ export const Header: React.FC<HeaderProps> = ({
               <span
                 className={`font-mono font-extrabold tabular-nums px-1.5 py-0.5 rounded-full text-[11px] ${
                   isBuilderActive
-                    ? 'bg-[#0D0C0A]/15 text-[#0D0C0A]'
-                    : 'bg-[#F7B02E]/15 text-[#F7B02E]'
+                    ? 'bg-[#05080B]/15 text-[#05080B]'
+                    : 'bg-[#00B4F0]/15 text-[#00B4F0]'
                 }`}
               >
                 {slipLegsCount}
@@ -290,7 +290,7 @@ export const Header: React.FC<HeaderProps> = ({
           </button>
 
           {currentUser ? (
-            <div className="flex items-center gap-2 bg-[#181714] border border-[#2B2822] rounded-full pl-1.5 pr-2.5 py-1">
+            <div className="flex items-center gap-2 bg-[#0E1A24] border border-[#1E2D3D] rounded-full pl-1.5 pr-2.5 py-1">
               {currentUser.photoURL ? (
                 <img
                   src={currentUser.photoURL}
@@ -299,8 +299,8 @@ export const Header: React.FC<HeaderProps> = ({
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <span className="w-6 h-6 rounded-full bg-[#26241F] flex items-center justify-center">
-                  <UserIcon className="w-3.5 h-3.5 text-[#F7B02E]" />
+                <span className="w-6 h-6 rounded-full bg-[#1A2634] flex items-center justify-center">
+                  <UserIcon className="w-3.5 h-3.5 text-[#00B4F0]" />
                 </span>
               )}
               <span className="text-xs text-white font-semibold hidden sm:inline truncate max-w-[90px]">
@@ -309,7 +309,7 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 onClick={handleLogout}
                 title="Sign Out"
-                className="p-1 text-[#918C82] hover:text-rose-400 cursor-pointer"
+                className="p-1 text-[#A1ADBD] hover:text-rose-400 cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -319,9 +319,9 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={handleLogin}
               disabled={isLoggingIn}
               title="Sign In with Google"
-              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#181714] hover:bg-[#211F1B] text-white border border-[#2B2822] rounded-full cursor-pointer whitespace-nowrap"
+              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0E1A24] hover:bg-[#132230] text-white border border-[#1E2D3D] rounded-full cursor-pointer whitespace-nowrap"
             >
-              <LogIn className="w-3.5 h-3.5 text-[#F7B02E]" />
+              <LogIn className="w-3.5 h-3.5 text-[#00B4F0]" />
               <span className="hidden lg:inline">{isLoggingIn ? 'Signing in...' : 'Sign In'}</span>
             </button>
           )}

@@ -144,11 +144,11 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
             onClick={() => setSelectedLeague('ALL')}
             className={`flat-press scroll-snap-item flex items-center gap-2.5 pl-1.5 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
               selectedLeague === 'ALL'
-                ? 'bg-[#241D12] text-white border-[#F7B02E]'
-                : 'bg-[#181714] text-[#918C82] border-[#2B2822] hover:text-white'
+                ? 'bg-[#132230] text-white border-white'
+                : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D] hover:text-white'
             }`}
           >
-            <span className="w-7 h-7 rounded-full bg-[#2B2214] border border-[#F7B02E]/60 text-[#F7B02E] flex items-center justify-center font-bold text-[10px]">
+            <span className="w-7 h-7 rounded-full bg-[#162838] border border-white/60 text-[#00B4F0] flex items-center justify-center font-bold text-[10px]">
               ALL
             </span>
             <span>All Leagues ({matches.length})</span>
@@ -164,8 +164,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                 title={formatLeagueDisplayName(l.name)}
                 className={`flat-press scroll-snap-item p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
-                    ? 'bg-gradient-to-b from-[#292114] to-[#17130C] border-[#F7B02E] shadow-[0_0_14px_rgba(247,176,46,0.28)]'
-                    : 'bg-[#181714] border-white/10 hover:border-white/20'
+                    ? 'bg-gradient-to-b from-[#162838] to-[#0B141D] border-white shadow-[0_0_14px_rgba(255,255,255,0.28)]'
+                    : 'bg-[#0E1A24] border-white/10 hover:border-white/20'
                 }`}
               >
                 <LeagueEmblem league={l.name} size="lg" />
@@ -197,7 +197,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   type="button"
                   onClick={() => cycleSpotlight(-1)}
                   aria-label="Previous top event"
-                  className="w-8 h-8 rounded-full bg-[#181714] border border-[#2B2822] text-[#CEC9BE] hover:text-[#F7B02E] hover:border-[#F7B02E]/50 flex items-center justify-center cursor-pointer transition-colors"
+                  className="w-8 h-8 rounded-full bg-[#0E1A24] border border-[#1E2D3D] text-[#E2E8F0] hover:text-white hover:border-white flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <ChevronLeft className="w-4 h-4" />
                 </button>
@@ -205,7 +205,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   type="button"
                   onClick={() => cycleSpotlight(1)}
                   aria-label="Next top event"
-                  className="w-8 h-8 rounded-full bg-[#181714] border border-[#2B2822] text-[#CEC9BE] hover:text-[#F7B02E] hover:border-[#F7B02E]/50 flex items-center justify-center cursor-pointer transition-colors"
+                  className="w-8 h-8 rounded-full bg-[#0E1A24] border border-[#1E2D3D] text-[#E2E8F0] hover:text-white hover:border-white flex items-center justify-center cursor-pointer transition-colors"
                 >
                   <ChevronRight className="w-4 h-4" />
                 </button>
@@ -218,7 +218,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   setOutcomeFilter('ALL');
                   predictionsSectionRef.current?.scrollIntoView({ behavior: 'auto', block: 'start' });
                 }}
-                className="text-xs font-semibold text-[#CEC9BE] hover:text-[#F7B02E] cursor-pointer transition-colors whitespace-nowrap"
+                className="text-xs font-semibold text-[#E2E8F0] hover:text-[#00B4F0] cursor-pointer transition-colors whitespace-nowrap"
               >
                 View All
               </button>
@@ -259,13 +259,13 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
           <div className="flex items-center gap-2.5 flex-1 sm:max-w-md">
             <div className="relative flex-1">
-              <Search className="w-4 h-4 absolute left-4 top-3 text-[#918C82]" />
+              <Search className="w-4 h-4 absolute left-4 top-3 text-[#A1ADBD]" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={e => setSearchQuery(e.target.value)}
                 placeholder="Search team..."
-                className="w-full pl-11 pr-4 py-2.5 text-xs bg-[#181714] border border-[#2B2822] rounded-full text-white placeholder-[#757067] focus:outline-none focus:border-[#F7B02E] transition-colors"
+                className="w-full pl-11 pr-4 py-2.5 text-xs bg-[#0E1A24] border border-[#1E2D3D] rounded-full text-white placeholder-[#64748B] focus:outline-none focus:border-white transition-colors"
               />
             </div>
 
@@ -275,8 +275,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
               title="Toggle filters"
               className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
                 showFilters
-                  ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/70'
-                  : 'bg-[#181714] text-white border-[#2B2822]'
+                  ? 'bg-[#132230] text-[#00B4F0] border-white/70'
+                  : 'bg-[#0E1A24] text-white border-[#1E2D3D]'
               }`}
             >
               <SlidersHorizontal className="w-4 h-4" />
@@ -285,16 +285,16 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
         </div>
 
         {showFilters && (
-          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#181714] border border-[#2B2822] rounded-3xl p-4">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl p-4">
             {/* 7-Day Date Pills in Smoked Glass Container */}
-            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none p-1 bg-[#12110E]/80 rounded-2xl border border-white/5 scroll-snap-x">
+            <div className="flex items-center gap-2 overflow-x-auto scrollbar-none p-1 bg-[#0E1A24]/80 rounded-2xl border border-white/5 scroll-snap-x">
               <button
                 type="button"
                 onClick={() => setSelectedDate('ALL')}
                 className={`flat-press scroll-snap-item px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap cursor-pointer transition-all ${
                   selectedDate === 'ALL'
-                    ? 'bg-[#F7B02E] text-[#0D0C0A] border border-[#F7B02E] shadow-[0_0_14px_rgba(247,176,46,0.3)]'
-                    : 'bg-[#181714] text-[#918C82] hover:text-white border border-white/8 hover:border-white/20'
+                    ? 'bg-[#00B4F0] text-[#05080B] border border-white shadow-[0_0_14px_rgba(255,255,255,0.3)]'
+                    : 'bg-[#0E1A24] text-[#A1ADBD] hover:text-white border border-white/8 hover:border-white/20'
                 }`}
               >
                 All Days
@@ -309,8 +309,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                     onClick={() => setSelectedDate(d)}
                     className={`flat-press scroll-snap-item min-w-[50px] py-1.5 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer transition-all ${
                       active
-                        ? 'bg-[#F7B02E] text-[#0D0C0A] border border-[#F7B02E] shadow-[0_0_14px_rgba(247,176,46,0.3)] font-bold'
-                        : 'bg-[#181714] text-[#918C82] hover:text-white border border-white/8 hover:border-white/20'
+                        ? 'bg-[#00B4F0] text-[#05080B] border border-white shadow-[0_0_14px_rgba(255,255,255,0.3)] font-bold'
+                        : 'bg-[#0E1A24] text-[#A1ADBD] hover:text-white border border-white/8 hover:border-white/20'
                     }`}
                   >
                     <span className="text-[10px] uppercase font-bold tracking-wider leading-none">{dayName}</span>
@@ -337,8 +337,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   onClick={() => setOutcomeFilter(tab.id)}
                   className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border ${
                     outcomeFilter === tab.id
-                      ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75'
-                      : 'bg-[#12110E] text-[#918C82] hover:text-white border-[#2B2822]'
+                      ? 'bg-[#132230] text-[#00B4F0] border-white/75'
+                      : 'bg-[#0E1A24] text-[#A1ADBD] hover:text-white border-[#1E2D3D]'
                   }`}
                 >
                   {tab.label}
@@ -351,8 +351,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
                   onClick={onOpenStarredTracker}
                   className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border inline-flex items-center gap-1.5 ${
                     starredCount > 0
-                      ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75 hover:bg-[#F7B02E] hover:text-[#0D0C0A]'
-                      : 'bg-[#12110E] text-[#918C82] hover:text-[#F7B02E] border-[#2B2822]'
+                      ? 'bg-[#132230] text-[#00B4F0] border-white/75 hover:bg-[#00B4F0] hover:text-[#05080B]'
+                      : 'bg-[#0E1A24] text-[#A1ADBD] hover:text-[#00B4F0] border-[#1E2D3D]'
                   }`}
                 >
                   <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-current' : ''}`} />
@@ -365,7 +365,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
         {/* Match Cards Grid (1X2, Double Chance, O/U with % before clicking; click card for all 31 markets) */}
         {isSyncing && matches.length > 0 && (
-          <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#181714] border border-[#2B2822]">
+          <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#0E1A24] border border-[#1E2D3D]">
             <div className="h-full w-full skeleton-shimmer" />
           </div>
         )}
@@ -394,7 +394,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
             <button
               type="button"
               onClick={() => setVisibleCount(prev => prev + 24)}
-              className="flat-press px-6 py-2.5 text-xs font-bold bg-[#181714] hover:bg-[#F7B02E] hover:text-[#0D0C0A] text-white rounded-full border border-[#2B2822] cursor-pointer"
+              className="flat-press px-6 py-2.5 text-xs font-bold bg-[#0E1A24] hover:bg-[#00B4F0] hover:text-[#05080B] text-white rounded-full border border-[#1E2D3D] cursor-pointer"
             >
               Load More Fixtures ({filteredMatches.length - visibleCount} remaining)
             </button>

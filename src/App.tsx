@@ -50,11 +50,11 @@ const LOCAL_STARRED_PICKS_KEY = 'soccer_predictor_starred_picks_v1';
 
 const TabFallback: React.FC = () => (
   <div className="space-y-4 py-4" aria-label="Loading view">
-    <div className="h-28 rounded-3xl bg-[#181714] border border-[#2B2822] skeleton-shimmer" />
+    <div className="h-28 rounded-3xl bg-[#0E1A24] border border-[#1E2D3D] skeleton-shimmer" />
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div className="h-48 rounded-[28px] bg-[#181714] border border-[#2B2822] skeleton-shimmer" />
-      <div className="h-48 rounded-[28px] bg-[#181714] border border-[#2B2822] skeleton-shimmer" />
-      <div className="h-48 rounded-[28px] bg-[#181714] border border-[#2B2822] skeleton-shimmer hidden md:block" />
+      <div className="h-48 rounded-[28px] bg-[#0E1A24] border border-[#1E2D3D] skeleton-shimmer" />
+      <div className="h-48 rounded-[28px] bg-[#0E1A24] border border-[#1E2D3D] skeleton-shimmer" />
+      <div className="h-48 rounded-[28px] bg-[#0E1A24] border border-[#1E2D3D] skeleton-shimmer hidden md:block" />
     </div>
   </div>
 );
@@ -637,21 +637,32 @@ export default function App() {
   if (isInitialLoading) {
     return (
       <div
-        className="min-h-screen bg-[#0E0D0B] text-white flex flex-col items-center justify-center px-6 font-sans"
+        className="relative min-h-screen bg-[#05080B] text-white flex flex-col items-center justify-center px-6 font-sans overflow-hidden"
         aria-busy="true"
         aria-label="Loading Soccer Predictor"
       >
-        <div className="flex flex-col items-center text-center gap-5 max-w-sm">
+        <img
+          src="/assets/aistudio/splash_bg.jpeg"
+          alt="Football pitch corner with ball"
+          decoding="sync"
+          fetchPriority="high"
+          className="absolute inset-0 w-full h-full object-cover object-center opacity-75 pointer-events-none select-none"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-[#05080B]/85 via-[#05080B]/50 to-[#05080B]/40 pointer-events-none"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 flex flex-col items-center text-center gap-5 max-w-sm">
           <MascotIcon size="lg" className="shadow-2xl" />
           <div className="space-y-1.5">
-            <h1 className="font-sport text-2xl font-bold tracking-tight text-white">
+            <h1 className="font-sport text-2xl font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
               Soccer Predictor
             </h1>
-            <p className="text-xs text-[#918C82]">
+            <p className="text-xs text-[#E2E8F0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
               Loading matches, odds, and predictions...
             </p>
           </div>
-          <div className="w-48 h-1.5 rounded-full bg-[#181714] border border-[#2B2822] overflow-hidden">
+          <div className="w-48 h-1.5 rounded-full bg-[#0E1A24]/90 border border-white/25 overflow-hidden">
             <div className="h-full w-full skeleton-shimmer" />
           </div>
         </div>
@@ -660,7 +671,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0E0D0B] text-white flex flex-col font-sans">
+    <div className="min-h-screen bg-[#05080B] text-white flex flex-col font-sans">
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -777,7 +788,7 @@ export default function App() {
       </main>
 
       <footer className="border-t border-white/10 bg-[#0B0A08] mt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#918C82]">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#A1ADBD]">
           <div className="flex items-center gap-2">
             <span className="font-semibold text-white">Soccer Predictor</span>
             <span aria-hidden="true">·</span>

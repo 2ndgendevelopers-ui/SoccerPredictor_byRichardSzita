@@ -17,7 +17,7 @@ export const PosterSkeleton: React.FC<{ aspectRatio?: PosterAspectRatio }> = ({
 
   return (
     <div
-      className={`w-full rounded-[32px] border border-[#2B2822] bg-[#12110E] p-5 sm:p-8 flex flex-col justify-between gap-6 ${heightClass}`}
+      className={`w-full rounded-[32px] border border-[#1E2D3D] bg-[#0E1A24] p-5 sm:p-8 flex flex-col justify-between gap-6 ${heightClass}`}
       aria-busy="true"
       aria-label="Loading pre-match poster"
     >
@@ -61,7 +61,7 @@ export const PosterSkeleton: React.FC<{ aspectRatio?: PosterAspectRatio }> = ({
 
 export const DuelShowcaseSkeleton: React.FC = () => (
   <div
-    className="absolute inset-0 bg-[#141310] flex flex-col justify-between p-5"
+    className="absolute inset-0 bg-[#091118] flex flex-col justify-between p-5"
     aria-hidden="true"
   >
     <div className="skeleton-shimmer absolute inset-0 opacity-75" />
@@ -91,7 +91,7 @@ export const MatchCardsSkeleton: React.FC<{ count?: number; compact?: boolean }>
     {Array.from({ length: count }).map((_, idx) => (
       <div
         key={idx}
-        className="rounded-3xl bg-[#181714] border border-[#2B2822] p-5 space-y-4"
+        className="rounded-3xl bg-[#0E1A24] border border-[#1E2D3D] p-5 space-y-4"
       >
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
@@ -130,7 +130,7 @@ export const MatchCardsSkeleton: React.FC<{ count?: number; compact?: boolean }>
           <SkeletonBlock className="h-8 rounded-full" />
         </div>
 
-        <div className="pt-2 border-t border-[#2B2822] flex items-center justify-between">
+        <div className="pt-2 border-t border-[#1E2D3D] flex items-center justify-between">
           <SkeletonBlock className="w-28 h-4 rounded-full" />
           <SkeletonBlock className="w-20 h-4 rounded-full" />
         </div>
@@ -145,7 +145,7 @@ export const TrackerSkeleton: React.FC = () => (
       {Array.from({ length: 4 }).map((_, i) => (
         <div
           key={i}
-          className="bg-[#181714] border border-[#2B2822] rounded-3xl p-5 space-y-2.5"
+          className="bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl p-5 space-y-2.5"
         >
           <SkeletonBlock className="w-24 h-3 rounded-full" />
           <SkeletonBlock className="w-20 h-8 rounded-xl" />
@@ -156,7 +156,7 @@ export const TrackerSkeleton: React.FC = () => (
       {Array.from({ length: 6 }).map((_, i) => (
         <div
           key={i}
-          className="bg-[#181714] border border-[#2B2822] rounded-3xl p-5 space-y-3"
+          className="bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl p-5 space-y-3"
         >
           <div className="flex items-start justify-between gap-2">
             <div className="space-y-2 flex-1">
@@ -165,7 +165,7 @@ export const TrackerSkeleton: React.FC = () => (
             </div>
             <SkeletonBlock className="w-16 h-6 rounded-full" />
           </div>
-          <div className="pt-2.5 border-t border-[#2B2822] flex items-center justify-between">
+          <div className="pt-2.5 border-t border-[#1E2D3D] flex items-center justify-between">
             <div className="space-y-1.5">
               <SkeletonBlock className="w-32 h-4 rounded-full" />
               <SkeletonBlock className="w-48 h-3 rounded-full" />
@@ -184,13 +184,13 @@ export const DataHubSkeleton: React.FC = () => (
     aria-busy="true"
     aria-label="Loading fixture data..."
   >
-    <div className="bg-[#11100E] border border-[#2B2822] rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-[#F7B02E]">
-      <span className="w-2 h-2 rounded-full bg-[#F7B02E] animate-ping shrink-0" aria-hidden="true" />
+    <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl px-4 py-3 flex items-center gap-2.5 text-xs font-mono text-[#00B4F0]">
+      <span className="w-2 h-2 rounded-full bg-[#00B4F0] animate-ping shrink-0" aria-hidden="true" />
       <span>Loading fixture data...</span>
     </div>
     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
       {Array.from({ length: 4 }).map((_, i) => (
-        <div key={i} className="bg-[#11100E] border border-[#2B2822] rounded-2xl p-4 space-y-2">
+        <div key={i} className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-4 space-y-2">
           <SkeletonBlock className="w-20 h-3 rounded-full" />
           <SkeletonBlock className="w-14 h-7 rounded-xl" />
         </div>

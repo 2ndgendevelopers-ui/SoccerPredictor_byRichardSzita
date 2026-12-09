@@ -8,23 +8,31 @@
 
 @layer base {
   :root {
-    --primary: #F7B02E;
+    --primary: #FFFFFF;
   }
 
   html {
     font-family: "DM Sans", system-ui, sans-serif;
-    background-color: #0E0D0B;
+    background-color: #05080B;
     color: #FFFFFF;
   }
 
   body {
     overflow-x: hidden;
-    background-image: radial-gradient(ellipse at 18% 0%, rgba(245, 173, 47, 0.14) 0%, transparent 50%);
+    background-image: radial-gradient(ellipse at 18% 0%, rgba(148, 163, 184, 0.08) 0%, transparent 50%);
     background-attachment: fixed;
   }
 
   h1, h2, h3, h4 {
     font-family: "Barlow Condensed", "DM Sans", sans-serif;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible,
+  [role="tab"]:focus-visible {
+    outline: 2px solid #FFFFFF;
+    outline-offset: 2px;
   }
 }
 
@@ -127,7 +135,7 @@
   font-weight: 700;
   font-family: "Chakra Petch", monospace;
   font-size: 26px;
-  background: linear-gradient(135deg, transparent calc(50% - 0.5em), #F7B02E 0 calc(50% + 0.5em), transparent 0) right/300% 100%;
+  background: linear-gradient(135deg, transparent calc(50% - 0.5em), #FFFFFF 0 calc(50% + 0.5em), transparent 0) right/300% 100%;
   animation: l22 2s infinite;
 }
 .loader-lime::before {
@@ -135,7 +143,7 @@
   color: transparent;
   padding: 0 6px;
   background: inherit;
-  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.3) calc(50% - 0.5em), #F7B02E 0 calc(50% + 0.5em), rgba(255, 255, 255, 0.3) 0);
+  background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.3) calc(50% - 0.5em), #FFFFFF 0 calc(50% + 0.5em), rgba(255, 255, 255, 0.3) 0);
   -webkit-background-clip: text;
           background-clip: text;
 }
@@ -158,9 +166,9 @@
 .skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    #181714 20%,
-    #26231D 50%,
-    #181714 80%
+    #0E1A24 20%,
+    #243447 50%,
+    #0E1A24 80%
   );
   background-size: 200% 100%;
   animation: skeletonShimmer 1.5s ease-in-out infinite;
@@ -208,7 +216,7 @@
 }
 
 .hamburger input:checked + svg .line {
-  stroke: #F7B02E;
+  stroke: #FFFFFF;
 }
 
 .hamburger input:checked + svg .line-top-bottom {
@@ -412,13 +420,13 @@
 
 /* Smoked Glass Tab Bar */
 .glass-tabs {
-  --tab-accent: var(--primary, #F7B02E);
+  --tab-accent: var(--primary, #FFFFFF);
   display: flex;
   align-items: stretch;
   gap: 0;
   padding: 4px 6px;
   border-radius: 16px;
-  background: rgba(25, 24, 21, 0.78);
+  background: rgba(14, 26, 36, 0.85);
   backdrop-filter: blur(16px) saturate(140%);
   -webkit-backdrop-filter: blur(16px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -503,14 +511,14 @@
 
 /* Persistent 4-column Mobile Smoked Glass Tab Bar (All 4 tabs visible simultaneously) */
 .glass-tabs-mobile {
-  --tab-accent: var(--primary, #F7B02E);
+  --tab-accent: var(--primary, #FFFFFF);
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   align-items: stretch;
   gap: 2px;
   padding: 3px;
   border-radius: 14px;
-  background: rgba(25, 24, 21, 0.82);
+  background: rgba(14, 26, 36, 0.88);
   backdrop-filter: blur(14px) saturate(140%);
   -webkit-backdrop-filter: blur(14px) saturate(140%);
   border: 1px solid rgba(255, 255, 255, 0.08);

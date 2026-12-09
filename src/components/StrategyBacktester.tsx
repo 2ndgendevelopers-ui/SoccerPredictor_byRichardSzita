@@ -433,7 +433,7 @@ export const StrategyBacktester: React.FC<StrategyBacktesterProps> = ({ matches 
                     y1={0}
                     x2={activeHover.x}
                     y2={svgDimensions.height}
-                    stroke="#FFFFFF"
+                    stroke="#00B4F0"
                     strokeOpacity="0.3"
                     strokeDasharray="3 3"
                   />

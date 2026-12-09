@@ -109,8 +109,8 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
       }}
       className={`relative rounded-[28px] p-5 sm:p-6 transition-transform duration-150 ease-out cursor-pointer select-none flat-hover-lift ${
         isFeatured
-          ? 'bg-gradient-to-b from-[#1D2E6E] via-[#172456] to-[#111A3D] text-white border border-[#3B5BDB]/55 shadow-[0_14px_34px_rgba(0,0,0,0.45),0_0_24px_rgba(59,91,219,0.16)] hover:border-[#F7B02E]/70'
-          : 'bg-[#181714] text-white border border-[#2B2822] hover:border-[#F7B02E]/50'
+          ? 'bg-gradient-to-b from-[#1D2E6E] via-[#172456] to-[#111A3D] text-white border border-[#3B5BDB]/55 shadow-[0_14px_34px_rgba(0,0,0,0.45),0_0_24px_rgba(59,91,219,0.16)] hover:border-white/70'
+          : 'bg-[#0E1A24] text-white border border-[#1E2D3D] hover:border-white/50'
       }`}
     >
       {/* Subtle Top Accent Bar on Featured Card */}
@@ -149,13 +149,13 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
               }
               className={`flat-press h-7 px-2 rounded-full border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                 hasAnyStar
-                  ? 'bg-[#241D12] border-[#F7B02E]/70 text-[#F7B02E] shadow-[0_0_10px_rgba(247,176,46,0.2)]'
+                  ? 'bg-[#132230] border-white/70 text-[#00B4F0] shadow-[0_0_10px_rgba(255,255,255,0.2)]'
                   : isFeatured
-                  ? 'bg-[#0F1634]/75 border-[#3B5BDB]/40 text-[#B9C6EA] hover:border-[#F7B02E] hover:text-[#F7B02E]'
-                  : 'bg-[#211F1B] border-white/10 text-[#918C82] hover:border-[#F7B02E]/60 hover:text-[#F7B02E]'
+                  ? 'bg-[#0F1634]/75 border-[#3B5BDB]/40 text-[#B9C6EA] hover:border-white hover:text-[#00B4F0]'
+                  : 'bg-[#132230] border-white/10 text-[#A1ADBD] hover:border-white/60 hover:text-[#00B4F0]'
               }`}
             >
-              <Star className={`w-3.5 h-3.5 ${hasAnyStar ? 'fill-[#F7B02E] text-[#F7B02E]' : ''}`} />
+              <Star className={`w-3.5 h-3.5 ${hasAnyStar ? 'fill-[#00B4F0] text-[#00B4F0]' : ''}`} />
               {matchStarCount > 1 && (
                 <span className="font-mono text-[10px] font-extrabold tabular-nums">
                   {matchStarCount}
@@ -167,10 +167,10 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
           <span
             className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 tracking-wide ${
               statusLabel === 'Ongoing'
-                ? 'bg-[#F7B02E] text-[#0D0C0A] shadow-[0_4px_14px_rgba(247,176,46,0.35)]'
+                ? 'bg-[#00B4F0] text-[#05080B] shadow-[0_4px_14px_rgba(255,255,255,0.35)]'
                 : isFeatured
-                ? 'bg-[#F7B02E] text-[#0D0C0A] shadow-[0_4px_14px_rgba(247,176,46,0.3)]'
-                : 'bg-[#26241F] text-[#CEC9BE] border border-white/10'
+                ? 'bg-[#00B4F0] text-[#05080B] shadow-[0_4px_14px_rgba(255,255,255,0.3)]'
+                : 'bg-[#1A2634] text-[#E2E8F0] border border-white/10'
             }`}
           >
             {statusLabel}
@@ -199,13 +199,13 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
         <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2 gap-1">
           <span
             className={`text-[11px] sm:text-xs font-medium whitespace-nowrap ${
-              isFeatured ? 'text-[#B9C6EA]' : 'text-[#918C82]'
+              isFeatured ? 'text-[#B9C6EA]' : 'text-[#A1ADBD]'
             }`}
           >
             {matchdayLabel}
           </span>
           <span
-            className="font-sport text-sm sm:text-base font-bold tabular-nums tracking-wider text-[#F7B02E]"
+            className="font-sport text-sm sm:text-base font-bold tabular-nums tracking-wider text-white"
           >
             {getCardKickoffTime(match)}
           </span>
@@ -245,17 +245,17 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
                   key={item.id}
                   className={`min-h-[36px] py-1.5 px-2 rounded-xl border flex items-center justify-between transition-colors ${
                     isStrongest
-                      ? 'bg-[#241D12] text-white border-[#F7B02E]/65 shadow-[0_0_12px_rgba(247,176,46,0.12)]'
+                      ? 'bg-[#132230] text-white border-white/65 shadow-[0_0_12px_rgba(255,255,255,0.12)]'
                       : isStarred
-                      ? 'bg-[#1D1810] text-white border-[#F7B02E]/45'
-                      : 'bg-[#11100E]/75 text-[#7E7970] border-[#24211B]'
+                      ? 'bg-[#111E2B] text-white border-white/45'
+                      : 'bg-[#091118]/80 text-[#94A3B8] border-[#1E2D3D]'
                   }`}
                 >
                   <span className={`whitespace-nowrap flex items-center gap-1 ${isStrongest ? 'font-bold text-white' : 'font-medium'}`}>
-                    {isStarred && <Star className="w-2.5 h-2.5 fill-[#F7B02E] text-[#F7B02E] shrink-0" />}
+                    {isStarred && <Star className="w-2.5 h-2.5 fill-[#00B4F0] text-[#00B4F0] shrink-0" />}
                     <span>{item.label}</span>
                   </span>
-                  <span className={isStrongest ? 'text-[#F7B02E] font-extrabold' : 'text-[#A39E93] font-semibold'}>
+                  <span className={isStrongest ? 'text-[#00B4F0] font-extrabold' : 'text-[#CBD5E1] font-semibold'}>
                     {item.prob}%
                   </span>
                 </div>
@@ -277,15 +277,15 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
                   key={item.id}
                   className={`min-h-[36px] py-1.5 px-2 rounded-xl border flex items-center justify-between ${
                     isStarred
-                      ? 'bg-[#1D1810] text-white border-[#F7B02E]/45'
-                      : 'bg-[#11100E]/75 text-[#7E7970] border-[#24211B]'
+                      ? 'bg-[#111E2B] text-white border-white/45'
+                      : 'bg-[#091118]/80 text-[#94A3B8] border-[#1E2D3D]'
                   }`}
                 >
                   <span className="font-medium whitespace-nowrap flex items-center gap-1">
-                    {isStarred && <Star className="w-2.5 h-2.5 fill-[#F7B02E] text-[#F7B02E] shrink-0" />}
+                    {isStarred && <Star className="w-2.5 h-2.5 fill-[#00B4F0] text-[#00B4F0] shrink-0" />}
                     <span>{item.label}</span>
                   </span>
-                  <span className="text-[#B8B2A6] font-semibold">{item.prob}%</span>
+                  <span className="text-[#CBD5E1] font-semibold">{item.prob}%</span>
                 </div>
               );
             })}
@@ -301,11 +301,11 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
                 className={`min-h-[34px] py-1.5 px-2 rounded-full text-center font-mono text-[11px] tabular-nums whitespace-nowrap flex items-center justify-center gap-1 border ${
                   isStrongest
                     ? isFeatured
-                      ? 'bg-[#223270] text-white border-[#F7B02E]/75 font-bold shadow-[0_0_10px_rgba(247,176,46,0.16)]'
-                      : 'bg-[#241D12] text-white border-[#F7B02E]/65 font-bold'
+                      ? 'bg-[#223270] text-white border-white/75 font-bold shadow-[0_0_10px_rgba(255,255,255,0.16)]'
+                      : 'bg-[#132230] text-white border-white/65 font-bold'
                     : isFeatured
                     ? 'bg-[#0F1634]/65 text-[#8F9ED1] border-[#3B5BDB]/25 font-semibold'
-                    : 'bg-[#161512] text-[#7E7970] border-white/5 font-semibold'
+                    : 'bg-[#091118] text-[#94A3B8] border-white/5 font-semibold'
                 }`}
               >
                 <span
@@ -314,7 +314,7 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
                       ? 'text-white'
                       : isFeatured
                       ? 'text-[#8F9ED1]'
-                      : 'text-[#7E7970]'
+                      : 'text-[#94A3B8]'
                   }
                 >
                   {qm.short}
@@ -322,10 +322,10 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
                 <span
                   className={
                     isStrongest
-                      ? 'text-[#F7B02E] font-extrabold'
+                      ? 'text-[#00B4F0] font-extrabold'
                       : isFeatured
                       ? 'text-[#C5D0F0]'
-                      : 'text-[#B8B2A6]'
+                      : 'text-[#CBD5E1]'
                   }
                 >
                   {qm.prob}%

@@ -120,11 +120,11 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             onClick={() => setSelectedLeague('ALL')}
             className={`flat-press scroll-snap-item flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] transition-all ${
               selectedLeague === 'ALL'
-                ? 'bg-gradient-to-b from-[#292114] to-[#17130C] text-white border-[#F7B02E] shadow-[0_0_14px_rgba(247,176,46,0.24)]'
-                : 'bg-[#181714] text-[#918C82] border-white/10 hover:border-white/20'
+                ? 'bg-gradient-to-b from-[#162838] to-[#0B141D] text-white border-white shadow-[0_0_14px_rgba(255,255,255,0.24)]'
+                : 'bg-[#0E1A24] text-[#A1ADBD] border-white/10 hover:border-white/20'
             }`}
           >
-            <span className="w-6 h-6 rounded-full bg-white text-[#0D0C0A] flex items-center justify-center text-xs font-bold">
+            <span className="w-6 h-6 rounded-full bg-white text-[#05080B] flex items-center justify-center text-xs font-bold">
               ⚽
             </span>
             <span>All Football</span>
@@ -140,8 +140,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 title={formatLeagueDisplayName(l.name)}
                 className={`flat-press scroll-snap-item p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
-                    ? 'bg-gradient-to-b from-[#292114] to-[#17130C] border-[#F7B02E] shadow-[0_0_14px_rgba(247,176,46,0.28)]'
-                    : 'bg-[#181714] border-white/10 hover:border-white/20'
+                    ? 'bg-gradient-to-b from-[#162838] to-[#0B141D] border-white shadow-[0_0_14px_rgba(255,255,255,0.28)]'
+                    : 'bg-[#0E1A24] border-white/10 hover:border-white/20'
                 }`}
               >
                 <LeagueEmblem league={l.name} size="lg" />
@@ -198,14 +198,14 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         {/* Slide 2 Search Team Bar + Filter Toggle */}
         <div ref={liveScoreRef} className="flex items-center gap-2.5 pt-1">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-4 top-3.5 text-[#918C82]" />
+            <Search className="w-4 h-4 absolute left-4 top-3.5 text-[#A1ADBD]" />
             <input
               ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               placeholder="Search team"
-              className="w-full pl-11 pr-4 py-3 text-xs bg-[#181714] border border-[#2B2822] rounded-full text-white placeholder-[#757067] focus:outline-none focus:border-[#F7B02E]"
+              className="w-full pl-11 pr-4 py-3 text-xs bg-[#0E1A24] border border-[#1E2D3D] rounded-full text-white placeholder-[#64748B] focus:outline-none focus:border-white"
             />
           </div>
 
@@ -215,8 +215,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             aria-label="Toggle prediction filters"
             className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
               showFilters
-                ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75'
-                : 'bg-[#181714] text-white border-[#2B2822]'
+                ? 'bg-[#132230] text-[#00B4F0] border-white/75'
+                : 'bg-[#0E1A24] text-white border-[#1E2D3D]'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
@@ -239,8 +239,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 onClick={() => setOutcomeFilter(tab.id)}
                 className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border ${
                   outcomeFilter === tab.id
-                    ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75'
-                    : 'bg-[#181714] text-[#918C82] border-[#2B2822]'
+                    ? 'bg-[#132230] text-[#00B4F0] border-white/75'
+                    : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D]'
                 }`}
               >
                 {tab.label}
@@ -253,8 +253,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 onClick={onOpenStarredTracker}
                 className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border inline-flex items-center gap-1.5 ${
                   starredCount > 0
-                    ? 'bg-[#241D12] text-[#F7B02E] border-[#F7B02E]/75'
-                    : 'bg-[#181714] text-[#918C82] border-[#2B2822]'
+                    ? 'bg-[#132230] text-[#00B4F0] border-white/75'
+                    : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D]'
                 }`}
               >
                 <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-current' : ''}`} />
@@ -265,14 +265,14 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         )}
 
         {/* Slide 2 Vertical 7-Day Date Scroller (Smoked-Glass Bar) */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1 p-1 bg-[#12110E]/80 rounded-2xl border border-white/5 scroll-snap-x">
+        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1 p-1 bg-[#0E1A24]/80 rounded-2xl border border-white/5 scroll-snap-x">
           <button
             type="button"
             onClick={() => setSelectedDate('ALL')}
             className={`flat-press scroll-snap-item min-w-[48px] py-2 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer shrink-0 transition-all ${
               selectedDate === 'ALL'
-                ? 'bg-[#F7B02E] text-[#0D0C0A] border border-[#F7B02E] shadow-[0_0_14px_rgba(247,176,46,0.3)] font-bold'
-                : 'bg-[#181714] text-[#918C82] hover:text-white border border-white/8'
+                ? 'bg-[#00B4F0] text-[#05080B] border border-white shadow-[0_0_14px_rgba(255,255,255,0.3)] font-bold'
+                : 'bg-[#0E1A24] text-[#A1ADBD] hover:text-white border border-white/8'
             }`}
           >
             <Calendar className="w-3.5 h-3.5 mb-0.5" />
@@ -289,8 +289,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 onClick={() => setSelectedDate(d)}
                 className={`flat-press scroll-snap-item min-w-[48px] py-1.5 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer shrink-0 transition-all ${
                   active
-                    ? 'bg-[#F7B02E] text-[#0D0C0A] border border-[#F7B02E] shadow-[0_0_14px_rgba(247,176,46,0.3)] font-bold'
-                    : 'bg-[#181714] text-[#918C82] hover:text-white border border-white/8'
+                    ? 'bg-[#00B4F0] text-[#05080B] border border-white shadow-[0_0_14px_rgba(255,255,255,0.3)] font-bold'
+                    : 'bg-[#0E1A24] text-[#A1ADBD] hover:text-white border border-white/8'
                 }`}
               >
                 <span className="text-[10px] uppercase font-bold tracking-wider leading-none">{dayName}</span>
@@ -314,8 +314,8 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 title={formatLeagueDisplayName(l.name)}
                 className={`flat-press scroll-snap-item p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
-                    ? 'bg-gradient-to-b from-[#292114] to-[#17130C] border-[#F7B02E] shadow-[0_0_14px_rgba(247,176,46,0.28)]'
-                    : 'bg-[#181714] border-white/10 hover:border-white/20'
+                    ? 'bg-gradient-to-b from-[#162838] to-[#0B141D] border-white shadow-[0_0_14px_rgba(255,255,255,0.28)]'
+                    : 'bg-[#0E1A24] border-white/10 hover:border-white/20'
                 }`}
               >
                 <LeagueEmblem league={l.name} size="lg" />
@@ -326,7 +326,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
 
         {/* Slide 2 Match Cards List */}
         {isSyncing && matches.length > 0 && (
-          <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#181714] border border-[#2B2822]">
+          <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#0E1A24] border border-[#1E2D3D]">
             <div className="h-full w-full skeleton-shimmer" />
           </div>
         )}
@@ -355,7 +355,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             <button
               type="button"
               onClick={() => setVisibleCount(prev => prev + 20)}
-              className="flat-press px-6 py-3 text-xs font-bold bg-[#181714] hover:bg-[#F7B02E] hover:text-[#0D0C0A] text-white rounded-full border border-[#2B2822] cursor-pointer"
+              className="flat-press px-6 py-3 text-xs font-bold bg-[#0E1A24] hover:bg-[#00B4F0] hover:text-[#05080B] text-white rounded-full border border-[#1E2D3D] cursor-pointer"
             >
               Load More Fixtures ({filteredMatches.length - visibleCount} remaining)
             </button>
