@@ -148,6 +148,18 @@ export function extractReadableGeminiError(err: unknown, fallback = 'AI analysis
   return fallback;
 }
 
+function parseRetryDelayMs(err: unknown): number | null {
+  const raw = getRawErrorMessage(err);
+  const secMatch = raw.match(/retry(?:\s+in|Delay["':\s]+)(\d+(?:\.\d+)?)s/i);
+  if (secMatch) {
+    const secs = parseFloat(secMatch[1]);
+    if (Number.isFinite(secs) && secs > 0) {
+      return Math.min(3500, Math.max(800, Math.round(secs * 1000)));
+    }
+  }
+  return null;
+}
+
 export interface GeminiFallbackOptions {
   models?: readonly string[];
   maxAttemptsPerModel?: number;
@@ -183,7 +195,11 @@ export async function runWithGeminiFallback<T>(
     options?.models && options.models.length > 0
       ? [...options.models]
       : [...DEFAULT_GEMINI_MODEL_CHAIN];
-  const maxAttemptsPerModel = Math.max(1, Math.min(3, options?.maxAttemptsPerModel ?? 2));
+  const isServerless = Boolean(
+    process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
+  );
+  const defaultAttempts = isServerless ? 2 : 3;
+  const maxAttemptsPerModel = Math.max(1, Math.min(3, options?.maxAttemptsPerModel ?? defaultAttempts));
 
   let lastError: unknown;
   let allInvalidKeyErrors = true;
@@ -194,7 +210,8 @@ export async function runWithGeminiFallback<T>(
 
     for (let attempt = 0; attempt < maxAttemptsPerModel; attempt++) {
       if (attempt > 0) {
-        const baseDelay = attempt === 1 ? 650 : 1400;
+        const hintedDelay = parseRetryDelayMs(lastError);
+        const baseDelay = hintedDelay ?? (attempt === 1 ? 1100 : 2200);
         const jitter = Math.floor(Math.random() * 350);
         await sleep(baseDelay + jitter);
       }

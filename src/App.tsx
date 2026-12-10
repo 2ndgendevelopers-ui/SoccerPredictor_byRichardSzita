@@ -17,6 +17,7 @@ import type {
 } from './types/predictor';
 import type { TrackerMarketId } from './components/PlatformTracker';
 import {
+  TRACKER_MIN_DATE,
   createEmptyLedger,
   getTodayIsoDate,
   reconcileTrackerLedger,
@@ -80,8 +81,12 @@ export default function App() {
         const parsed = JSON.parse(raw) as TrackerLedger;
         return {
           ...parsed,
+          startDate:
+            parsed.startDate && parsed.startDate >= TRACKER_MIN_DATE
+              ? parsed.startDate
+              : TRACKER_MIN_DATE,
           picks: Array.isArray(parsed.picks)
-            ? parsed.picks.filter(p => !p.date || p.date >= '2025-01-01')
+            ? parsed.picks.filter(p => Boolean(p.date) && p.date >= TRACKER_MIN_DATE)
             : [],
         };
       }
@@ -94,12 +99,15 @@ export default function App() {
   useEffect(() => {
     try {
       const compactLedger: TrackerLedger = {
-        startDate: trackerLedger.startDate,
+        startDate:
+          trackerLedger.startDate && trackerLedger.startDate >= TRACKER_MIN_DATE
+            ? trackerLedger.startDate
+            : TRACKER_MIN_DATE,
         lastUpdated: trackerLedger.lastUpdated,
         slips: trackerLedger.slips,
         picks: trackerLedger.picks
-          .filter(p => !p.date || p.date >= '2025-01-01')
-          .slice(0, 120),
+          .filter(p => Boolean(p.date) && p.date >= TRACKER_MIN_DATE)
+          .slice(0, 800),
       };
       localStorage.setItem(TRACKER_LOCAL_KEY, JSON.stringify(compactLedger));
     } catch {
@@ -402,57 +410,74 @@ export default function App() {
   }, [fetchWithTimeout, mergeServerTrackerLedger]);
 
   const hasHydratedFullArchiveRef = useRef(false);
-  const isSyncingLiveRef = useRef(false);
+  const inFlightSyncRef = useRef<{ promise: Promise<void>; includeHistory: boolean } | null>(null);
 
-  const handleSyncLive = useCallback(async (forceNoCache = false) => {
-    if (isSyncingLiveRef.current) return;
-    isSyncingLiveRef.current = true;
-    setIsSyncingLive(true);
-    try {
-      const res = await fetchWithTimeout(
-        '/api/soccerdata/sync',
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            leagues: [
-              'ENG-Premier League',
-              'ESP-La Liga',
-              'ITA-Serie A',
-              'GER-Bundesliga',
-              'FRA-Ligue 1',
-            ],
-            season: '2627',
-            noCache: forceNoCache,
-            mergeWithArchive: true,
-            includeHistory: forceNoCache,
-          }),
-        },
-        9500
-      );
-      if (res.ok) {
-        const data = (await res.json()) as SoccerDataSyncResult & { tracker?: TrackerLedger };
-        setLastSync(data);
-        const nextMatches = Array.isArray(data.matches) ? data.matches : [];
-        if (nextMatches.length > 0) {
-          setMatches(nextMatches);
+  const handleSyncLive = useCallback(
+    async (forceNoCache = false, includeHistory = forceNoCache) => {
+      const existing = inFlightSyncRef.current;
+      if (existing) {
+        if (!includeHistory || existing.includeHistory) {
+          return existing.promise;
         }
-        if (Array.isArray(data.teams) && data.teams.length > 0) {
-          setTeams(data.teams);
-        }
-        if (data.tracker) {
-          mergeServerTrackerLedger(data.tracker, nextMatches);
-        } else if (nextMatches.length > 0) {
-          setTrackerLedger(prev => reconcileTrackerLedger(prev, nextMatches));
-        }
+        await existing.promise;
       }
-    } catch {
-      // Non-fatal: app stays functional with bundled archive & cached fixtures
-    } finally {
-      isSyncingLiveRef.current = false;
-      setIsSyncingLive(false);
-    }
-  }, [fetchWithTimeout, mergeServerTrackerLedger]);
+
+      let run: Promise<void> | null = null;
+      run = (async () => {
+        setIsSyncingLive(true);
+        try {
+          const res = await fetchWithTimeout(
+            '/api/soccerdata/sync',
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                leagues: [
+                  'ENG-Premier League',
+                  'ESP-La Liga',
+                  'ITA-Serie A',
+                  'GER-Bundesliga',
+                  'FRA-Ligue 1',
+                ],
+                season: '2627',
+                noCache: forceNoCache,
+                mergeWithArchive: true,
+                includeHistory,
+              }),
+            },
+            9500
+          );
+          if (res.ok) {
+            const data = (await res.json()) as SoccerDataSyncResult & { tracker?: TrackerLedger };
+            setLastSync(data);
+            const nextMatches = Array.isArray(data.matches) ? data.matches : [];
+            if (nextMatches.length > 0) {
+              setMatches(nextMatches);
+            }
+            if (Array.isArray(data.teams) && data.teams.length > 0) {
+              setTeams(data.teams);
+            }
+            if (data.tracker) {
+              mergeServerTrackerLedger(data.tracker, nextMatches);
+            } else if (nextMatches.length > 0) {
+              setTrackerLedger(prev => reconcileTrackerLedger(prev, nextMatches));
+            }
+          }
+        } catch {
+          // Non-fatal: app stays functional with bundled archive & cached fixtures
+        } finally {
+          if (inFlightSyncRef.current?.promise === run) {
+            inFlightSyncRef.current = null;
+          }
+          setIsSyncingLive(false);
+        }
+      })();
+
+      inFlightSyncRef.current = { promise: run, includeHistory };
+      return run;
+    },
+    [fetchWithTimeout, mergeServerTrackerLedger]
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -537,10 +562,10 @@ export default function App() {
   useEffect(() => {
     if (activeTab === 'tracker') {
       const now = Date.now();
-      // Respect server cache when switching tabs so navigation stays instant
+      // Respect server cache when switching tabs while ensuring historical 26/27 match results are included
       if (now - lastTrackerAutoSyncRef.current > 60000) {
         lastTrackerAutoSyncRef.current = now;
-        void handleSyncLive(false);
+        void handleSyncLive(false, true);
       }
     }
   }, [activeTab, handleSyncLive]);
@@ -652,7 +677,7 @@ export default function App() {
 
   const trackerSummary = useMemo(() => {
     const lockPicks = trackerLedger.picks.filter(
-      p => p.category === 'LOCK_PICK' && (!p.date || p.date >= '2025-01-01')
+      p => p.category === 'LOCK_PICK' && Boolean(p.date) && p.date >= TRACKER_MIN_DATE
     );
     return {
       won: lockPicks.filter(p => p.result === 'WON').length,
@@ -788,7 +813,7 @@ export default function App() {
               ledger={trackerLedger}
               matches={frontendMatches}
               isSyncing={isSyncingLive}
-              onSyncLive={() => handleSyncLive(true)}
+              onSyncLive={() => handleSyncLive(false, true)}
               onDeleteSlip={handleDeleteTrackedSlip}
               onResetTracker={handleResetTracker}
               onGoToSlipBuilder={() => setActiveTab('slip')}

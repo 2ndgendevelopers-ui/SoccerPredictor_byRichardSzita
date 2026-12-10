@@ -28,6 +28,7 @@ import type {
 } from '../types/predictor';
 import { evaluateLegResult } from '../utils/predictionEngine';
 import {
+  TRACKER_MIN_DATE,
   getTodayIsoDate,
   getCurrentWeekMondayIsoDate,
   reconcileStarredPicks,
@@ -179,9 +180,18 @@ function formatWeekLabel(
   if (parts.length !== 3 || parts.some(Number.isNaN)) {
     return { title: mondayIso, range: '', shortPill: mondayIso };
   }
-  const mon = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  let mon = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
   const sun = new Date(mon);
   sun.setUTCDate(mon.getUTCDate() + 6);
+
+  // Clamp the opening week to start at TRACKER_MIN_DATE (Nov 26)
+  const minParts = TRACKER_MIN_DATE.split('-').map(Number);
+  if (minParts.length === 3 && !minParts.some(Number.isNaN)) {
+    const minDate = new Date(Date.UTC(minParts[0], minParts[1] - 1, minParts[2]));
+    if (minDate > mon && minDate <= sun) {
+      mon = minDate;
+    }
+  }
 
   const monMonth = MONTHS[mon.getUTCMonth()] || '';
   const sunMonth = MONTHS[sun.getUTCMonth()] || '';
@@ -291,8 +301,17 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   );
 
   const allPicks = useMemo(
-    () => ledger.picks.filter(p => !p.date || p.date >= '2025-01-01'),
+    () => ledger.picks.filter(p => Boolean(p.date) && p.date >= TRACKER_MIN_DATE),
     [ledger.picks]
+  );
+
+  const allSlips = useMemo(
+    () =>
+      ledger.slips.filter(s => {
+        const created = s.createdAt?.slice(0, 10) || '';
+        return created >= TRACKER_MIN_DATE || s.legs.some(l => l.date >= TRACKER_MIN_DATE);
+      }),
+    [ledger.slips]
   );
 
   const leagues = useMemo(() => {
@@ -312,12 +331,12 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   const availableWeeks = useMemo(() => {
     const weekSet = new Set<string>();
     if (selectedMarket === 'SLIPS') {
-      ledger.slips.forEach(s => weekSet.add(toWeekKey(s.createdAt)));
+      allSlips.forEach(s => weekSet.add(toWeekKey(s.createdAt)));
     } else {
       activeCategoryPicks.forEach(p => weekSet.add(toWeekKey(p.date)));
     }
     return Array.from(weekSet).sort((a, b) => b.localeCompare(a));
-  }, [selectedMarket, activeCategoryPicks, ledger.slips]);
+  }, [selectedMarket, activeCategoryPicks, allSlips]);
 
   useEffect(() => {
     if (selectedWeek !== 'ALL' && !availableWeeks.includes(selectedWeek)) {
@@ -333,11 +352,11 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
     for (const opt of TRACKER_MARKET_OPTIONS) {
       if (opt.id === 'SLIPS') {
-        const won = ledger.slips.filter(s => s.status === 'WON').length;
-        const lost = ledger.slips.filter(s => s.status === 'LOST').length;
+        const won = allSlips.filter(s => s.status === 'WON').length;
+        const lost = allSlips.filter(s => s.status === 'LOST').length;
         const settled = won + lost;
         const winRate = settled > 0 ? Math.round((won / settled) * 1000) / 10 : 0;
-        map.set('SLIPS', { settled, won, lost, winRate, total: ledger.slips.length });
+        map.set('SLIPS', { settled, won, lost, winRate, total: allSlips.length });
         continue;
       }
       if (opt.id === 'STARRED') {
@@ -357,7 +376,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       map.set(opt.id, { settled, won, lost, winRate, total: picks.length });
     }
     return map;
-  }, [allPicks, ledger.slips, reconciledStarred]);
+  }, [allPicks, allSlips, reconciledStarred]);
 
   const weekScopedPicks = useMemo(() => {
     return activeCategoryPicks.filter(p => {
@@ -374,7 +393,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   }, [activeCategoryPicks, selectedWeek, selectedLeague, searchQuery]);
 
   const weekScopedSlips = useMemo(() => {
-    return ledger.slips.filter(s => {
+    return allSlips.filter(s => {
       if (selectedWeek !== 'ALL' && toWeekKey(s.createdAt) !== selectedWeek) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -385,7 +404,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       }
       return true;
     });
-  }, [ledger.slips, selectedWeek, searchQuery]);
+  }, [allSlips, selectedWeek, searchQuery]);
 
   const stats = useMemo(() => {
     if (selectedMarket === 'SLIPS') {
@@ -626,7 +645,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
               Performance
             </h1>
             <span className="text-xs font-semibold text-[#9CA3AF]">
-              {currentMarketMeta.label} · {activeWeekDisplayLabel}
+              Since 26 Nov 2026 · {currentMarketMeta.label} · {activeWeekDisplayLabel}
             </span>
           </div>
 

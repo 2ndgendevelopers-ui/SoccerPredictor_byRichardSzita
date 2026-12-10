@@ -728,9 +728,19 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
         )}
 
         {briefError && (
-          <div className="bg-rose-50 border border-[#EF4444]/30 rounded-xl p-3 text-xs text-[#EF4444] flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{briefError}</span>
+          <div className="bg-rose-50 border border-[#EF4444]/30 rounded-xl p-3 text-xs text-[#EF4444] flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <AlertTriangle className="w-4 h-4 shrink-0" />
+              <span>{briefError}</span>
+            </div>
+            <button
+              type="button"
+              onClick={handleGenerateBrief}
+              disabled={isGeneratingBrief}
+              className="flat-press shrink-0 px-3 py-1 rounded-full bg-[#111214] text-white text-[11px] font-bold hover:bg-[#D6FA3B] hover:text-[#111214] cursor-pointer transition-colors disabled:opacity-60"
+            >
+              Retry
+            </button>
           </div>
         )}
 

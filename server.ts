@@ -18,6 +18,7 @@ import { LEAGUE_DICT, getTeamMappings, addTeamMapping } from './src/services/soc
 import { soccerDataCache } from './src/services/soccerdata/cache.ts';
 import { syncSoccerData } from './src/services/soccerdata/pipeline.ts';
 import {
+  TRACKER_MIN_DATE,
   createEmptyLedger,
   reconcileTrackerLedger,
   addSlipToLedger,
@@ -115,7 +116,8 @@ app.post(
       const errObj = error as { statusCode?: number; status?: number; message?: string };
       const status = getGeminiErrorStatus(error) ?? 500;
       const safeStatus = status >= 400 && status < 600 ? status : 500;
-      console.error('Bet slip analysis failed:', errObj?.message || error);
+      const logFn = safeStatus === 429 || safeStatus === 503 ? console.warn : console.error;
+      logFn('Bet slip analysis failed:', errObj?.message || error);
 
       if (safeStatus === 400 || safeStatus === 413 || safeStatus === 503) {
         return res.status(safeStatus).json({
@@ -145,7 +147,8 @@ app.post('/api/bet-slip/optimize-missing', async (req, res) => {
     const errObj = error as { statusCode?: number; status?: number; message?: string };
     const status = getGeminiErrorStatus(error) ?? 500;
     const safeStatus = status >= 400 && status < 600 ? status : 500;
-    console.error('Missing-leg Gemini evaluation failed:', errObj?.message || error);
+    const logFn = safeStatus === 429 || safeStatus === 503 ? console.warn : console.error;
+    logFn('Missing-leg Gemini evaluation failed:', errObj?.message || error);
 
     if (safeStatus === 400 || safeStatus === 503) {
       return res.status(safeStatus).json({
@@ -172,7 +175,8 @@ app.post('/api/bet-slip/ground-context', async (req, res) => {
     const errObj = error as { statusCode?: number; status?: number; message?: string };
     const status = getGeminiErrorStatus(error) ?? 500;
     const safeStatus = status >= 400 && status < 600 ? status : 500;
-    console.error('Bet slip Search Grounding failed:', errObj?.message || error);
+    const logFn = safeStatus === 429 || safeStatus === 503 ? console.warn : console.error;
+    logFn('Bet slip Search Grounding failed:', errObj?.message || error);
 
     if (safeStatus === 400 || safeStatus === 503) {
       return res.status(safeStatus).json({
@@ -564,7 +568,8 @@ app.post('/api/analyst/brief', async (req, res) => {
     const errObj = error as { statusCode?: number; status?: number; message?: string };
     const status = getGeminiErrorStatus(error) ?? 500;
     const safeStatus = status >= 400 && status < 600 ? status : 500;
-    console.error('Gemini analyst brief failed:', errObj?.message || error);
+    const logFn = safeStatus === 429 || safeStatus === 503 ? console.warn : console.error;
+    logFn('Gemini analyst brief failed:', errObj?.message || error);
 
     if (safeStatus === 400 || safeStatus === 503) {
       return res.status(safeStatus).json({
@@ -889,13 +894,9 @@ app.post('/api/soccerdata/sync', async (req, res) => {
 });
 
 // Prediction History (Won & Lost settled games + pending upcoming predictions)
-app.get('/api/tracker', (req, res) => {
-  const clientDate =
-    typeof req.query.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.clientDate)
-      ? req.query.clientDate
-      : undefined;
-  if (clientDate && trackerLedger.slips.length === 0 && trackerLedger.startDate !== clientDate) {
-    trackerLedger = createEmptyLedger(clientDate);
+app.get('/api/tracker', (_req, res) => {
+  if (trackerLedger.slips.length === 0 && trackerLedger.picks.length === 0) {
+    trackerLedger = createEmptyLedger(TRACKER_MIN_DATE);
   }
   trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
   saveTrackerLedger(trackerLedger);

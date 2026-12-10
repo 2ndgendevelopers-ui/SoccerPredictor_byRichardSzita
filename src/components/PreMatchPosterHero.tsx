@@ -175,7 +175,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     if (fixtures.length <= 1 || isPaused) return;
     const autoRotate = setInterval(() => {
       setSelectedIdx(prev => (prev + 1) % fixtures.length);
-    }, 3500);
+    }, 4000);
     return () => clearInterval(autoRotate);
   }, [fixtures.length, isPaused]);
 
@@ -191,6 +191,34 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
   }, [activeFixture?.utcDate]);
 
   const currentDuelPhoto = PLAYER_DUEL_PHOTOS[selectedIdx % PLAYER_DUEL_PHOTOS.length] || PLAYER_DUEL_PHOTOS[0];
+  const [morphState, setMorphState] = useState<{ current: string; prev: string | null }>({
+    current: currentDuelPhoto.url,
+    prev: null,
+  });
+
+  if (morphState.current !== currentDuelPhoto.url) {
+    setMorphState({
+      current: currentDuelPhoto.url,
+      prev: morphState.current,
+    });
+  }
+
+  useEffect(() => {
+    if (!morphState.prev) return;
+    const timer = setTimeout(() => {
+      setMorphState(s => (s.prev ? { ...s, prev: null } : s));
+    }, 980);
+    return () => clearTimeout(timer);
+  }, [morphState.current, morphState.prev]);
+
+  useEffect(() => {
+    const nextPhoto = PLAYER_DUEL_PHOTOS[(selectedIdx + 1) % PLAYER_DUEL_PHOTOS.length];
+    if (!nextPhoto?.url) return;
+    const img = new Image();
+    img.referrerPolicy = 'no-referrer';
+    img.src = nextPhoto.url;
+  }, [selectedIdx]);
+
   const isTodayHero = activeFixture?.dateStr === new Date().toISOString().slice(0, 10);
   const visibleDots = Math.min(fixtures.length, 6);
 
@@ -230,19 +258,32 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
             onOpenFixture ? 'cursor-pointer' : ''
           } min-h-[210px] sm:min-h-[245px]`}
         >
-          {/* Stadium / Player Duel Backdrop */}
+          {/* Stadium / Player Duel Backdrop with Morph Transition */}
+          {morphState.prev && morphState.prev !== morphState.current && (
+            <img
+              key={`out-${morphState.prev}`}
+              src={morphState.prev}
+              alt=""
+              aria-hidden="true"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover object-center opacity-80 animate-spotlight-morph-out pointer-events-none will-change-[transform,opacity,filter]"
+            />
+          )}
           <img
-            key={currentDuelPhoto.url}
-            src={currentDuelPhoto.url}
+            key={morphState.current}
+            src={morphState.current}
             alt="Matchday Spotlight"
             decoding="async"
             referrerPolicy="no-referrer"
-            className="absolute inset-0 w-full h-full object-cover object-center opacity-50"
+            className={`absolute inset-0 w-full h-full object-cover object-center opacity-80 will-change-[transform,opacity,filter] ${
+              morphState.prev ? 'animate-spotlight-morph-in' : ''
+            }`}
           />
 
           {/* Charcoal Scrim + Diagonal Electric-Lime Graphic Streaks (Matches Screen 1 Hero Card) */}
           <div
-            className="absolute inset-0 bg-gradient-to-tr from-[#0B0C0E]/95 via-[#111315]/75 to-[#111315]/45"
+            className="absolute inset-0 bg-gradient-to-tr from-[#0B0C0E]/82 via-[#111315]/48 to-[#111315]/22"
             aria-hidden="true"
           />
           <div

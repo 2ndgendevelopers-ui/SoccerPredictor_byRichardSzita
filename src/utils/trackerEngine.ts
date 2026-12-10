@@ -49,9 +49,13 @@ export function getCurrentWeekMondayIsoDate(refDateStr?: string): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(monday);
 }
 
+export const TRACKER_MIN_DATE = '2026-11-26';
+
 export function createEmptyLedger(startDate?: string): TrackerLedger {
+  const effectiveStart =
+    startDate && startDate >= TRACKER_MIN_DATE ? startDate : TRACKER_MIN_DATE;
   return {
-    startDate: startDate || getCurrentWeekMondayIsoDate(),
+    startDate: effectiveStart,
     lastUpdated: new Date().toISOString(),
     picks: [],
     slips: [],
@@ -187,7 +191,6 @@ export function reconcileTrackerLedger(
   inputLedger: TrackerLedger,
   matches: Match[]
 ): TrackerLedger {
-  const TRACKER_MIN_DATE = '2025-01-01';
   const currentMonday = getCurrentWeekMondayIsoDate();
   const nowIso = new Date().toISOString();
 
@@ -198,14 +201,13 @@ export function reconcileTrackerLedger(
     matchMap.set(`${m.date}|${m.homeTeam}|${m.awayTeam}`, m);
   }
 
-  // Preserve valid 2025+ existing picks keyed by natural fixture identity (date|league|home|away__category)
-  // Drop pre-2025 picks and legacy sequential index IDs (sd_hist_<season>_<digits>)
+  // Preserve valid picks from TRACKER_MIN_DATE (2026-11-26) onward keyed by natural fixture identity
   const picksByNaturalKey = new Map<string, TrackedPick>();
   for (const existing of inputLedger.picks) {
     if (/^sd_hist_\d+_\d+$/.test(existing.matchId)) {
       continue;
     }
-    if (existing.date && existing.date < TRACKER_MIN_DATE) {
+    if (!existing.date || existing.date < TRACKER_MIN_DATE) {
       continue;
     }
     const nKey = getNaturalPickKey(existing);
@@ -214,20 +216,17 @@ export function reconcileTrackerLedger(
     }
   }
 
-  // Build / update prediction history for 2025-2026+ settled (WON/LOST) and upcoming matches
-  let earliestDate =
-    inputLedger.startDate && inputLedger.startDate >= TRACKER_MIN_DATE
-      ? inputLedger.startDate
-      : currentMonday;
+  // Build / update prediction history starting strictly from TRACKER_MIN_DATE (2026-11-26)
+  let earliestDate = TRACKER_MIN_DATE;
   for (const m of matches) {
-    if (m.date && m.date < TRACKER_MIN_DATE) {
+    if (!m.date || m.date < TRACKER_MIN_DATE) {
       continue;
     }
     const isSettledMatch = isMatchFinished(m);
     if (!isSettledMatch && m.status !== 'UPCOMING' && m.date < currentMonday) {
       continue;
     }
-    if (m.date && m.date < earliestDate) {
+    if (m.date >= TRACKER_MIN_DATE && m.date < earliestDate) {
       earliestDate = m.date;
     }
 
@@ -460,11 +459,16 @@ export function reconcileTrackerLedger(
       a.id.localeCompare(b.id)
   );
 
-  // Reconcile all tracked slips (preserve full won/lost slip history)
+  // Reconcile all tracked slips from TRACKER_MIN_DATE onward
   const reconciledSlips: TrackedSlip[] = [];
   for (const slip of inputLedger.slips) {
     const validLegs = slip.legs.map(l => settleLegAgainstMatches(l, matchMap));
     if (validLegs.length === 0) continue;
+    const slipDate = slip.createdAt?.slice(0, 10) || '';
+    const hasLegFromStart = validLegs.some(l => l.date >= TRACKER_MIN_DATE);
+    if (slipDate && slipDate < TRACKER_MIN_DATE && !hasLegFromStart) {
+      continue;
+    }
 
     const settled = evaluateSlipSettlement({
       mode: slip.mode,

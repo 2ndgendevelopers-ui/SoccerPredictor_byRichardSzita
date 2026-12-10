@@ -4,7 +4,7 @@ import type {
   GeminiAnalystBrief,
   ThreePillarMatchAnalysis,
 } from '../types/predictor.ts';
-import { runWithGeminiFallback } from './geminiClient.ts';
+import { runWithGeminiFallback, getGeminiErrorStatus } from './geminiClient.ts';
 import { extractGroundingSources } from './betSlipAnalyzerService.ts';
 
 export interface AnalystBriefInput {
@@ -20,15 +20,27 @@ export interface AnalystBriefInput {
   override?: AnalystContextOverride | null;
 }
 
-export async function generateAnalystBrief(
+const BRIEF_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+const MAX_CACHED_BRIEFS = 150;
+const briefCache = new Map<string, { brief: GeminiAnalystBrief; expiresAt: number }>();
+const inFlightBriefs = new Map<string, Promise<GeminiAnalystBrief>>();
+
+function buildBriefCacheKey(input: AnalystBriefInput): string {
+  const { match, analysis, override } = input;
+  const ov = override
+    ? `${override.stakes}|${override.homeRestDays ?? ''}|${override.awayRestDays ?? ''}|${Number(Boolean(override.homeMissingStriker))}${Number(Boolean(override.homeMissingMidfield))}${Number(Boolean(override.homeMissingDefense))}${Number(Boolean(override.homeMissingGk))}${Number(Boolean(override.awayMissingStriker))}${Number(Boolean(override.awayMissingMidfield))}${Number(Boolean(override.awayMissingDefense))}${Number(Boolean(override.awayMissingGk))}|${override.awayTravelFatigue ?? 0}|${override.openingOddsHome ?? ''}|${(override.analystNote || '').trim()}`
+    : 'default';
+  return `${match.id || `${match.homeTeam}_vs_${match.awayTeam}_${match.date}`}|${analysis.pillarC.homeWinProb}-${analysis.pillarC.drawProb}-${analysis.pillarC.awayWinProb}|${ov}`;
+}
+
+async function executeAnalystBriefGeneration(
   input: AnalystBriefInput
 ): Promise<GeminiAnalystBrief> {
   const { match, analysis, override } = input;
   const todayStr = new Date().toISOString().slice(0, 10);
-  const prompt = `Today's date: ${todayStr}
+  const quantSnapshot = `Today's date: ${todayStr}
 You are a senior quantitative football analyst writing an institutional-grade pre-match dossier.
-Synthesize ALL THREE analytical pillars below AND verify live team/player news, weather/match conditions, and recent H2H using Google Search.
-NEVER invent lineups, injuries, suspensions, or weather. If Google Search finds no verified live news, set "groundingSummary" to "No live info found".
+Synthesize ALL THREE analytical pillars below.
 
 FIXTURE:
 - Match: ${match.homeTeam} (Home) vs ${match.awayTeam} (Away)
@@ -56,9 +68,9 @@ PILLAR C (Dixon-Coles Bivariate Poisson Output, rho=${analysis.rho}):
 - 1X2 Probabilities: Home ${analysis.pillarC.homeWinProb}% | Draw ${analysis.pillarC.drawProb}% | Away ${analysis.pillarC.awayWinProb}%
 - Double Chance: 1X ${analysis.pillarC.dc1X}% | X2 ${analysis.pillarC.dcX2}% | 12 ${analysis.pillarC.dc12}%
 - Totals / BTTS: Over 1.5 ${analysis.pillarC.over15}% | Over 2.5 ${analysis.pillarC.over25}% | BTTS ${analysis.pillarC.bttsYes}%
-- Top Dixon-Coles Scorelines: ${analysis.pillarC.topScores.map(s => `${s.score} (${s.prob}%)`).join(', ')}
+- Top Dixon-Coles Scorelines: ${analysis.pillarC.topScores.map(s => `${s.score} (${s.prob}%)`).join(', ')}`;
 
-INSTRUCTIONS:
+  const jsonContract = `INSTRUCTIONS:
 - Return ONLY raw valid JSON (no markdown fences, no extra prose) matching this exact structure:
 {
   "headline": "punchy headline under 14 words",
@@ -70,17 +82,52 @@ INSTRUCTIONS:
   "groundingSummary": "1-2 sentences of verified live team news/injuries/weather/H2H, or 'No live info found'"
 }`;
 
-  const response: GenerateContentResponse = await runWithGeminiFallback((ai, model) =>
-    ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'You are a senior quantitative football analyst. Combine the 3-pillar quantitative data with verified Google Search live news. Never invent injuries, lineups, or weather. Output ONLY valid JSON.',
-        tools: [{ googleSearch: {} }],
-      },
-    })
-  );
+  const groundedPrompt = `${quantSnapshot}
+AND verify live team/player news, weather/match conditions, and recent H2H using Google Search.
+NEVER invent lineups, injuries, suspensions, or weather. If Google Search finds no verified live news, set "groundingSummary" to "No live info found".
+
+${jsonContract}`;
+
+  let response: GenerateContentResponse;
+  try {
+    response = await runWithGeminiFallback(
+      (ai, model) =>
+        ai.models.generateContent({
+          model,
+          contents: groundedPrompt,
+          config: {
+            systemInstruction:
+              'You are a senior quantitative football analyst. Combine the 3-pillar quantitative data with verified Google Search live news. Never invent injuries, lineups, or weather. Output ONLY valid JSON.',
+            tools: [{ googleSearch: {} }],
+          },
+        }),
+      { maxAttemptsPerModel: 2 }
+    );
+  } catch (err: unknown) {
+    const status = getGeminiErrorStatus(err);
+    // Search Grounding has tighter quota than pure text synthesis; retry once without search tool using real Gemini
+    if (status === 429 || status === 503) {
+      const quantOnlyPrompt = `${quantSnapshot}
+Live web search is currently unavailable for this request. Base your brief strictly on the 3-pillar quantitative figures above, NEVER invent injuries, lineups, or weather, and set "groundingSummary" strictly to "No live info found".
+
+${jsonContract}`;
+      response = await runWithGeminiFallback(
+        (ai, model) =>
+          ai.models.generateContent({
+            model,
+            contents: quantOnlyPrompt,
+            config: {
+              systemInstruction:
+                'You are a senior quantitative football analyst. Synthesize the 3-pillar quantitative data accurately. Never invent injuries, lineups, or weather. Output ONLY valid JSON.',
+              responseMimeType: 'application/json',
+            },
+          }),
+        { maxAttemptsPerModel: 2 }
+      );
+    } else {
+      throw err;
+    }
+  }
 
   const jsonText = (response.text ?? '{}').trim();
   let parsed: Record<string, unknown> = {};
@@ -137,5 +184,39 @@ INSTRUCTIONS:
         : 'No live info found',
     sources,
   };
+}
+
+export async function generateAnalystBrief(
+  input: AnalystBriefInput
+): Promise<GeminiAnalystBrief> {
+  const key = buildBriefCacheKey(input);
+  const cached = briefCache.get(key);
+  if (cached && cached.expiresAt > Date.now()) {
+    return cached.brief;
+  }
+  if (cached) {
+    briefCache.delete(key);
+  }
+
+  const inFlight = inFlightBriefs.get(key);
+  if (inFlight) {
+    return inFlight;
+  }
+
+  const run = executeAnalystBriefGeneration(input)
+    .then(brief => {
+      if (briefCache.size >= MAX_CACHED_BRIEFS) {
+        const oldestKey = briefCache.keys().next().value;
+        if (oldestKey) briefCache.delete(oldestKey);
+      }
+      briefCache.set(key, { brief, expiresAt: Date.now() + BRIEF_CACHE_TTL_MS });
+      return brief;
+    })
+    .finally(() => {
+      inFlightBriefs.delete(key);
+    });
+
+  inFlightBriefs.set(key, run);
+  return run;
 }
 
