@@ -299,17 +299,6 @@ export const Header: React.FC<HeaderProps> = ({
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{item.label}</span>
-                {item.badge !== undefined && (
-                  <span
-                    className={`font-mono font-extrabold tabular-nums px-1.5 py-0.5 rounded-full text-[10px] ${
-                      isActive
-                        ? 'bg-[#111214] text-[#D6FA3B]'
-                        : 'bg-[#D6FA3B] text-[#111214]'
-                    }`}
-                  >
-                    {item.badge}
-                  </span>
-                )}
               </button>
             );
           })}

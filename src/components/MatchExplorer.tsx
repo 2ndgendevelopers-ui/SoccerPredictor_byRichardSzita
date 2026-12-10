@@ -6,6 +6,7 @@ import { LeagueEmblem } from './SportsVisuals';
 import { EventMatchCard } from './EventMatchCard';
 import { PreMatchPosterHero, resolveMatchFromPosterFixture } from './PreMatchPosterHero';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
+import { getForwardDateWindow, getTodayIsoDate } from '../utils/trackerEngine';
 
 const MatchMarketsModal = lazy(() =>
   import('./MatchMarketsModal').then(m => ({ default: m.MatchMarketsModal }))
@@ -77,11 +78,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
     [matches]
   );
 
-  const availableDates = useMemo(() => {
-    return Array.from(new Set(matches.map(m => m.date).filter(Boolean)))
-      .sort()
-      .slice(0, 7);
-  }, [matches]);
+  const todayKey = getTodayIsoDate();
+  const availableDates = useMemo(() => getForwardDateWindow(7), [todayKey]);
 
   const filteredMatches = useMemo(() => {
     return matches.filter(m => {

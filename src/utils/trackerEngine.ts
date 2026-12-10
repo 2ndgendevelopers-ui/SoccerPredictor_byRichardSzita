@@ -20,6 +20,22 @@ export function getTodayIsoDate(): string {
   return new Intl.DateTimeFormat('en-CA').format(new Date());
 }
 
+export function getForwardDateWindow(days = 7): string[] {
+  const todayStr = getTodayIsoDate();
+  const parts = todayStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) {
+    return [todayStr];
+  }
+  const base = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+  const result: string[] = [];
+  for (let i = 0; i < days; i++) {
+    const d = new Date(base);
+    d.setUTCDate(base.getUTCDate() + i);
+    result.push(new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(d));
+  }
+  return result;
+}
+
 /**
  * Returns the YYYY-MM-DD ISO date for Monday of the current week (UTC).
  * If today is Monday, returns today. If Tuesday-Sunday, returns the Monday that started this week.
