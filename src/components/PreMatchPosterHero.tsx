@@ -1,9 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
-import {
-  Calendar,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react';
+import { Calendar } from 'lucide-react';
 import type { Match, PosterFixture, PosterAspectRatio } from '../types/predictor';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 import { PLAYER_DUEL_PHOTOS, formatLeagueDisplayName } from '../utils/teamMedia';
@@ -353,18 +349,9 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
         </div>
       )}
 
-      {/* Minimal Sleek Carousel Controls Matching Screen 1 Spacing */}
+      {/* Minimal Sleek Carousel Indicators */}
       {fixtures.length > 1 && (
-        <div className="flex items-center justify-between px-1">
-          <button
-            type="button"
-            onClick={() => setSelectedIdx(prev => (prev - 1 + fixtures.length) % fixtures.length)}
-            aria-label="Previous trending match"
-            className="w-6 h-6 rounded-full bg-white border border-[#ECEEF2] text-[#7A7F87] hover:text-[#111214] flex items-center justify-center cursor-pointer"
-          >
-            <ChevronLeft className="w-3.5 h-3.5" />
-          </button>
-
+        <div className="flex items-center justify-center px-1">
           <div className="flex items-center gap-1.5" role="tablist" aria-label="Spotlight selector">
             {Array.from({ length: visibleDots }).map((_, idx) => {
               const active = selectedIdx % visibleDots === idx;
@@ -383,15 +370,6 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
               );
             })}
           </div>
-
-          <button
-            type="button"
-            onClick={() => setSelectedIdx(prev => (prev + 1) % fixtures.length)}
-            aria-label="Next trending match"
-            className="w-6 h-6 rounded-full bg-white border border-[#ECEEF2] text-[#7A7F87] hover:text-[#111214] flex items-center justify-center cursor-pointer"
-          >
-            <ChevronRight className="w-3.5 h-3.5" />
-          </button>
         </div>
       )}
     </div>

@@ -268,8 +268,8 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
               </div>
             </div>
 
-            <span className="w-6 h-6 rounded-full bg-[#F6F7F9] border border-[#ECEEF2] flex items-center justify-center text-xs shrink-0">
-              ⚽
+            <span className="w-6 h-6 rounded-full bg-[#F6F7F9] border border-[#ECEEF2] flex items-center justify-center shrink-0">
+              <BarChart3 className="w-3.5 h-3.5 text-[#111214]" />
             </span>
 
             <div className="text-left space-y-0.5 text-[#7A7F87] truncate">

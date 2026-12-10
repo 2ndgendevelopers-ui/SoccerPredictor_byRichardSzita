@@ -97,20 +97,26 @@ async function fetchEspnJson(url: string): Promise<EspnScoreboardResponse> {
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    const timeout = setTimeout(() => controller.abort(), 4000);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
         headers: { 'User-Agent': 'SoccerPredictor-SoccerData/2.5' },
       });
       if (!res.ok) {
-        throw new Error(`ESPN API HTTP ${res.status}`);
+        const err = new Error(`ESPN API HTTP ${res.status}`) as Error & { status?: number };
+        err.status = res.status;
+        throw err;
       }
       return (await res.json()) as EspnScoreboardResponse;
     } catch (err) {
       lastError = err;
+      const status = (err as { status?: number })?.status;
+      if (status && status >= 400 && status < 500) {
+        break;
+      }
       if (attempt === 0) {
-        await new Promise(resolve => setTimeout(resolve, 250));
+        await new Promise(resolve => setTimeout(resolve, 200));
       }
     } finally {
       clearTimeout(timeout);
@@ -151,7 +157,7 @@ export async function fetchEspnUpcomingFixtures(
 
   collect(parseEventsFromResponse(initialData, league.displayName, league.key));
 
-  // Query today's date (covering western timezones up to -10h) + up to 4 upcoming matchday dates
+  // Query today's date (covering western timezones up to -10h) + up to 2 upcoming matchday dates
   const calendar = initialData.leagues?.[0]?.calendar ?? [];
   const todayUtc = new Date().toISOString().slice(0, 10);
   const localBufferDate = new Date(Date.now() - 10 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -161,7 +167,7 @@ export async function fetchEspnUpcomingFixtures(
     if (day >= localBufferDate) {
       dateSet.add(day);
     }
-    if (dateSet.size >= 6) break;
+    if (dateSet.size >= 4) break;
   }
 
   const dateRequests = Array.from(dateSet).map(async d => {

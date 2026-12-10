@@ -11,7 +11,7 @@ import {
 import { DuelShowcaseSkeleton } from './SkeletonLoaders';
 
 export const MASCOT_ICON_SRC =
-  '/assets/aistudio/Mascot_App_Icon_by_Dmitri_Litvinov_on_Dribbble_656e9a19.jpeg';
+  '/assets/aistudio/___1__af21df2d.jpeg';
 
 interface MascotIconProps {
   size?: 'sm' | 'md' | 'lg';
@@ -24,13 +24,13 @@ export const MascotIcon: React.FC<MascotIconProps> = ({ size = 'md', className =
 
   return (
     <div
-      className={`${dims} overflow-hidden bg-[#EDEDED] border border-white/15 shrink-0 relative select-none ${className}`}
+      className={`${dims} overflow-hidden bg-black border border-white/15 shrink-0 relative select-none ${className}`}
     >
       <img
         src={MASCOT_ICON_SRC}
-        alt="App Mascot Icon"
+        alt="kickedge icon"
         loading="eager"
-        className="w-full h-full object-cover scale-[1.48]"
+        className="w-full h-full object-cover scale-[1.35]"
         referrerPolicy="no-referrer"
       />
     </div>

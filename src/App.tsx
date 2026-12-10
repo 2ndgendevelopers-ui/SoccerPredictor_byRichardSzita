@@ -35,9 +35,6 @@ const BetSlipAnalyzer = lazy(() =>
 const PlatformTracker = lazy(() =>
   import('./components/PlatformTracker').then(m => ({ default: m.PlatformTracker }))
 );
-const SoccerDataHub = lazy(() =>
-  import('./components/SoccerDataHub').then(m => ({ default: m.SoccerDataHub }))
-);
 const MatchMarketsModal = lazy(() =>
   import('./components/MatchMarketsModal').then(m => ({ default: m.MatchMarketsModal }))
 );
@@ -332,6 +329,39 @@ export default function App() {
       .sort((a, b) => b.matchesCount - a.matchesCount);
   }, [dashboardMatches]);
 
+  const fetchWithTimeout = useCallback(
+    async (input: RequestInfo | URL, init?: RequestInit, timeoutMs = 6500): Promise<Response> => {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        return await fetch(input, { ...init, signal: controller.signal });
+      } finally {
+        clearTimeout(timer);
+      }
+    },
+    []
+  );
+
+  const mergeServerTrackerLedger = useCallback(
+    (serverLedger: TrackerLedger, currentMatches: Match[]) => {
+      setTrackerLedger(prev => {
+        const slipMap = new Map<string, (typeof prev.slips)[number]>();
+        for (const s of prev.slips || []) {
+          slipMap.set(s.id, s);
+        }
+        for (const s of serverLedger.slips || []) {
+          slipMap.set(s.id, s);
+        }
+        const merged: TrackerLedger = {
+          ...serverLedger,
+          slips: Array.from(slipMap.values()),
+        };
+        return currentMatches.length > 0 ? reconcileTrackerLedger(merged, currentMatches) : merged;
+      });
+    },
+    []
+  );
+
   const refreshFromServer = useCallback(async (onlyActive = false) => {
     try {
       const todayStr = getTodayIsoDate();
@@ -340,9 +370,9 @@ export default function App() {
         : '/api/matches?limit=2500';
 
       const [mRes, tRes, trkRes] = await Promise.all([
-        fetch(matchesUrl),
-        onlyActive ? Promise.resolve(null) : fetch('/api/teams'),
-        fetch(`/api/tracker?clientDate=${encodeURIComponent(todayStr)}`),
+        fetchWithTimeout(matchesUrl, undefined, 7000),
+        onlyActive ? Promise.resolve(null) : fetchWithTimeout('/api/teams', undefined, 7000),
+        fetchWithTimeout(`/api/tracker?clientDate=${encodeURIComponent(todayStr)}`, undefined, 7000),
       ]);
 
       let loadedMatches: Match[] = [];
@@ -362,14 +392,14 @@ export default function App() {
       if (trkRes.ok) {
         const trkData = (await trkRes.json()) as TrackerLedger;
         if (trkData && Array.isArray(trkData.picks)) {
-          setTrackerLedger(trkData);
+          mergeServerTrackerLedger(trkData, loadedMatches);
         }
       }
       return loadedMatches;
     } catch {
       return [];
     }
-  }, []);
+  }, [fetchWithTimeout, mergeServerTrackerLedger]);
 
   const hasHydratedFullArchiveRef = useRef(false);
   const isSyncingLiveRef = useRef(false);
@@ -379,42 +409,49 @@ export default function App() {
     isSyncingLiveRef.current = true;
     setIsSyncingLive(true);
     try {
-      const res = await fetch('/api/soccerdata/sync', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          leagues: [
-            'ENG-Premier League',
-            'ESP-La Liga',
-            'ITA-Serie A',
-            'GER-Bundesliga',
-            'FRA-Ligue 1',
-          ],
-          season: '2627',
-          noCache: forceNoCache,
-          mergeWithArchive: true,
-        }),
-      });
+      const res = await fetchWithTimeout(
+        '/api/soccerdata/sync',
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            leagues: [
+              'ENG-Premier League',
+              'ESP-La Liga',
+              'ITA-Serie A',
+              'GER-Bundesliga',
+              'FRA-Ligue 1',
+            ],
+            season: '2627',
+            noCache: forceNoCache,
+            mergeWithArchive: true,
+          }),
+        },
+        9500
+      );
       if (res.ok) {
         const data = (await res.json()) as SoccerDataSyncResult & { tracker?: TrackerLedger };
         setLastSync(data);
-        if (Array.isArray(data.matches) && data.matches.length > 0) {
-          setMatches(data.matches);
+        const nextMatches = Array.isArray(data.matches) ? data.matches : [];
+        if (nextMatches.length > 0) {
+          setMatches(nextMatches);
         }
         if (Array.isArray(data.teams) && data.teams.length > 0) {
           setTeams(data.teams);
         }
         if (data.tracker) {
-          setTrackerLedger(data.tracker);
-        } else if (Array.isArray(data.matches)) {
-          setTrackerLedger(prev => reconcileTrackerLedger(prev, data.matches));
+          mergeServerTrackerLedger(data.tracker, nextMatches);
+        } else if (nextMatches.length > 0) {
+          setTrackerLedger(prev => reconcileTrackerLedger(prev, nextMatches));
         }
       }
+    } catch {
+      // Non-fatal: app stays functional with bundled archive & cached fixtures
     } finally {
       isSyncingLiveRef.current = false;
       setIsSyncingLive(false);
     }
-  }, []);
+  }, [fetchWithTimeout, mergeServerTrackerLedger]);
 
   useEffect(() => {
     let cancelled = false;
@@ -433,7 +470,7 @@ export default function App() {
             img.src = src;
           })
       );
-      const cap = new Promise<void>(resolve => setTimeout(resolve, 2500));
+      const cap = new Promise<void>(resolve => setTimeout(resolve, 1800));
       return Promise.race([Promise.all(loaders).then(() => undefined), cap]);
     };
 
@@ -441,7 +478,7 @@ export default function App() {
       try {
         const [loadedMatches, posterRes] = await Promise.all([
           refreshFromServer(false),
-          fetch('/api/posters/upcoming')
+          fetchWithTimeout('/api/posters/upcoming', undefined, 6000)
             .then(r => (r.ok ? r.json() : null))
             .catch(() => null),
         ]);
@@ -449,22 +486,8 @@ export default function App() {
         if (cancelled) return;
         hasHydratedFullArchiveRef.current = true;
 
-        let initialPosters: PosterFixture[] =
+        const initialPosters: PosterFixture[] =
           posterRes && Array.isArray(posterRes.fixtures) ? posterRes.fixtures : [];
-
-        const hasTodayOrFuture = loadedMatches.some(m => m.date >= todayStr);
-        if (!hasTodayOrFuture) {
-          await handleSyncLive(false);
-          if (cancelled) return;
-          if (initialPosters.length === 0) {
-            const retryPoster = await fetch('/api/posters/upcoming')
-              .then(r => (r.ok ? r.json() : null))
-              .catch(() => null);
-            if (!cancelled && retryPoster && Array.isArray(retryPoster.fixtures)) {
-              initialPosters = retryPoster.fixtures;
-            }
-          }
-        }
 
         if (initialPosters.length > 0) {
           setPosterFixtures(initialPosters);
@@ -476,6 +499,25 @@ export default function App() {
           firstPoster?.homeTeam?.crest || '',
           firstPoster?.awayTeam?.crest || '',
         ]);
+
+        const hasTodayOrFuture = loadedMatches.some(m => m.date >= todayStr);
+        if (!hasTodayOrFuture) {
+          // Run live sync with a short 2.5s splash grace cap so Vercel cold starts never hang the UI
+          const syncPromise = handleSyncLive(false).then(async () => {
+            if (!cancelled && initialPosters.length === 0) {
+              const retryPoster = await fetchWithTimeout('/api/posters/upcoming', undefined, 5000)
+                .then(r => (r.ok ? r.json() : null))
+                .catch(() => null);
+              if (!cancelled && retryPoster && Array.isArray(retryPoster.fixtures) && retryPoster.fixtures.length > 0) {
+                setPosterFixtures(retryPoster.fixtures);
+              }
+            }
+          });
+          await Promise.race([
+            syncPromise,
+            new Promise<void>(resolve => setTimeout(resolve, 2500)),
+          ]);
+        }
       } finally {
         if (!cancelled) {
           setIsInitialLoading(false);
@@ -488,22 +530,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [refreshFromServer, handleSyncLive]);
-
-  const handleSyncComplete = (result: SoccerDataSyncResult & { tracker?: TrackerLedger }) => {
-    setLastSync(result);
-    if (Array.isArray(result.matches) && result.matches.length > 0) {
-      setMatches(result.matches);
-    }
-    if (Array.isArray(result.teams) && result.teams.length > 0) {
-      setTeams(result.teams);
-    }
-    if (result.tracker) {
-      setTrackerLedger(result.tracker);
-    } else if (Array.isArray(result.matches)) {
-      setTrackerLedger(prev => reconcileTrackerLedger(prev, result.matches));
-    }
-  };
+  }, [refreshFromServer, handleSyncLive, fetchWithTimeout]);
 
   const lastTrackerAutoSyncRef = useRef<number>(0);
   useEffect(() => {
@@ -524,12 +551,6 @@ export default function App() {
       void refreshFromServer(false);
     }
   }, [activeTab, refreshFromServer]);
-
-  const handleResetArchive = (resetMatches: Match[], resetTeams: Team[]) => {
-    setLastSync(null);
-    setMatches(resetMatches);
-    setTeams(resetTeams);
-  };
 
   const handleToggleLeg = (leg: SlipLeg) => {
     setSlipLegs(prev => {
@@ -644,7 +665,7 @@ export default function App() {
       <div
         className="relative min-h-screen bg-[#05080B] text-white flex flex-col items-center justify-center px-6 font-sans overflow-hidden"
         aria-busy="true"
-        aria-label="Loading Soccer Predictor"
+        aria-label="Loading kickedge"
       >
         <img
           src="/assets/aistudio/splash_bg.jpeg"
@@ -658,17 +679,20 @@ export default function App() {
           aria-hidden="true"
         />
         <div className="relative z-10 flex flex-col items-center text-center gap-5 max-w-sm">
-          <MascotIcon size="lg" className="shadow-2xl" />
+          <div className="relative flex items-center justify-center">
+            <span
+              className="absolute inset-0 rounded-2xl border border-[#D6FA3B]/60 animate-logo-ripple pointer-events-none"
+              aria-hidden="true"
+            />
+            <MascotIcon size="lg" className="relative z-10 shadow-2xl animate-logo-pulse border-[#D6FA3B]/35" />
+          </div>
           <div className="space-y-1.5">
             <h1 className="font-sport text-2xl font-bold tracking-tight text-white drop-shadow-[0_2px_10px_rgba(0,0,0,0.85)]">
-              Soccer Predictor
+              kickedge
             </h1>
             <p className="text-xs text-[#E2E8F0] drop-shadow-[0_1px_6px_rgba(0,0,0,0.85)]">
               Loading matches, odds, and predictions...
             </p>
-          </div>
-          <div className="w-48 h-1.5 rounded-full bg-[#0E1A24]/90 border border-white/25 overflow-hidden">
-            <div className="h-full w-full skeleton-shimmer-dark" />
           </div>
         </div>
       </div>
@@ -782,16 +806,6 @@ export default function App() {
               onOpenMatchesTab={() => setActiveTab('matches')}
             />
           )}
-
-          {activeTab === 'soccerdata' && (
-            <SoccerDataHub
-              matches={frontendMatches}
-              lastSync={lastSync}
-              onSyncComplete={handleSyncComplete}
-              onResetArchive={handleResetArchive}
-              onOpenMatch={setGlobalExpandedMatch}
-            />
-          )}
         </Suspense>
       </main>
 
@@ -799,7 +813,7 @@ export default function App() {
         <footer className="border-t border-[#ECEEF2] bg-white mt-8">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#7A7F87]">
             <div className="flex items-center gap-2">
-              <span className="font-semibold text-[#111214]">Soccer Predictor</span>
+              <span className="font-semibold text-[#111214]">kickedge</span>
               <span aria-hidden="true">·</span>
               <span>Matchday Intelligence</span>
             </div>

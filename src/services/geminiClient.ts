@@ -2,7 +2,7 @@ import { GoogleGenAI } from '@google/genai';
 
 export const DEFAULT_GEMINI_MODEL_CHAIN = [
   'gemini-4-hydrogen',
-  'gemini-3.1-flash-lite',
+  'gemini-3.5-flash-lite',
 ] as const;
 
 let roundRobinIndex = 0;
@@ -160,7 +160,7 @@ export async function runWithGeminiFallback<T>(
   const allKeys = getAvailableKeys();
   if (allKeys.length === 0) {
     const err = new Error(
-      'GEMINI_API_KEY or GEMINI_API_KEY_2 is not configured on the server. Add a valid key in Settings > Secrets.'
+      'GEMINI_API_KEY is not configured on the server. Add GEMINI_API_KEY in your environment variables to enable AI Slip Scanning and Analyst Briefs.'
     ) as Error & { statusCode?: number };
     err.statusCode = 503;
     throw err;
@@ -250,14 +250,20 @@ export async function runWithGeminiFallback<T>(
       }
     }
 
-    if (!shouldTryNextModel && lastError && !isTransientGeminiError(lastError)) {
+    const lastStatus = getGeminiErrorStatus(lastError);
+    const isModelUnavailable = lastStatus === 404;
+    if (isModelUnavailable && mIdx < models.length - 1) {
+      shouldTryNextModel = true;
+    }
+
+    if (!shouldTryNextModel && lastError && !isTransientGeminiError(lastError) && !isModelUnavailable) {
       break;
     }
   }
 
   if (allInvalidKeyErrors || isInvalidApiKeyError(lastError)) {
     const err = new Error(
-      'Configured Gemini API key is invalid or unauthorized. Please check GEMINI_API_KEY / GEMINI_API_KEY_2 in Settings > Secrets.'
+      'Configured Gemini API key is invalid or unauthorized. Please check GEMINI_API_KEY in your server environment variables.'
     ) as Error & { statusCode?: number };
     err.statusCode = 503;
     throw err;

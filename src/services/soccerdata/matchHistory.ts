@@ -94,7 +94,7 @@ export async function fetchMatchHistory(
   let lastError: unknown;
   for (let attempt = 0; attempt < 2; attempt++) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const timeout = setTimeout(() => controller.abort(), 4500);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
@@ -103,15 +103,21 @@ export async function fetchMatchHistory(
         },
       });
       if (!res.ok) {
-        throw new Error(`Football-Data.co.uk HTTP ${res.status} for ${league.key} (${season})`);
+        const err = new Error(`Football-Data.co.uk HTTP ${res.status} for ${league.key} (${season})`) as Error & { status?: number };
+        err.status = res.status;
+        throw err;
       }
       csvText = await res.text();
       lastError = undefined;
       break;
     } catch (err) {
       lastError = err;
+      const status = (err as { status?: number })?.status;
+      if (status && status >= 400 && status < 500) {
+        break;
+      }
       if (attempt === 0) {
-        await new Promise(resolve => setTimeout(resolve, 250));
+        await new Promise(resolve => setTimeout(resolve, 200));
       }
     } finally {
       clearTimeout(timeout);

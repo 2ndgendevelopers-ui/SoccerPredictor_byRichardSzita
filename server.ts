@@ -850,7 +850,14 @@ app.post('/api/soccerdata/sync', async (req, res) => {
 });
 
 // Prediction History (Won & Lost settled games + pending upcoming predictions)
-app.get('/api/tracker', (_req, res) => {
+app.get('/api/tracker', (req, res) => {
+  const clientDate =
+    typeof req.query.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.query.clientDate)
+      ? req.query.clientDate
+      : undefined;
+  if (clientDate && trackerLedger.slips.length === 0 && trackerLedger.startDate !== clientDate) {
+    trackerLedger = createEmptyLedger(clientDate);
+  }
   trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
@@ -1008,7 +1015,7 @@ async function startServer() {
   }
 
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Soccer Predictor server running at http://0.0.0.0:${PORT}`);
+    console.log(`kickedge server running at http://0.0.0.0:${PORT}`);
     void warmupTodayFixtures();
   });
 }

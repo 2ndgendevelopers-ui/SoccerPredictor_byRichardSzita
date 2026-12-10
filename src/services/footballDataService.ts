@@ -6,10 +6,11 @@ import { getTeamCrestUrl, getTeamShortCode, getLeagueLogoUrl } from '../utils/te
 import { fetchEspnUpcomingFixtures } from './soccerdata/espn.ts';
 import { standardizeTeamName } from './soccerdata/config.ts';
 
+const BUNDLED_CACHE_FILE = path.join(process.cwd(), 'src/data/football_data_posters_cache.json');
 const CACHE_FILE =
   process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_VERSION
     ? path.join('/tmp', 'football_data_posters_cache.json')
-    : path.join(process.cwd(), 'src/data/football_data_posters_cache.json');
+    : BUNDLED_CACHE_FILE;
 const CACHE_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours caching to protect free-tier rate limits
 
 // Known stadium / venue database for marquee European clubs
@@ -91,21 +92,24 @@ export async function fetchUpcomingPosterFixtures(options: {
       };
     }
 
-    try {
-      if (fs.existsSync(CACHE_FILE)) {
-        const raw = fs.readFileSync(CACHE_FILE, 'utf-8');
-        const parsed = JSON.parse(raw) as CacheStructure;
-        if (parsed && parsed.timestamp && now - parsed.timestamp < CACHE_TTL_MS && Array.isArray(parsed.fixtures) && parsed.fixtures.length > 0) {
-          memoryCache = parsed;
-          return {
-            fixtures: parsed.fixtures,
-            fromCache: true,
-            cacheAgeHours: Math.round(((now - parsed.timestamp) / (1000 * 60 * 60)) * 10) / 10,
-          };
+    const cachePaths = CACHE_FILE === BUNDLED_CACHE_FILE ? [CACHE_FILE] : [CACHE_FILE, BUNDLED_CACHE_FILE];
+    for (const filePath of cachePaths) {
+      try {
+        if (fs.existsSync(filePath)) {
+          const raw = fs.readFileSync(filePath, 'utf-8');
+          const parsed = JSON.parse(raw) as CacheStructure;
+          if (parsed && parsed.timestamp && now - parsed.timestamp < CACHE_TTL_MS && Array.isArray(parsed.fixtures) && parsed.fixtures.length > 0) {
+            memoryCache = parsed;
+            return {
+              fixtures: parsed.fixtures,
+              fromCache: true,
+              cacheAgeHours: Math.round(((now - parsed.timestamp) / (1000 * 60 * 60)) * 10) / 10,
+            };
+          }
         }
+      } catch (err) {
+        console.warn('Failed to read poster cache file:', err);
       }
-    } catch (err) {
-      console.warn('Failed to read poster cache file:', err);
     }
   }
 
@@ -123,6 +127,7 @@ export async function fetchUpcomingPosterFixtures(options: {
         headers: {
           'X-Auth-Token': footballDataToken,
         },
+        signal: AbortSignal.timeout(4500),
       });
 
       if (res.ok) {

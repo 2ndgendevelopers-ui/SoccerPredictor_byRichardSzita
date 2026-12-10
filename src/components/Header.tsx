@@ -6,12 +6,10 @@ import {
   Star,
   Home,
   Search,
-  Plus,
   Receipt,
   Link2,
   ScanSearch,
   Wallet,
-  Database,
 } from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { MascotIcon } from './SportsVisuals';
@@ -20,7 +18,6 @@ export type AppTab =
   | 'matches'
   | 'tracker'
   | 'analyzer'
-  | 'soccerdata'
   | 'slip'
   | 'staking';
 
@@ -38,25 +35,6 @@ interface HeaderProps {
   onFocusSearch?: () => void;
 }
 
-function readActiveStakingBankroll(): number {
-  try {
-    const rawPlans = localStorage.getItem('soccer_predictor_staking_plans_v1');
-    const activeId = localStorage.getItem('soccer_predictor_active_staking_plan_id_v1');
-    if (rawPlans) {
-      const parsed = JSON.parse(rawPlans) as Array<{ id?: string; startingStake?: number }>;
-      if (Array.isArray(parsed) && parsed.length > 0) {
-        const active = parsed.find(p => p.id === activeId) || parsed[0];
-        if (active && typeof active.startingStake === 'number' && Number.isFinite(active.startingStake)) {
-          return active.startingStake;
-        }
-      }
-    }
-  } catch {
-    // ignore storage errors
-  }
-  return 50;
-}
-
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
   setActiveTab,
@@ -68,11 +46,7 @@ export const Header: React.FC<HeaderProps> = ({
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
-  const [activeStake, setActiveStake] = useState<number>(() => readActiveStakingBankroll());
-
-  useEffect(() => {
-    setActiveStake(readActiveStakingBankroll());
-  }, [activeTab]);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -100,10 +74,19 @@ export const Header: React.FC<HeaderProps> = ({
 
   const handleLogin = async () => {
     setIsLoggingIn(true);
+    setAuthError(null);
     try {
       const { loginWithGoogle } = await import('../services/firebase');
       await loginWithGoogle();
-    } catch (err) {
+    } catch (err: unknown) {
+      const code = (err as { code?: string })?.code || '';
+      if (code === 'auth/unauthorized-domain') {
+        setAuthError('Add this domain in Firebase Auth → Authorized Domains.');
+      } else if (code === 'auth/popup-blocked') {
+        setAuthError('Allow popups in your browser to sign in with Google.');
+      } else if (code !== 'auth/popup-closed-by-user') {
+        setAuthError('Google sign-in unavailable right now.');
+      }
       console.error('Google login error:', err);
     } finally {
       setIsLoggingIn(false);
@@ -137,7 +120,6 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'tracker', label: 'Performance', mobileLabel: 'Stats', icon: Link2 },
     { id: 'analyzer', label: 'Analyzer', mobileLabel: 'Scan', icon: ScanSearch },
     { id: 'staking', label: 'Staking', mobileLabel: 'Stake', icon: Wallet },
-    { id: 'soccerdata', label: 'Data Hub', mobileLabel: 'Data', icon: Database },
   ];
 
   // Mobile Layout: Exact Image Top Bar (Bankroll + Lime '+' on Left, Badge & Search & Account Icons on Right)
@@ -147,7 +129,7 @@ export const Header: React.FC<HeaderProps> = ({
       <>
         <header className="sticky top-0 z-40 bg-[#F6F7F9]/95 backdrop-blur-md">
           <div className="px-4 h-14 flex items-center justify-between gap-2">
-            {/* Left: Brand Tap + Bankroll Pill with Electric-Lime '+' (Matches Screen 1/2/3 Top-Left) */}
+            {/* Left: Brand Tap */}
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
@@ -156,20 +138,6 @@ export const Header: React.FC<HeaderProps> = ({
                 className="shrink-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[#111214]"
               >
                 <MascotIcon size="sm" className="border-[#ECEEF2] shadow-xs" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab('staking')}
-                title="Open Staking Plan"
-                className="flat-press inline-flex items-center gap-2 bg-white border border-[#ECEEF2] rounded-full pl-3 pr-1 py-1 shadow-[0_2px_10px_rgba(17,18,20,0.04)] cursor-pointer shrink-0"
-              >
-                <span className="font-mono text-xs font-extrabold text-[#111214] tabular-nums">
-                  K{activeStake}
-                </span>
-                <span className="w-5 h-5 rounded-full bg-[#D6FA3B] text-[#111214] flex items-center justify-center">
-                  <Plus className="w-3 h-3 stroke-[2.75]" />
-                </span>
               </button>
             </div>
 
@@ -236,6 +204,18 @@ export const Header: React.FC<HeaderProps> = ({
               )}
             </div>
           </div>
+          {authError && (
+            <div className="max-w-md mx-auto mt-1.5 flex items-center justify-between gap-2 bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[11px] font-medium px-3 py-1.5 rounded-xl">
+              <span>{authError}</span>
+              <button
+                type="button"
+                onClick={() => setAuthError(null)}
+                className="font-bold underline cursor-pointer shrink-0"
+              >
+                Dismiss
+              </button>
+            </div>
+          )}
         </header>
 
         {/* Floating Obsidian Capsule Bottom Dock (Exact Screen 1 & Screen 3 Dock) */}
@@ -285,7 +265,7 @@ export const Header: React.FC<HeaderProps> = ({
   return (
     <header className="border-b border-[#ECEEF2] bg-[#F6F7F9]/95 backdrop-blur-md sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        {/* Left: Mascot + Brand Wordmark + Bankroll '+' Pill */}
+        {/* Left: Mascot + Brand Wordmark */}
         <div className="flex items-center gap-3 shrink-0">
           <button
             type="button"
@@ -294,21 +274,7 @@ export const Header: React.FC<HeaderProps> = ({
           >
             <MascotIcon size="sm" className="border-[#ECEEF2] shadow-xs" />
             <span className="font-sport text-lg font-extrabold tracking-tight text-[#111214]">
-              Soccer Predictor
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('staking')}
-            title="Staking Bankroll & Target Plan"
-            className="flat-press hidden xl:inline-flex items-center gap-2 bg-white border border-[#ECEEF2] rounded-full pl-3 pr-1 py-1 shadow-xs cursor-pointer"
-          >
-            <span className="font-mono text-xs font-extrabold text-[#111214] tabular-nums">
-              K{activeStake}
-            </span>
-            <span className="w-5 h-5 rounded-full bg-[#D6FA3B] text-[#111214] flex items-center justify-center">
-              <Plus className="w-3 h-3 stroke-[2.75]" />
+              kickedge
             </span>
           </button>
         </div>
@@ -419,6 +385,20 @@ export const Header: React.FC<HeaderProps> = ({
           )}
         </div>
       </div>
+      {authError && (
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-2">
+          <div className="flex items-center justify-between gap-2 bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-xs font-medium px-3 py-1.5 rounded-xl">
+            <span>{authError}</span>
+            <button
+              type="button"
+              onClick={() => setAuthError(null)}
+              className="text-[11px] font-bold underline cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
     </header>
   );
 };

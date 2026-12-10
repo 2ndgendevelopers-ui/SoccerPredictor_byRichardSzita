@@ -368,7 +368,7 @@ export async function evaluateMissingLegsWithGemini(
   }
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  return mapWithConcurrency(legs, 2, leg =>
+  return mapWithConcurrency(legs, 4, leg =>
     evaluateSingleMissingLegWithSearch(leg, todayStr)
   );
 }
@@ -568,7 +568,7 @@ export async function evaluateLiveContextWithGrounding(
   }
 
   const todayStr = new Date().toISOString().slice(0, 10);
-  return mapWithConcurrency(legs, 2, leg =>
+  return mapWithConcurrency(legs, 4, leg =>
     evaluateSingleMlLegWithGrounding(leg, todayStr)
   );
 }

@@ -18,7 +18,6 @@ import {
   Wand2,
   SlidersHorizontal,
   Smartphone,
-  Cpu,
   Globe,
   ExternalLink,
   RefreshCw,
@@ -49,8 +48,47 @@ interface BetSlipAnalyzerProps {
 
 type AnalyzerStep = 'UPLOAD' | 'CONFIRM' | 'REPORT';
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024;
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const TARGET_UPLOAD_BINARY_BYTES = 2.2 * 1024 * 1024; // Keeps JSON base64 payload comfortably under Vercel's 4.5MB limit
 const ALLOWED_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+function compressImageDataUrl(dataUrl: string, mimeType: string): Promise<{ dataUrl: string; mimeType: string; size: number }> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1800;
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const width = Math.max(1, Math.round((img.width || 1) * scale));
+      const height = Math.max(1, Math.round((img.height || 1) * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        reject(new Error('Canvas context unavailable'));
+        return;
+      }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+
+      const outMime = mimeType === 'image/webp' ? 'image/webp' : 'image/jpeg';
+      let quality = 0.88;
+      let outUrl = canvas.toDataURL(outMime, quality);
+      while (outUrl.length * 0.75 > TARGET_UPLOAD_BINARY_BYTES && quality > 0.5) {
+        quality -= 0.12;
+        outUrl = canvas.toDataURL(outMime, quality);
+      }
+
+      const base64Part = outUrl.split(',')[1] || '';
+      const approxBytes = Math.round((base64Part.length * 3) / 4);
+      resolve({ dataUrl: outUrl, mimeType: outMime, size: approxBytes });
+    };
+    img.onerror = () => reject(new Error('Failed to decode image for optimization'));
+    img.src = dataUrl;
+  });
+}
 
 const MARKET_PRESETS = [
   '1X2',
@@ -155,18 +193,35 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
     }
 
     if (file.size > MAX_FILE_BYTES) {
-      setErrorMsg(`Image size (${formatBytes(file.size)}) exceeds the 5MB upload limit.`);
+      setErrorMsg(`Image size (${formatBytes(file.size)}) exceeds the 10MB upload limit.`);
       return;
     }
 
     const reader = new FileReader();
-    reader.onload = () => {
+    reader.onload = async () => {
       if (typeof reader.result === 'string') {
+        const rawUrl = reader.result;
+        if (file.size > TARGET_UPLOAD_BINARY_BYTES) {
+          try {
+            const optimized = await compressImageDataUrl(rawUrl, normalizedType);
+            setSelectedFile({
+              name: file.name || 'bet-slip-screenshot.jpg',
+              mimeType: optimized.mimeType,
+              size: optimized.size,
+              dataUrl: optimized.dataUrl,
+            });
+            return;
+          } catch {
+            // Fall through to size error if browser compression fails
+            setErrorMsg(`Image size (${formatBytes(file.size)}) is too large to upload. Try a smaller screenshot.`);
+            return;
+          }
+        }
         setSelectedFile({
           name: file.name || 'bet-slip-screenshot.png',
           mimeType: normalizedType,
           size: file.size,
-          dataUrl: reader.result,
+          dataUrl: rawUrl,
         });
       }
     };
@@ -850,7 +905,11 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
       {/* ==================== STEP 1: UPLOAD SCREEN ==================== */}
       {step === 'UPLOAD' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-7 bg-white border border-[#EAECEF] rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+          <div
+            className={`${
+              isAnalyzingImage ? 'lg:col-span-7' : 'lg:col-span-12'
+            } bg-white border border-[#EAECEF] rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]`}
+          >
             <input
               ref={fileInputRef}
               type="file"
@@ -991,8 +1050,8 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             )}
           </div>
 
-          <div className="lg:col-span-5 space-y-4">
-            {isAnalyzingImage ? (
+          {isAnalyzingImage && (
+            <div className="lg:col-span-5 space-y-4">
               <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]" aria-busy="true">
                 <div className="flex items-center gap-2 text-xs font-bold text-[#111214]">
                   <ScanLine className="w-4 h-4 animate-pulse" />
@@ -1008,28 +1067,8 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   ))}
                 </div>
               </div>
-            ) : (
-              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-6 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
-                <div className="w-11 h-11 rounded-2xl bg-[#111214] flex items-center justify-center text-[#D6FA3B]">
-                  <Cpu className="w-5 h-5" />
-                </div>
-                <h3 className="font-sport text-lg font-extrabold text-[#111214]">
-                  Predictor ML + Gemini Hand-in-Hand
-                </h3>
-                <ol className="space-y-3 text-xs text-[#4B5563] leading-relaxed">
-                  <li>
-                    <strong className="text-[#111214]">1. Predictor ML First:</strong> Every fixture covered in our Poisson xG &amp; ELO database is scored strictly by our quantitative model.
-                  </li>
-                  <li>
-                    <strong className="text-[#111214]">2. Gemini for Off-Archive Games Only:</strong> Any cup or external league matches missing from the predictor are analyzed by Gemini AI to fill the gap.
-                  </li>
-                  <li>
-                    <strong className="text-[#111214]">3. Clear Pass or Better Slip:</strong> If both conclude your ticket has a high chance of winning, you get a Clear Pass. Otherwise, they work together to build a stronger replacement slip.
-                  </li>
-                </ol>
-              </div>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       )}
 
