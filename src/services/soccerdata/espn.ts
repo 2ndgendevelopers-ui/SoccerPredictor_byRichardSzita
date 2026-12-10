@@ -94,14 +94,17 @@ function parseEventsFromResponse(
 }
 
 async function fetchEspnJson(url: string): Promise<EspnScoreboardResponse> {
+  const isServerless = Boolean(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const maxAttempts = isServerless ? 1 : 2;
+  const timeoutMs = isServerless ? 3000 : 4000;
   let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4000);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
-        headers: { 'User-Agent': 'SoccerPredictor-SoccerData/2.5' },
+        headers: { 'User-Agent': 'kickedge-SoccerData/2.5' },
       });
       if (!res.ok) {
         const err = new Error(`ESPN API HTTP ${res.status}`) as Error & { status?: number };
@@ -115,7 +118,7 @@ async function fetchEspnJson(url: string): Promise<EspnScoreboardResponse> {
       if (status && status >= 400 && status < 500) {
         break;
       }
-      if (attempt === 0) {
+      if (attempt < maxAttempts - 1) {
         await new Promise(resolve => setTimeout(resolve, 200));
       }
     } finally {
@@ -157,7 +160,7 @@ export async function fetchEspnUpcomingFixtures(
 
   collect(parseEventsFromResponse(initialData, league.displayName, league.key));
 
-  // Query today's date (covering western timezones up to -10h) + up to 2 upcoming matchday dates
+  // Query today's date (covering western timezones up to -10h) + up to 1 upcoming matchday date
   const calendar = initialData.leagues?.[0]?.calendar ?? [];
   const todayUtc = new Date().toISOString().slice(0, 10);
   const localBufferDate = new Date(Date.now() - 10 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -167,7 +170,7 @@ export async function fetchEspnUpcomingFixtures(
     if (day >= localBufferDate) {
       dateSet.add(day);
     }
-    if (dateSet.size >= 4) break;
+    if (dateSet.size >= 3) break;
   }
 
   const dateRequests = Array.from(dateSet).map(async d => {

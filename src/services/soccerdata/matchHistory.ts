@@ -90,16 +90,19 @@ export async function fetchMatchHistory(
   }
 
   const url = `https://www.football-data.co.uk/mmz4281/${encodeURIComponent(season)}/${encodeURIComponent(league.MatchHistory)}.csv`;
+  const isServerless = Boolean(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const maxAttempts = isServerless ? 1 : 2;
+  const timeoutMs = isServerless ? 3500 : 4500;
   let csvText = '';
   let lastError: unknown;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4500);
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(url, {
         signal: controller.signal,
         headers: {
-          'User-Agent': 'SoccerPredictor-SoccerData/2.5',
+          'User-Agent': 'kickedge-SoccerData/2.5',
         },
       });
       if (!res.ok) {
@@ -116,7 +119,7 @@ export async function fetchMatchHistory(
       if (status && status >= 400 && status < 500) {
         break;
       }
-      if (attempt === 0) {
+      if (attempt < maxAttempts - 1) {
         await new Promise(resolve => setTimeout(resolve, 200));
       }
     } finally {

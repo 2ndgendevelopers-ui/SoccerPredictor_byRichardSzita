@@ -69,8 +69,9 @@ export async function syncSoccerData(options: {
   season: string;
   noCache?: boolean;
   seedTeams?: Team[];
+  includeHistory?: boolean;
 }): Promise<SoccerDataSyncResult> {
-  const { leagues, season, noCache = false, seedTeams = [] } = options;
+  const { leagues, season, noCache = false, seedTeams = [], includeHistory = true } = options;
 
   const targetLeagues = (leagues.length > 0 ? leagues : ['ENG-Premier League', 'ESP-La Liga', 'ITA-Serie A', 'GER-Bundesliga', 'FRA-Ligue 1'])
     .map(l => getLeagueEntry(l))
@@ -83,14 +84,19 @@ export async function syncSoccerData(options: {
   const allHistory: MatchHistoryRecord[] = [];
   const allUpcoming: EspnFixtureRecord[] = [];
 
-  await Promise.all(
+  const isServerless = Boolean(process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME);
+  const fetchBudgetMs = isServerless ? 5800 : 12000;
+
+  const fetchAll = Promise.all(
     targetLeagues.map(async leagueEntry => {
-      try {
-        const hist = await fetchMatchHistory(leagueEntry.key, season, noCache);
-        allHistory.push(...hist);
-      } catch (err: unknown) {
-        const msg = err instanceof Error ? err.message : String(err);
-        errors.push(`MatchHistory [${leagueEntry.key}]: ${msg}`);
+      if (includeHistory) {
+        try {
+          const hist = await fetchMatchHistory(leagueEntry.key, season, noCache);
+          allHistory.push(...hist);
+        } catch (err: unknown) {
+          const msg = err instanceof Error ? err.message : String(err);
+          errors.push(`MatchHistory [${leagueEntry.key}]: ${msg}`);
+        }
       }
 
       try {
@@ -102,6 +108,11 @@ export async function syncSoccerData(options: {
       }
     })
   );
+
+  await Promise.race([
+    fetchAll,
+    new Promise<void>(resolve => setTimeout(resolve, fetchBudgetMs)),
+  ]);
 
   // Sort historical & upcoming records deterministically so parallel network arrival order never alters IDs or stats
   allHistory.sort(

@@ -33,13 +33,13 @@ async function fetchEspnNewsPhotos(): Promise<PlayerDuelPhoto[]> {
   await Promise.all(
     ESPN_LEAGUE_FEEDS.map(async feed => {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
+      const timeout = setTimeout(() => controller.abort(), 3000);
       try {
         const res = await fetch(
           `https://site.api.espn.com/apis/site/v2/sports/soccer/${feed.slug}/news?limit=10`,
           {
             signal: controller.signal,
-            headers: { 'User-Agent': 'SoccerPredictor-MediaHub/2.0' },
+            headers: { 'User-Agent': 'kickedge-MediaHub/2.0' },
           }
         );
         if (!res.ok) return;
@@ -85,13 +85,13 @@ async function fetchEspnNewsPhotos(): Promise<PlayerDuelPhoto[]> {
 
 async function fetchWikimediaDuelPhotos(): Promise<PlayerDuelPhoto[]> {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 5000);
+  const timeout = setTimeout(() => controller.abort(), 3000);
   try {
     const url =
       'https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=%22association+football%22+match+OR+duel+OR+dribbling&gsrnamespace=6&gsrlimit=12&prop=imageinfo&iiprop=url|size|mime&iiurlwidth=1280&format=json';
     const res = await fetch(url, {
       signal: controller.signal,
-      headers: { 'User-Agent': 'SoccerPredictor-MediaHub/2.0' },
+      headers: { 'User-Agent': 'kickedge-MediaHub/2.0' },
     });
     if (!res.ok) return [];
     const data = (await res.json()) as {

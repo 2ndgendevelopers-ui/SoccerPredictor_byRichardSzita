@@ -227,40 +227,42 @@ function refreshTeamsMap(list: Team[]) {
   }
 }
 
-try {
-  if (fs.existsSync(matchesFilePath)) {
+if (Array.isArray(matchesStatic) && matchesStatic.length > 0) {
+  archiveMatches = matchesStatic as Match[];
+  activeMatches = [...archiveMatches];
+} else if (fs.existsSync(matchesFilePath)) {
+  try {
     archiveMatches = JSON.parse(fs.readFileSync(matchesFilePath, 'utf-8'));
     activeMatches = [...archiveMatches];
+  } catch (err) {
+    console.error('Failed to load initial match data:', err);
   }
-  if (fs.existsSync(teamsFilePath)) {
+}
+
+if (Array.isArray(teamsStatic) && teamsStatic.length > 0) {
+  archiveTeams = teamsStatic as Team[];
+  activeTeams = [...archiveTeams];
+  refreshTeamsMap(activeTeams);
+} else if (fs.existsSync(teamsFilePath)) {
+  try {
     archiveTeams = JSON.parse(fs.readFileSync(teamsFilePath, 'utf-8'));
     activeTeams = [...archiveTeams];
     refreshTeamsMap(activeTeams);
+  } catch (err) {
+    console.error('Failed to load initial team data:', err);
   }
+}
+
+try {
   if (fs.existsSync(trackerFilePath)) {
     const rawLedger = JSON.parse(fs.readFileSync(trackerFilePath, 'utf-8')) as TrackerLedger;
     trackerLedger = reconcileTrackerLedger(rawLedger, activeMatches);
-    saveTrackerLedger(trackerLedger);
   } else {
     trackerLedger = reconcileTrackerLedger(createEmptyLedger(), activeMatches);
     saveTrackerLedger(trackerLedger);
   }
 } catch (err) {
-  console.error('Failed to load initial match data:', err);
-}
-
-// Serverless fallback: if files were not accessible on disk, use bundled in-memory datasets
-if (archiveMatches.length === 0 && Array.isArray(matchesStatic) && matchesStatic.length > 0) {
-  archiveMatches = matchesStatic as Match[];
-  activeMatches = [...archiveMatches];
-}
-if (archiveTeams.length === 0 && Array.isArray(teamsStatic) && teamsStatic.length > 0) {
-  archiveTeams = teamsStatic as Team[];
-  activeTeams = [...archiveTeams];
-  refreshTeamsMap(activeTeams);
-}
-if ((!trackerLedger.picks || trackerLedger.picks.length === 0) && activeMatches.length > 0) {
-  trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
+  console.error('Failed to initialize tracker ledger:', err);
 }
 
 async function forwardToPythonML<T>(endpoint: string, payload: unknown): Promise<T | null> {
@@ -385,6 +387,7 @@ app.get('/api/teams', (req, res) => {
     result = result.filter(t => t.league === league);
   }
   result.sort((a, b) => b.elo - a.elo);
+  res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
   res.json(result);
 });
 
@@ -397,6 +400,9 @@ app.get('/api/posters/upcoming', async (req, res) => {
       teamsMap,
       forceRefresh,
     });
+    if (!forceRefresh) {
+      res.setHeader('Cache-Control', 'public, max-age=60, s-maxage=300, stale-while-revalidate=600');
+    }
     return res.json({
       status: 'success',
       count: data.fixtures.length,
@@ -415,6 +421,9 @@ app.get('/api/media/duel-photos', async (req, res) => {
   try {
     const forceRefresh = req.query.refresh === 'true';
     const result = await getCombinedDuelPhotos(forceRefresh);
+    if (!forceRefresh) {
+      res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=600, stale-while-revalidate=1200');
+    }
     return res.json({
       status: 'success',
       ...result,
@@ -753,8 +762,10 @@ async function executeCoalescedSync(options: {
   season: string;
   noCache: boolean;
   mergeWithArchive: boolean;
+  includeHistory?: boolean;
 }) {
-  const dedupKey = `${[...options.leagues].sort().join(',')}|${options.season}|${options.mergeWithArchive}`;
+  const includeHistory = options.includeHistory !== false;
+  const dedupKey = `${[...options.leagues].sort().join(',')}|${options.season}|${options.mergeWithArchive}|${includeHistory}`;
   const existingPromise = inFlightSyncs.get(dedupKey);
   if (existingPromise) {
     return existingPromise;
@@ -765,32 +776,57 @@ async function executeCoalescedSync(options: {
       leagues: options.leagues,
       season: options.season,
       noCache: options.noCache,
-      seedTeams: archiveTeams,
+      seedTeams: activeTeams.length > 0 ? activeTeams : archiveTeams,
+      includeHistory,
     });
 
     if (options.mergeWithArchive) {
-      const syncedLeagueNames = new Set(syncResult.matches.map(m => m.league));
-      // Preserve previously synced live matches for any league that errored out temporarily
-      const previousLiveRemainder = activeMatches.filter(
-        m => !syncedLeagueNames.has(m.league) && m.source?.startsWith('soccerdata:')
-      );
-      const coveredLeagues = new Set([
-        ...syncedLeagueNames,
-        ...previousLiveRemainder.map(m => m.league),
-      ]);
-      const archiveRemainder = archiveMatches.filter(m => !coveredLeagues.has(m.league));
-      activeMatches = [...syncResult.matches, ...previousLiveRemainder, ...archiveRemainder];
+      if (!includeHistory) {
+        // Fast live-only sync: merge fresh ESPN fixtures while keeping archive historical matches intact
+        const liveIds = new Set(syncResult.matches.map(m => m.id));
+        const liveMatchKeys = new Set(
+          syncResult.matches.map(m => `${m.date}|${m.homeTeam}|${m.awayTeam}`)
+        );
+        const existingRemainder = activeMatches.filter(
+          m =>
+            !liveIds.has(m.id) &&
+            !liveMatchKeys.has(`${m.date}|${m.homeTeam}|${m.awayTeam}`)
+        );
+        activeMatches = [...syncResult.matches, ...existingRemainder];
 
-      const liveTeamNames = new Set(syncResult.teams.map(t => t.name));
-      const previousTeamsRemainder = activeTeams.filter(t => !liveTeamNames.has(t.name));
-      const coveredTeamNames = new Set([
-        ...liveTeamNames,
-        ...previousTeamsRemainder.map(t => t.name),
-      ]);
-      const archiveTeamsRemainder = archiveTeams.filter(t => !coveredTeamNames.has(t.name));
-      activeTeams = [...syncResult.teams, ...previousTeamsRemainder, ...archiveTeamsRemainder].sort(
-        (a, b) => b.elo - a.elo
-      );
+        const baseTeamsMap = new Map<string, Team>();
+        for (const t of archiveTeams) baseTeamsMap.set(t.name, t);
+        for (const t of activeTeams) baseTeamsMap.set(t.name, t);
+        for (const t of syncResult.teams) {
+          if (!baseTeamsMap.has(t.name)) {
+            baseTeamsMap.set(t.name, t);
+          }
+        }
+        activeTeams = Array.from(baseTeamsMap.values()).sort((a, b) => b.elo - a.elo);
+      } else {
+        const syncedLeagueNames = new Set(syncResult.matches.map(m => m.league));
+        // Preserve previously synced live matches for any league that errored out temporarily
+        const previousLiveRemainder = activeMatches.filter(
+          m => !syncedLeagueNames.has(m.league) && m.source?.startsWith('soccerdata:')
+        );
+        const coveredLeagues = new Set([
+          ...syncedLeagueNames,
+          ...previousLiveRemainder.map(m => m.league),
+        ]);
+        const archiveRemainder = archiveMatches.filter(m => !coveredLeagues.has(m.league));
+        activeMatches = [...syncResult.matches, ...previousLiveRemainder, ...archiveRemainder];
+
+        const liveTeamNames = new Set(syncResult.teams.map(t => t.name));
+        const previousTeamsRemainder = activeTeams.filter(t => !liveTeamNames.has(t.name));
+        const coveredTeamNames = new Set([
+          ...liveTeamNames,
+          ...previousTeamsRemainder.map(t => t.name),
+        ]);
+        const archiveTeamsRemainder = archiveTeams.filter(t => !coveredTeamNames.has(t.name));
+        activeTeams = [...syncResult.teams, ...previousTeamsRemainder, ...archiveTeamsRemainder].sort(
+          (a, b) => b.elo - a.elo
+        );
+      }
     } else if (syncResult.matches.length > 0) {
       activeMatches = syncResult.matches;
       activeTeams = syncResult.teams;
@@ -822,18 +858,21 @@ app.post('/api/soccerdata/sync', async (req, res) => {
       season?: string;
       noCache?: boolean;
       mergeWithArchive?: boolean;
+      includeHistory?: boolean;
     };
 
     const leagues = Array.isArray(body.leagues) ? body.leagues : ['ENG-Premier League', 'ESP-La Liga', 'ITA-Serie A', 'GER-Bundesliga', 'FRA-Ligue 1'];
     const season = typeof body.season === 'string' && /^\d{4}$/.test(body.season) ? body.season : '2627';
     const noCache = Boolean(body.noCache);
     const mergeWithArchive = body.mergeWithArchive !== false;
+    const includeHistory = body.includeHistory !== false;
 
     const synced = await executeCoalescedSync({
       leagues,
       season,
       noCache,
       mergeWithArchive,
+      includeHistory,
     });
 
     return res.json({

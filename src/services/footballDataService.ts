@@ -58,6 +58,7 @@ interface CacheStructure {
 }
 
 let memoryCache: CacheStructure | null = null;
+let inFlightPosterPromise: Promise<{ fixtures: PosterFixture[]; fromCache: boolean; cacheAgeHours: number }> | null = null;
 
 function getKnownVenue(teamName: string): string {
   if (VENUE_LOOKUP[teamName]) return VENUE_LOOKUP[teamName];
@@ -75,6 +76,23 @@ function normalizeTeamName(raw: string): string {
 }
 
 export async function fetchUpcomingPosterFixtures(options: {
+  fallbackMatches: Match[];
+  teamsMap: Map<string, Team>;
+  forceRefresh?: boolean;
+}): Promise<{ fixtures: PosterFixture[]; fromCache: boolean; cacheAgeHours: number }> {
+  if (!options.forceRefresh && inFlightPosterPromise) {
+    return inFlightPosterPromise;
+  }
+  const run = fetchUpcomingPosterFixturesInternal(options).finally(() => {
+    inFlightPosterPromise = null;
+  });
+  if (!options.forceRefresh) {
+    inFlightPosterPromise = run;
+  }
+  return run;
+}
+
+async function fetchUpcomingPosterFixturesInternal(options: {
   fallbackMatches: Match[];
   teamsMap: Map<string, Team>;
   forceRefresh?: boolean;
@@ -127,7 +145,7 @@ export async function fetchUpcomingPosterFixtures(options: {
         headers: {
           'X-Auth-Token': footballDataToken,
         },
-        signal: AbortSignal.timeout(4500),
+        signal: AbortSignal.timeout(3500),
       });
 
       if (res.ok) {
@@ -250,11 +268,14 @@ export async function fetchUpcomingPosterFixtures(options: {
 
   if (upcomingLocal.length < 3) {
     try {
-      const espnResults = await Promise.all(
-        ['ENG-Premier League', 'ESP-La Liga', 'ITA-Serie A', 'GER-Bundesliga', 'FRA-Ligue 1'].map(
-          leagueKey => fetchEspnUpcomingFixtures(leagueKey, false).catch(() => [])
-        )
-      );
+      const espnResults = await Promise.race([
+        Promise.all(
+          ['ENG-Premier League', 'ESP-La Liga', 'ITA-Serie A', 'GER-Bundesliga', 'FRA-Ligue 1'].map(
+            leagueKey => fetchEspnUpcomingFixtures(leagueKey, false).catch(() => [])
+          )
+        ),
+        new Promise<never[]>((resolve) => setTimeout(() => resolve([]), 3500)),
+      ]);
       const espnUpcoming = espnResults
         .flat()
         .filter(f => f.state === 'pre' || f.state === 'in')

@@ -425,6 +425,7 @@ export default function App() {
             season: '2627',
             noCache: forceNoCache,
             mergeWithArchive: true,
+            includeHistory: forceNoCache,
           }),
         },
         9500
