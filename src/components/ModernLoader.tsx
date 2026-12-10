@@ -38,8 +38,8 @@ export const ModernLoader: React.FC<ModernLoaderProps> = ({
 
   if (compact) {
     return (
-      <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-[#0E1A24]/95 border border-[#1E2D3D] backdrop-blur-md shadow-xl">
-        <div className="w-8 h-8 rounded-full bg-white p-1 shadow-md border border-white shrink-0 flex items-center justify-center overflow-hidden">
+      <div className="flex items-center gap-3 px-4 py-2.5 rounded-2xl bg-white border border-[#EAECEF] shadow-md">
+        <div className="w-8 h-8 rounded-full bg-[#F4F5F7] p-1 border border-[#EAECEF] shrink-0 flex items-center justify-center overflow-hidden">
           <img
             src={PREMIER_LEAGUE_LOGO}
             alt="Premier League"
@@ -48,10 +48,10 @@ export const ModernLoader: React.FC<ModernLoaderProps> = ({
         </div>
 
         <div className="min-w-0 flex items-center gap-2">
-          <div className="bg-white px-3 py-1 rounded-xl border border-black/10 shadow-sm flex items-center justify-center scale-90 origin-left">
+          <div className="bg-[#111214] px-3 py-1 rounded-xl flex items-center justify-center scale-90 origin-left">
             <div className="loader" style={{ fontSize: '16px' }} />
           </div>
-          <span className="text-[11px] font-mono text-[#00B4F0] font-bold truncate hidden sm:inline-block">
+          <span className="text-[11px] font-mono text-[#111214] font-bold truncate hidden sm:inline-block">
             {messages[activeMsgIdx]}
           </span>
         </div>
@@ -60,26 +60,22 @@ export const ModernLoader: React.FC<ModernLoaderProps> = ({
   }
 
   return (
-    <div className="relative w-full min-h-[340px] rounded-[32px] overflow-hidden bg-[#0A1118] border border-[#1E2D3D] flex flex-col items-center justify-center p-8 text-center shadow-2xl">
-      {/* Background Cyber Pitch Grid & Atmospheric Glow */}
+    <div className="relative w-full min-h-[340px] rounded-[32px] overflow-hidden bg-white border border-[#EAECEF] flex flex-col items-center justify-center p-8 text-center shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+      {/* Subtle Light Dot Matrix */}
       <div
-        className="absolute inset-0 opacity-15 bg-[radial-gradient(#00B4F0_1px,transparent_1px)] [background-size:24px_24px]"
+        className="absolute inset-0 opacity-40 bg-[radial-gradient(#D1D5DB_1px,transparent_1px)] [background-size:24px_24px]"
         aria-hidden="true"
       />
       <div
-        className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 bg-[#00B4F0]/10 rounded-full blur-[90px] pointer-events-none"
-        aria-hidden="true"
-      />
-      <div
-        className="absolute bottom-0 inset-x-0 h-32 bg-gradient-to-t from-[#0A1118] to-transparent pointer-events-none"
+        className="absolute -top-24 left-1/2 -translate-x-1/2 w-96 h-48 bg-[#D6FA3B]/25 rounded-full blur-[90px] pointer-events-none"
         aria-hidden="true"
       />
 
       <div className="relative z-10 flex flex-col items-center justify-center gap-5 max-w-md">
         {/* Premier League Lion Logo Badge */}
         <div className="relative group">
-          <div className="absolute -inset-3 rounded-full bg-[#00B4F0]/25 blur-xl animate-pulse" />
-          <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white p-3.5 shadow-[0_0_40px_rgba(255,255,255,0.4)] border-2 border-white flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-105">
+          <div className="absolute -inset-3 rounded-full bg-[#D6FA3B]/40 blur-xl animate-pulse" />
+          <div className="relative w-24 h-24 sm:w-28 sm:h-28 rounded-full bg-white p-3.5 shadow-lg border-2 border-[#EAECEF] flex items-center justify-center overflow-hidden transition-transform duration-300 hover:scale-105">
             <img
               src={PREMIER_LEAGUE_LOGO}
               alt="Premier League Logo"
@@ -88,23 +84,23 @@ export const ModernLoader: React.FC<ModernLoaderProps> = ({
           </div>
         </div>
 
-        {/* User-Requested CSS Loading Animation Container */}
-        <div className="bg-white px-7 py-3 rounded-2xl shadow-[0_8px_30px_rgba(0,0,0,0.6)] border-2 border-white flex items-center justify-center">
+        {/* Loader Pill */}
+        <div className="bg-[#111214] px-7 py-3 rounded-2xl shadow-md flex items-center justify-center">
           <div className="loader" />
         </div>
 
         {/* Dynamic Status / Subtitle */}
         <div className="space-y-1.5 pt-1">
           {title && (
-            <h4 className="font-sport text-lg font-black text-white tracking-tight uppercase">
+            <h4 className="font-sport text-lg font-black text-[#111214] tracking-tight uppercase">
               {title}
             </h4>
           )}
-          <p className="text-xs font-mono font-bold text-[#00B4F0] tracking-wider transition-all duration-300">
-            {messages[activeMsgIdx] || subtitle || 'SYNCING LIVE TELEMETRY...'}
+          <p className="text-xs font-mono font-bold text-[#111214] tracking-wider transition-all duration-300">
+            {messages[activeMsgIdx] || subtitle || 'SYNCING LIVE DATA...'}
           </p>
           {subtitle && (
-            <p className="text-[11px] text-[#A1ADBD] max-w-xs mx-auto leading-relaxed">
+            <p className="text-[11px] text-[#7A7F87] max-w-xs mx-auto leading-relaxed">
               {subtitle}
             </p>
           )}

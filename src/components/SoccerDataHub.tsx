@@ -167,10 +167,10 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
 
   return (
     <div className="space-y-6 animate-flat-reveal">
-      <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-[28px] p-5 sm:p-6 space-y-5">
-        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-[#1E2D3D] pb-4">
+      <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 sm:p-6 space-y-5 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+        <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 border-b border-[#F0F1F4] pb-4">
           <div className="max-w-xl">
-            <p className="text-xs text-[#A1ADBD] leading-relaxed">
+            <p className="text-xs text-[#7A7F87] leading-relaxed">
               Pulls historical stats, xG, and bookmaker odds from open-matchday / Football-Data.co.uk and schedules from ESPN with standardized team mapping.
             </p>
           </div>
@@ -179,7 +179,7 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
             <select
               value={season}
               onChange={e => setSeason(e.target.value)}
-              className="px-3.5 py-2 bg-[#0E1A24] border border-[#1E2D3D] rounded-full text-xs text-white font-medium focus:outline-none focus:border-white"
+              className="px-3.5 py-2 bg-[#F4F5F7] border border-[#EAECEF] rounded-full text-xs text-[#111214] font-bold focus:outline-none focus:border-[#111214]"
             >
               <option value="2627">Season 2026–27</option>
               <option value="2526">Season 2025–26</option>
@@ -190,7 +190,7 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
               type="button"
               onClick={() => void handleSync()}
               disabled={isSyncing}
-              className="flat-press flex items-center gap-1.5 px-4 py-2 text-xs font-black bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] rounded-full cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="flat-press flex items-center gap-1.5 px-4 py-2 text-xs font-extrabold bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] rounded-full cursor-pointer whitespace-nowrap disabled:opacity-60"
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               <span>{isSyncing ? 'Syncing...' : 'Sync Live Data'}</span>
@@ -200,7 +200,7 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
               type="button"
               onClick={handleRunNightlyCalibration}
               disabled={isCalibrating}
-              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-[#0E1A24] hover:border-white text-[#00B4F0] border border-white/40 rounded-full cursor-pointer whitespace-nowrap disabled:opacity-60"
+              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-[#111214] hover:bg-[#232529] text-[#D6FA3B] rounded-full cursor-pointer whitespace-nowrap disabled:opacity-60"
             >
               <Activity className={`w-3.5 h-3.5 ${isCalibrating ? 'animate-pulse' : ''}`} />
               <span>{isCalibrating ? 'Calibrating...' : 'Calibration'}</span>
@@ -208,9 +208,9 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
 
             <button
               onClick={handleReset}
-              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0E1A24] hover:bg-white hover:text-[#05080B] text-white border border-[#1E2D3D] rounded-full cursor-pointer whitespace-nowrap"
+              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold bg-[#F4F5F7] hover:bg-[#EAECEF] text-[#111214] border border-[#EAECEF] rounded-full cursor-pointer whitespace-nowrap"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#7A7F87]" />
               <span>Archive</span>
             </button>
           </div>
@@ -218,10 +218,10 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
 
         <div className="space-y-2.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-[#A1ADBD] uppercase tracking-wider">
+            <span className="font-bold text-[#7A7F87] uppercase tracking-wider">
               Monitored Competitions
             </span>
-            <span className="font-mono text-[#00B4F0] tabular-nums">
+            <span className="font-mono font-bold text-[#111214] tabular-nums">
               {selectedLeagues.length} selected
             </span>
           </div>
@@ -238,8 +238,8 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
                   onClick={() => toggleLeague(l.key)}
                   className={`flat-press px-3.5 py-2.5 text-xs font-semibold rounded-2xl border cursor-pointer flex items-center justify-between gap-2 text-left transition-all ${
                     active
-                      ? 'bg-[#132230] text-white border-white/75 font-bold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]'
-                      : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D] hover:text-white hover:border-white/20'
+                      ? 'bg-[#111214] text-white border-[#111214] font-bold'
+                      : 'bg-[#F4F5F7] text-[#7A7F87] border-[#EAECEF] hover:text-[#111214]'
                   }`}
                 >
                   <span className="flex items-center gap-2 min-w-0">
@@ -248,9 +248,9 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
                   </span>
                   <span className="flex items-center gap-1.5 shrink-0">
                     {countryCode && (
-                      <span className="text-[10px] font-mono text-[#64748B]">{countryCode}</span>
+                      <span className={`text-[10px] font-mono ${active ? 'text-white/60' : 'text-[#9CA3AF]'}`}>{countryCode}</span>
                     )}
-                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[#00B4F0]" />}
+                    {active && <CheckCircle2 className="w-3.5 h-3.5 text-[#D6FA3B]" />}
                   </span>
                 </button>
               );
@@ -259,8 +259,8 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="p-3 bg-rose-950/50 border border-rose-500/40 rounded-2xl text-xs text-rose-300 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
+          <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl text-xs text-rose-700 font-medium flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
             <span>{errorMsg}</span>
           </div>
         )}
@@ -268,34 +268,34 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
         {(isSyncing || isCalibrating) && <DataHubSkeleton />}
 
         {nightlyCal && !isCalibrating && (
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-3 border-t border-[#1E2D3D] text-xs font-mono tabular-nums">
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-white/40">
-              <span className="text-[11px] text-[#A1ADBD] font-sans block">Calibration Engine</span>
-              <span className="text-xs font-bold text-[#00B4F0]">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-3 border-t border-[#F0F1F4] text-xs font-mono tabular-nums">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87] font-sans block">Calibration Engine</span>
+              <span className="text-xs font-bold text-[#111214]">
                 {nightlyCal.engineSource === 'python-fastapi' ? 'Python FastAPI' : 'TS Parity'} (ρ={nightlyCal.rho})
               </span>
             </div>
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-[#1E2D3D]">
-              <span className="text-[11px] text-[#A1ADBD] font-sans block">Brier Score</span>
-              <span className="font-sport text-xl font-extrabold text-[#00B4F0]">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87] font-sans block">Brier Score</span>
+              <span className="font-sport text-xl font-extrabold text-emerald-600">
                 {nightlyCal.brierScore.toFixed(4)}
               </span>
             </div>
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-[#1E2D3D]">
-              <span className="text-[11px] text-[#A1ADBD] font-sans block">Log Loss</span>
-              <span className="font-sport text-xl font-extrabold text-white">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87] font-sans block">Log Loss</span>
+              <span className="font-sport text-xl font-extrabold text-[#111214]">
                 {nightlyCal.logLoss.toFixed(4)}
               </span>
             </div>
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-[#1E2D3D]">
-              <span className="text-[11px] text-[#A1ADBD] font-sans block">Val 1X2 Acc</span>
-              <span className="font-sport text-xl font-extrabold text-white">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87] font-sans block">Val 1X2 Acc</span>
+              <span className="font-sport text-xl font-extrabold text-[#111214]">
                 {nightlyCal.accuracy1X2Pct}%
               </span>
             </div>
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-[#1E2D3D]">
-              <span className="text-[11px] text-[#A1ADBD] font-sans block">Cutoff Split</span>
-              <span className="text-xs font-bold text-white block mt-0.5">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87] font-sans block">Cutoff Split</span>
+              <span className="text-xs font-bold text-[#111214] block mt-0.5">
                 {nightlyCal.splitDate} ({nightlyCal.trainMatchesCount}→{nightlyCal.validationMatchesCount})
               </span>
             </div>
@@ -303,35 +303,35 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
         )}
 
         {lastSync && (
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-3 border-t border-[#1E2D3D]">
-            <div className="bg-[#0E1A24] border border-white/45 p-3.5 rounded-2xl">
-              <span className="text-[11px] font-medium text-[#A1ADBD]">Sync Status</span>
-              <div className="text-xs font-bold text-[#00B4F0] mt-1 flex items-center gap-1.5">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 pt-3 border-t border-[#F0F1F4]">
+            <div className="bg-[#F4F5F7] border border-[#EAECEF] p-3.5 rounded-2xl">
+              <span className="text-[11px] font-medium text-[#7A7F87]">Sync Status</span>
+              <div className="text-xs font-bold text-emerald-600 mt-1 flex items-center gap-1.5">
                 <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
                 <span>Active ({lastSync.season})</span>
               </div>
             </div>
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-[#1E2D3D]">
-              <span className="text-[11px] text-[#A1ADBD]">Upcoming ESPN</span>
-              <div className="font-sport text-2xl font-extrabold text-[#00B4F0] tabular-nums">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87]">Upcoming ESPN</span>
+              <div className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
                 {lastSync.upcomingFixturesCount}
               </div>
             </div>
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-[#1E2D3D]">
-              <span className="text-[11px] text-[#A1ADBD]">MatchHistory</span>
-              <div className="font-sport text-2xl font-extrabold text-white tabular-nums">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87]">MatchHistory</span>
+              <div className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
                 {lastSync.finishedMatchesCount}
               </div>
             </div>
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-[#1E2D3D]">
-              <span className="text-[11px] text-[#A1ADBD]">Teams Updated</span>
-              <div className="font-sport text-2xl font-extrabold text-white tabular-nums">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87]">Teams Updated</span>
+              <div className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
                 {lastSync.teamsUpdatedCount}
               </div>
             </div>
-            <div className="bg-[#0E1A24] p-3.5 rounded-2xl border border-[#1E2D3D]">
-              <span className="text-[11px] text-[#A1ADBD]">Cache Hits / Misses</span>
-              <div className="font-mono text-sm font-bold text-[#00B4F0] mt-1 tabular-nums">
+            <div className="bg-[#F4F5F7] p-3.5 rounded-2xl border border-[#EAECEF]">
+              <span className="text-[11px] text-[#7A7F87]">Cache Hits / Misses</span>
+              <div className="font-mono text-sm font-bold text-[#111214] mt-1 tabular-nums">
                 {lastSync.cacheHits} / {lastSync.cacheMisses}
               </div>
             </div>
@@ -340,15 +340,15 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
       </div>
 
       {/* Upcoming Live Fixtures */}
-      <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-[28px] p-5 sm:p-6 space-y-4">
-        <div className="flex items-center justify-between border-b border-[#1E2D3D] pb-3">
+      <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+        <div className="flex items-center justify-between border-b border-[#F0F1F4] pb-3">
           <div className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#00B4F0]" />
-            <span className="font-sport text-lg font-bold text-white tracking-tight">
+            <Calendar className="w-4 h-4 text-[#111214]" />
+            <span className="font-sport text-lg font-extrabold text-[#111214] tracking-tight">
               Upcoming Fixtures
             </span>
           </div>
-          <span className="text-xs font-mono text-[#A1ADBD] tabular-nums">
+          <span className="text-xs font-mono text-[#7A7F87] tabular-nums">
             {upcomingMatches.length > 0
               ? `${upcomingMatches.length} previewed`
               : 'Sync to load upcoming fixtures'}
@@ -356,8 +356,8 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
         </div>
 
         {upcomingMatches.length === 0 ? (
-          <div className="p-6 bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl text-center text-xs text-[#A1ADBD]">
-            Click <strong className="text-[#00B4F0]">Sync Live Data</strong> above to fetch upcoming fixtures and live bookmaker odds.
+          <div className="p-6 bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl text-center text-xs text-[#7A7F87]">
+            Click <strong className="text-[#111214]">Sync Live Data</strong> above to fetch upcoming fixtures and live bookmaker odds.
           </div>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -373,11 +373,11 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
                     onOpenMatch(m);
                   }
                 }}
-                className={`flat-hover-lift bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-4 space-y-2.5 ${
-                  onOpenMatch ? 'cursor-pointer hover:border-white/50 transition-colors' : ''
+                className={`flat-hover-lift bg-[#F8F9FB] border border-[#EAECEF] rounded-2xl p-4 space-y-2.5 ${
+                  onOpenMatch ? 'cursor-pointer hover:border-[#111214]/40 hover:bg-white transition-all' : ''
                 }`}
               >
-                <div className="flex items-center justify-between text-xs text-[#A1ADBD]">
+                <div className="flex items-center justify-between text-xs text-[#7A7F87]">
                   <div className="flex items-center gap-1.5" title={m.league}>
                     <LeagueEmblem league={m.league} size="lg" />
                   </div>
@@ -386,22 +386,22 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2 min-w-0">
                     <ClubCrest name={m.homeTeam} size="lg" variant="home" />
-                    <span className="font-sport text-sm font-bold text-white truncate">
+                    <span className="font-sport text-sm font-bold text-[#111214] truncate">
                       {m.homeTeam}
                     </span>
                   </div>
-                  <span className="font-sport text-xs text-[#00B4F0] font-bold">VS</span>
+                  <span className="font-sport text-xs text-[#9CA3AF] font-bold">VS</span>
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-sport text-sm font-bold text-white truncate text-right">
+                    <span className="font-sport text-sm font-bold text-[#111214] truncate text-right">
                       {m.awayTeam}
                     </span>
                     <ClubCrest name={m.awayTeam} size="lg" variant="away" />
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-xs text-[#A1ADBD] pt-2 border-t border-[#1E2D3D] font-mono tabular-nums">
+                <div className="flex items-center justify-between text-xs text-[#7A7F87] pt-2 border-t border-[#EAECEF] font-mono tabular-nums">
                   <span>
                     Top 1X2{' '}
-                    <strong className="text-[#00B4F0]">
+                    <strong className="text-[#111214]">
                       {Math.round(
                         Math.max(
                           m.probabilities.homeWin,
@@ -423,22 +423,22 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
       </div>
 
       {/* League Registry */}
-      <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-[28px] p-5 sm:p-6 space-y-3">
-        <div className="flex items-center justify-between border-b border-[#1E2D3D] pb-3">
+      <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 sm:p-6 space-y-3 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+        <div className="flex items-center justify-between border-b border-[#F0F1F4] pb-3">
           <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-[#00B4F0]" />
-            <span className="font-sport text-lg font-bold text-white tracking-tight">
+            <Globe className="w-4 h-4 text-[#111214]" />
+            <span className="font-sport text-lg font-extrabold text-[#111214] tracking-tight">
               League Registry
             </span>
           </div>
-          <span className="text-xs font-mono text-[#A1ADBD] tabular-nums">
+          <span className="text-xs font-mono text-[#7A7F87] tabular-nums">
             {leaguesConfig.length} leagues
           </span>
         </div>
 
         <div className="overflow-x-auto max-h-80 overflow-y-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#0E1A24] text-[#A1ADBD] sticky top-0">
+            <thead className="bg-[#F8F9FB] text-[#7A7F87] sticky top-0">
               <tr>
                 <th className="py-2 px-2.5">Key</th>
                 <th className="py-2 px-2">MatchHistory</th>
@@ -446,13 +446,13 @@ export const SoccerDataHub: React.FC<SoccerDataHubProps> = ({
                 <th className="py-2 px-2">Understat</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#1E2D3D] font-mono">
+            <tbody className="divide-y divide-[#F0F1F4] font-mono">
               {leaguesConfig.map(l => (
-                <tr key={l.key} className="hover:bg-[#132230]/60">
-                  <td className="py-2 px-2.5 font-sans font-semibold text-white">{l.key}</td>
-                  <td className="py-2 px-2 text-[#00B4F0]">{l.MatchHistory}</td>
-                  <td className="py-2 px-2 text-[#E2E8F0]">{l.ESPN}</td>
-                  <td className="py-2 px-2 text-[#A1ADBD]">{l.Understat}</td>
+                <tr key={l.key} className="hover:bg-[#F8F9FB]">
+                  <td className="py-2 px-2.5 font-sans font-bold text-[#111214]">{l.key}</td>
+                  <td className="py-2 px-2 text-emerald-700 font-semibold">{l.MatchHistory}</td>
+                  <td className="py-2 px-2 text-[#111214]">{l.ESPN}</td>
+                  <td className="py-2 px-2 text-[#7A7F87]">{l.Understat}</td>
                 </tr>
               ))}
             </tbody>

@@ -48,7 +48,7 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
   name,
   size = 'md',
   variant = 'home',
-  onLight = false,
+  onLight = true,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
   const [imgLoaded, setImgLoaded] = useState(false);
@@ -57,16 +57,16 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
 
   const dims =
     size === '2xl'
-      ? 'w-20 h-20 sm:w-[88px] sm:h-[88px] text-base'
+      ? 'w-16 h-16 sm:w-[74px] sm:h-[74px] text-base'
       : size === 'xl'
-      ? 'w-[72px] h-[72px] sm:w-20 sm:h-20 text-sm'
+      ? 'w-14 h-14 sm:w-16 sm:h-16 text-sm'
       : size === 'lg'
-      ? 'w-14 h-14 sm:w-16 sm:h-16 text-xs'
+      ? 'w-12 h-12 sm:w-14 sm:h-14 text-xs'
       : size === 'sm'
-      ? 'w-10 h-10 text-[10px]'
+      ? 'w-9 h-9 text-[10px]'
       : size === 'xs'
-      ? 'w-8 h-8 text-[9px]'
-      : 'w-12 h-12 text-xs';
+      ? 'w-7 h-7 text-[9px]'
+      : 'w-11 h-11 text-xs';
 
   const pad =
     size === 'xs'
@@ -82,8 +82,8 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
       <div
         className={`${dims} ${pad} relative rounded-full shrink-0 inline-flex items-center justify-center overflow-hidden select-none ${
           onLight
-            ? 'bg-white/95 border border-black/15 shadow-[0_6px_16px_rgba(0,0,0,0.14)]'
-            : 'bg-[#132230] border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.35)]'
+            ? 'bg-white border border-[#EAECEF] shadow-[0_2px_10px_rgba(17,18,20,0.06)]'
+            : 'bg-[#1A1D21] border border-white/15 shadow-[0_6px_16px_rgba(0,0,0,0.35)]'
         }`}
       >
         <img
@@ -106,10 +106,12 @@ export const ClubCrest: React.FC<ClubCrestProps> = ({
     <div
       className={`${dims} relative shrink-0 inline-flex items-center justify-center rounded-full select-none border ${
         onLight
-          ? 'bg-[#05080B] text-[#00B4F0] border-black/20'
+          ? variant === 'home'
+            ? 'bg-[#111214] text-[#D6FA3B] border-[#111214]'
+            : 'bg-[#F3F4F6] text-[#111214] border-[#E5E7EB]'
           : variant === 'home'
-          ? 'bg-[#132230] text-[#00B4F0] border-white/45'
-          : 'bg-[#132230] text-white border-white/20'
+          ? 'bg-[#1A1D21] text-[#D6FA3B] border-white/30'
+          : 'bg-[#1A1D21] text-white border-white/20'
       }`}
       aria-hidden="true"
     >
@@ -138,14 +140,14 @@ export const LeagueEmblem: React.FC<LeagueEmblemProps> = ({ league, size = 'sm' 
 
   if (!logoUrl || imgFailed) {
     return (
-      <span className={`${dims} rounded-full bg-white text-[#05080B] inline-flex items-center justify-center font-bold text-[10px] shrink-0`}>
+      <span className={`${dims} rounded-full bg-[#111214] text-[#D6FA3B] inline-flex items-center justify-center font-bold text-[10px] shrink-0`}>
         {league.slice(0, 2).toUpperCase()}
       </span>
     );
   }
 
   return (
-    <span className={`${dims} relative rounded-full bg-white inline-flex items-center justify-center overflow-hidden shrink-0 shadow-sm`}>
+    <span className={`${dims} relative rounded-full bg-white border border-[#EAECEF] inline-flex items-center justify-center overflow-hidden shrink-0 shadow-xs`}>
       <img
         src={logoUrl}
         alt={league}
@@ -290,7 +292,7 @@ export const LiveDuelShowcase: React.FC<LiveDuelShowcaseProps> = ({
             title="Pull new action photos"
             className="w-10 h-10 rounded-full bg-black/50 backdrop-blur-md border border-white/15 text-white flex items-center justify-center hover:border-white cursor-pointer active:scale-95 transition-all"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#00B4F0]' : ''}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${isRefreshing ? 'animate-spin text-[#D6FA3B]' : ''}`} />
           </button>
           <button
             type="button"

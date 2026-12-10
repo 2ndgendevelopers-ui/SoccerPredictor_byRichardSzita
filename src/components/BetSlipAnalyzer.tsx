@@ -777,13 +777,13 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
       </datalist>
 
       {/* Top Header & Step Indicator */}
-      <section className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-5 sm:p-6 space-y-5">
+      <section className="bg-white border border-[#EAECEF] rounded-[28px] p-5 sm:p-6 space-y-5 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1">
-            <h1 className="font-sport text-2xl sm:text-3xl font-black text-white tracking-tight">
+            <h1 className="font-sport text-2xl sm:text-3xl font-extrabold text-[#111214] tracking-tight">
               Bet Slip Analyzer &amp; Optimizer
             </h1>
-            <p className="text-xs sm:text-sm text-[#A1ADBD] max-w-2xl">
+            <p className="text-xs sm:text-sm text-[#7A7F87] max-w-2xl">
               Analyzes matched fixtures directly with our Poisson &amp; ELO Predictor ML, and brings in Gemini AI only for off-archive games to give a clear pass or build a stronger ticket.
             </p>
           </div>
@@ -792,16 +792,16 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             <button
               type="button"
               onClick={handleResetAll}
-              className="px-4 py-2.5 rounded-xl bg-[#080D12] hover:bg-[#132230] border border-[#1E2D3D] text-xs font-bold text-[#E2E8F0] hover:text-white flex items-center gap-2 cursor-pointer self-start lg:self-auto shrink-0"
+              className="px-4 py-2.5 rounded-full bg-[#F4F5F7] hover:bg-rose-50 border border-[#EAECEF] hover:border-rose-200 text-xs font-bold text-[#111214] hover:text-rose-700 flex items-center gap-2 cursor-pointer self-start lg:self-auto shrink-0 transition-colors"
             >
-              <Trash2 className="w-3.5 h-3.5 text-rose-400" />
+              <Trash2 className="w-3.5 h-3.5 text-rose-500" />
               <span>Start Over</span>
             </button>
           ) : null}
         </div>
 
         {/* Interactive 3-Step Bar */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2 border-t border-[#1E2D3D]">
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-[#F0F1F4]">
           {steps.map(s => {
             const active = step === s.id;
             return (
@@ -816,18 +816,20 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 }}
                 className={`min-h-[44px] px-4 py-2.5 rounded-2xl border text-left flex items-center justify-between gap-2 transition-colors ${
                   active
-                    ? 'bg-[#132230] text-white border-white/80 shadow-[0_0_16px_rgba(255,255,255,0.14)] font-bold cursor-pointer'
+                    ? 'bg-[#111214] text-white border-[#111214] font-bold cursor-pointer'
                     : s.enabled
-                    ? 'bg-[#080D12] text-[#E2E8F0] border-[#1E2D3D] hover:border-white/50 hover:text-white cursor-pointer'
-                    : 'bg-[#080D12]/60 text-[#64748B] border-[#132230] cursor-not-allowed'
+                    ? 'bg-[#F4F5F7] text-[#111214] border-[#EAECEF] hover:bg-[#EAECEF] cursor-pointer'
+                    : 'bg-[#F8F9FB] text-[#9CA3AF] border-[#F0F1F4] cursor-not-allowed'
                 }`}
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <span
                     className={`font-mono text-xs font-extrabold tabular-nums px-2 py-0.5 rounded-lg ${
                       active
-                        ? 'bg-[#00B4F0] text-[#05080B]'
-                        : 'bg-[#0E1A24] text-[#00B4F0] border border-[#1E2D3D]'
+                        ? 'bg-[#D6FA3B] text-[#111214]'
+                        : s.enabled
+                        ? 'bg-white text-[#111214] border border-[#EAECEF]'
+                        : 'bg-[#ECEEF2] text-[#9CA3AF]'
                     }`}
                   >
                     {s.num}
@@ -835,7 +837,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   <span className="text-xs sm:text-sm font-bold truncate">{s.label}</span>
                 </div>
                 {s.id === 'CONFIRM' && lowConfidenceCount > 0 && (
-                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 bg-amber-500/20 text-amber-300 border border-amber-400/35">
+                  <span className="font-mono text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 bg-amber-100 text-amber-800 border border-amber-300">
                     {lowConfidenceCount} review
                   </span>
                 )}
@@ -848,7 +850,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
       {/* ==================== STEP 1: UPLOAD SCREEN ==================== */}
       {step === 'UPLOAD' && (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          <div className="lg:col-span-7 bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-5 sm:p-6 space-y-4">
+          <div className="lg:col-span-7 bg-white border border-[#EAECEF] rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
             <input
               ref={fileInputRef}
               type="file"
@@ -867,19 +869,19 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 onDrop={handleDrop}
                 className={`rounded-3xl border-2 border-dashed p-7 sm:p-10 text-center transition-colors flex flex-col items-center justify-center gap-4 min-h-[320px] ${
                   isDragging
-                    ? 'border-white bg-[#132230]'
-                    : 'border-[#1E2D3D] bg-[#080D12] hover:border-white/60'
+                    ? 'border-[#111214] bg-[#D6FA3B]/15'
+                    : 'border-[#D1D5DB] bg-[#F8F9FB] hover:border-[#111214]/40'
                 }`}
               >
-                <div className="w-16 h-16 rounded-2xl bg-[#0E1A24] border border-[#1E2D3D] flex items-center justify-center text-[#00B4F0]">
+                <div className="w-16 h-16 rounded-2xl bg-[#111214] flex items-center justify-center text-[#D6FA3B]">
                   <Upload className="w-7 h-7" />
                 </div>
 
                 <div className="space-y-1.5 max-w-md">
-                  <h2 className="font-sport text-lg sm:text-xl font-bold text-white">
+                  <h2 className="font-sport text-lg sm:text-xl font-extrabold text-[#111214]">
                     Upload or Drag Your Bet Slip Screenshot
                   </h2>
-                  <p className="text-xs text-[#A1ADBD] leading-relaxed">
+                  <p className="text-xs text-[#7A7F87] leading-relaxed">
                     Drop an image here, paste with Ctrl+V, or tap the upload button below. Supports PNG, JPG, and WEBP up to 5MB.
                   </p>
                 </div>
@@ -888,7 +890,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
-                    className="flat-press min-h-[46px] px-6 py-3 rounded-2xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                    className="flat-press min-h-[46px] px-6 py-3 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
                   >
                     <Smartphone className="w-4 h-4" />
                     <span>Upload Mobile Screenshot</span>
@@ -897,7 +899,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   <button
                     type="button"
                     onClick={handleStartManualSlip}
-                    className="min-h-[46px] px-5 py-3 rounded-2xl bg-[#0E1A24] hover:bg-[#132230] border border-[#1E2D3D] text-xs font-bold text-white cursor-pointer"
+                    className="min-h-[46px] px-5 py-3 rounded-full bg-white hover:bg-[#EAECEF] border border-[#EAECEF] text-xs font-bold text-[#111214] cursor-pointer"
                   >
                     Enter Legs Manually
                   </button>
@@ -905,10 +907,10 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
               </div>
             ) : (
               <div className="space-y-4">
-                <div className="flex items-center justify-between gap-2 text-xs text-[#A1ADBD]">
+                <div className="flex items-center justify-between gap-2 text-xs text-[#7A7F87]">
                   <div className="flex items-center gap-2 min-w-0">
-                    <ImageIcon className="w-4 h-4 text-[#00B4F0] shrink-0" />
-                    <span className="font-semibold text-white truncate">{selectedFile.name}</span>
+                    <ImageIcon className="w-4 h-4 text-[#111214] shrink-0" />
+                    <span className="font-bold text-[#111214] truncate">{selectedFile.name}</span>
                     <span aria-hidden="true">·</span>
                     <span className="font-mono tabular-nums shrink-0">
                       {formatBytes(selectedFile.size)}
@@ -919,13 +921,13 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isAnalyzingImage}
-                    className="text-xs font-bold text-[#00B4F0] hover:underline cursor-pointer shrink-0"
+                    className="text-xs font-bold text-[#111214] hover:underline cursor-pointer shrink-0"
                   >
                     Replace Photo
                   </button>
                 </div>
 
-                <div className="rounded-2xl bg-[#080D12] border border-[#1E2D3D] overflow-hidden flex items-center justify-center p-3">
+                <div className="rounded-2xl bg-[#F4F5F7] border border-[#EAECEF] overflow-hidden flex items-center justify-center p-3">
                   <img
                     src={selectedFile.dataUrl}
                     alt="Uploaded bet slip preview"
@@ -938,7 +940,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     disabled={isAnalyzingImage}
-                    className="min-h-[46px] px-5 py-3 rounded-2xl bg-[#0E1A24] hover:bg-[#132230] border border-[#1E2D3D] text-xs font-bold text-white cursor-pointer disabled:opacity-50"
+                    className="min-h-[46px] px-5 py-3 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] border border-[#EAECEF] text-xs font-bold text-[#111214] cursor-pointer disabled:opacity-50"
                   >
                     Choose Different Screenshot
                   </button>
@@ -947,7 +949,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     type="button"
                     onClick={handleAnalyzeUpload}
                     disabled={isAnalyzingImage}
-                    className="flex-1 flat-press min-h-[46px] px-6 py-3 rounded-2xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                    className="flex-1 flat-press min-h-[46px] px-6 py-3 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
                   >
                     <ScanLine className={`w-4 h-4 ${isAnalyzingImage ? 'animate-pulse' : ''}`} />
                     <span>{isAnalyzingImage ? 'Extracting Bet Legs...' : 'Extract Bet Legs'}</span>
@@ -959,11 +961,11 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             {errorMsg && (
               <div
                 role="alert"
-                className="rounded-2xl bg-rose-500/10 border border-rose-500/30 p-3.5 text-xs text-rose-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                className="rounded-2xl bg-rose-50 border border-rose-200 p-3.5 text-xs text-rose-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
               >
                 <div className="flex items-start gap-2.5">
-                  <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
-                  <span className="leading-relaxed">{errorMsg}</span>
+                  <AlertTriangle className="w-4 h-4 text-rose-500 shrink-0 mt-0.5" />
+                  <span className="leading-relaxed font-medium">{errorMsg}</span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                   {selectedFile && (
@@ -971,7 +973,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                       type="button"
                       onClick={handleAnalyzeUpload}
                       disabled={isAnalyzingImage}
-                      className="px-3 py-1.5 rounded-xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                     >
                       <RefreshCw className={`w-3.5 h-3.5 ${isAnalyzingImage ? 'animate-spin' : ''}`} />
                       <span>Retry</span>
@@ -980,7 +982,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   <button
                     type="button"
                     onClick={handleStartManualSlip}
-                    className="px-3 py-1.5 rounded-xl bg-[#0E1A24] hover:bg-[#132230] border border-[#1E2D3D] text-white font-bold text-[11px] cursor-pointer"
+                    className="px-3 py-1.5 rounded-full bg-white hover:bg-[#F4F5F7] border border-rose-200 text-[#111214] font-bold text-[11px] cursor-pointer"
                   >
                     Enter Manually
                   </button>
@@ -991,14 +993,14 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
 
           <div className="lg:col-span-5 space-y-4">
             {isAnalyzingImage ? (
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-5 space-y-4" aria-busy="true">
-                <div className="flex items-center gap-2 text-xs font-bold text-[#00B4F0]">
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]" aria-busy="true">
+                <div className="flex items-center gap-2 text-xs font-bold text-[#111214]">
                   <ScanLine className="w-4 h-4 animate-pulse" />
                   <span>Scanning ticket legs &amp; odds...</span>
                 </div>
                 <div className="space-y-3">
                   {Array.from({ length: 3 }).map((_, i) => (
-                    <div key={i} className="bg-[#080D12] border border-[#1E2D3D] rounded-2xl p-4 space-y-2.5">
+                    <div key={i} className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-4 space-y-2.5">
                       <SkeletonBlock className="w-44 h-4 rounded-full" />
                       <SkeletonBlock className="w-60 h-3.5 rounded-full" />
                       <SkeletonBlock className="w-28 h-3 rounded-full" />
@@ -1007,22 +1009,22 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 </div>
               </div>
             ) : (
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-6 space-y-4">
-                <div className="w-11 h-11 rounded-2xl bg-[#0E1A24] border border-[#1E2D3D] flex items-center justify-center text-[#00B4F0]">
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-6 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+                <div className="w-11 h-11 rounded-2xl bg-[#111214] flex items-center justify-center text-[#D6FA3B]">
                   <Cpu className="w-5 h-5" />
                 </div>
-                <h3 className="font-sport text-lg font-bold text-white">
+                <h3 className="font-sport text-lg font-extrabold text-[#111214]">
                   Predictor ML + Gemini Hand-in-Hand
                 </h3>
-                <ol className="space-y-3 text-xs text-[#E2E8F0] leading-relaxed">
+                <ol className="space-y-3 text-xs text-[#4B5563] leading-relaxed">
                   <li>
-                    <strong className="text-white">1. Predictor ML First:</strong> Every fixture covered in our Poisson xG &amp; ELO database is scored strictly by our quantitative model.
+                    <strong className="text-[#111214]">1. Predictor ML First:</strong> Every fixture covered in our Poisson xG &amp; ELO database is scored strictly by our quantitative model.
                   </li>
                   <li>
-                    <strong className="text-white">2. Gemini for Off-Archive Games Only:</strong> Any cup or external league matches missing from the predictor are analyzed by Gemini AI to fill the gap.
+                    <strong className="text-[#111214]">2. Gemini for Off-Archive Games Only:</strong> Any cup or external league matches missing from the predictor are analyzed by Gemini AI to fill the gap.
                   </li>
                   <li>
-                    <strong className="text-white">3. Clear Pass or Better Slip:</strong> If both conclude your ticket has a high chance of winning, you get a Clear Pass. Otherwise, they work together to build a stronger replacement slip.
+                    <strong className="text-[#111214]">3. Clear Pass or Better Slip:</strong> If both conclude your ticket has a high chance of winning, you get a Clear Pass. Otherwise, they work together to build a stronger replacement slip.
                   </li>
                 </ol>
               </div>
@@ -1037,18 +1039,18 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
           {/* Left Sticky Screenshot Reference & Slip Metadata */}
           <div className="lg:col-span-4 space-y-4 lg:sticky lg:top-20">
             {selectedFile && (
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-4 space-y-3">
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-4 space-y-3 shadow-[0_4px_16px_rgba(17,18,20,0.03)]">
                 <div className="flex items-center justify-between text-xs">
-                  <span className="font-sport font-bold text-white">Uploaded Slip Reference</span>
+                  <span className="font-sport font-bold text-[#111214]">Uploaded Slip Reference</span>
                   <button
                     type="button"
                     onClick={() => setStep('UPLOAD')}
-                    className="text-[#00B4F0] font-semibold hover:underline cursor-pointer"
+                    className="text-[#111214] font-bold hover:underline cursor-pointer"
                   >
                     Change Image
                   </button>
                 </div>
-                <div className="rounded-2xl bg-[#080D12] border border-[#1E2D3D] p-2 flex items-center justify-center">
+                <div className="rounded-2xl bg-[#F4F5F7] border border-[#EAECEF] p-2 flex items-center justify-center">
                   <img
                     src={selectedFile.dataUrl}
                     alt="Uploaded bet slip"
@@ -1058,22 +1060,22 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
               </div>
             )}
 
-            <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-5 space-y-4">
-              <h3 className="font-sport text-sm font-bold uppercase tracking-wider text-white">
+            <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+              <h3 className="font-sport text-sm font-extrabold uppercase tracking-wider text-[#111214]">
                 Ticket &amp; Engine Coverage
               </h3>
 
               {/* Engine Routing Preview */}
-              <div className="rounded-2xl bg-[#080D12] border border-[#1E2D3D] p-3.5 space-y-1.5 text-xs">
+              <div className="rounded-2xl bg-[#F4F5F7] border border-[#EAECEF] p-3.5 space-y-1.5 text-xs">
                 <div className="flex items-center justify-between">
-                  <span className="text-[#A1ADBD]">Predictor ML Ready:</span>
-                  <span className="font-mono font-bold text-[#00B4F0] tabular-nums">
+                  <span className="text-[#7A7F87]">Predictor ML Ready:</span>
+                  <span className="font-mono font-bold text-emerald-600 tabular-nums">
                     {mlConfirmCoverage.ml} {mlConfirmCoverage.ml === 1 ? 'leg' : 'legs'}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-[#A1ADBD]">Gemini Fallback Needed:</span>
-                  <span className="font-mono font-bold text-white tabular-nums">
+                  <span className="text-[#7A7F87]">Gemini Fallback Needed:</span>
+                  <span className="font-mono font-bold text-[#111214] tabular-nums">
                     {mlConfirmCoverage.missing}{' '}
                     {mlConfirmCoverage.missing === 1 ? 'leg' : 'legs'}
                   </span>
@@ -1082,7 +1084,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
 
               <div className="space-y-3 text-xs">
                 <div className="space-y-1.5">
-                  <label className="text-[#A1ADBD] font-semibold block">Slip Type</label>
+                  <label className="text-[#7A7F87] font-bold block">Slip Type</label>
                   <div className="grid grid-cols-3 gap-1.5">
                     {(['single', 'accumulator', 'system'] as const).map(t => (
                       <button
@@ -1091,10 +1093,10 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                         onClick={() =>
                           setEditableSlip(prev => (prev ? { ...prev, slip_type: t } : prev))
                         }
-                        className={`py-2 px-2 rounded-xl border capitalize font-bold cursor-pointer ${
+                        className={`py-2 px-2 rounded-xl border capitalize font-bold cursor-pointer transition-all ${
                           editableSlip.slip_type === t
-                            ? 'bg-[#132230] text-[#00B4F0] border-white/75'
-                            : 'bg-[#080D12] text-[#A1ADBD] border-[#1E2D3D] hover:text-white'
+                            ? 'bg-[#111214] text-[#D6FA3B] border-[#111214]'
+                            : 'bg-[#F4F5F7] text-[#7A7F87] border-[#EAECEF] hover:text-[#111214]'
                         }`}
                       >
                         {t}
@@ -1104,7 +1106,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="text-[#A1ADBD] font-semibold block">
+                  <label className="text-[#7A7F87] font-bold block">
                     Total Ticket Odds (optional)
                   </label>
                   <input
@@ -1124,14 +1126,14 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                       );
                     }}
                     placeholder="Auto from legs"
-                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#080D12] border border-[#1E2D3D] text-white font-mono text-xs focus:outline-none focus:border-white"
+                    className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] font-mono text-xs font-bold focus:outline-none focus:border-[#111214]"
                   />
                 </div>
               </div>
 
               {lowConfidenceCount > 0 && (
-                <div className="rounded-2xl bg-amber-400/10 border border-amber-400/50 p-3 text-xs text-amber-200 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3 text-xs text-amber-900 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
                   <span>
                     {lowConfidenceCount}{' '}
                     {lowConfidenceCount === 1 ? 'leg is' : 'legs are'} marked low confidence and highlighted in yellow. Please verify team names and selections.
@@ -1143,7 +1145,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 type="button"
                 disabled={editableSlip.legs.length === 0}
                 onClick={handleRunHybridOptimization}
-                className="w-full flat-press min-h-[48px] px-5 py-3.5 rounded-2xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+                className="w-full flat-press min-h-[48px] px-5 py-3.5 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
               >
                 <Wand2 className="w-4 h-4" />
                 <span>Analyze &amp; Optimize Slip ({editableSlip.legs.length})</span>
@@ -1155,10 +1157,10 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
           <div className="lg:col-span-8 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="font-sport text-xl font-bold text-white">
+                <h2 className="font-sport text-xl font-extrabold text-[#111214]">
                   Confirm Extracted Legs ({editableSlip.legs.length})
                 </h2>
-                <p className="text-xs text-[#A1ADBD]">
+                <p className="text-xs text-[#7A7F87]">
                   Edit any misread team names or picks. Matched clubs route to Predictor ML; unmatched fixtures automatically use Gemini AI.
                 </p>
               </div>
@@ -1166,7 +1168,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
               <button
                 type="button"
                 onClick={addEmptyLeg}
-                className="px-4 py-2.5 rounded-xl bg-[#0E1A24] hover:bg-[#132230] border border-[#1E2D3D] text-xs font-bold text-[#00B4F0] flex items-center gap-1.5 cursor-pointer"
+                className="px-4 py-2.5 rounded-full bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] text-xs font-bold flex items-center gap-1.5 cursor-pointer transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Leg</span>
@@ -1174,26 +1176,26 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             </div>
 
             {editableSlip.legs.length === 0 ? (
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-8 text-center space-y-3">
-                <ShieldAlert className="w-8 h-8 text-amber-400 mx-auto" />
-                <h3 className="font-sport text-base font-bold text-white">
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-8 text-center space-y-3 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+                <ShieldAlert className="w-8 h-8 text-amber-500 mx-auto" />
+                <h3 className="font-sport text-base font-extrabold text-[#111214]">
                   No Legs in This Slip Yet
                 </h3>
-                <p className="text-xs text-[#A1ADBD] max-w-md mx-auto">
+                <p className="text-xs text-[#7A7F87] max-w-md mx-auto">
                   The uploaded image returned zero selections, or all legs were removed. Upload a clearer screenshot or add a leg manually.
                 </p>
                 <div className="flex justify-center gap-2 pt-1">
                   <button
                     type="button"
                     onClick={() => setStep('UPLOAD')}
-                    className="px-4 py-2.5 rounded-xl bg-[#0E1A24] border border-[#1E2D3D] text-xs font-bold text-white cursor-pointer"
+                    className="px-4 py-2.5 rounded-full bg-[#F4F5F7] border border-[#EAECEF] text-xs font-bold text-[#111214] cursor-pointer"
                   >
                     Upload Another Image
                   </button>
                   <button
                     type="button"
                     onClick={addEmptyLeg}
-                    className="px-4 py-2.5 rounded-xl bg-[#00B4F0] text-[#05080B] text-xs font-black cursor-pointer"
+                    className="px-4 py-2.5 rounded-full bg-[#D6FA3B] text-[#111214] text-xs font-black cursor-pointer"
                   >
                     + Add Leg Manually
                   </button>
@@ -1208,30 +1210,30 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   return (
                     <div
                       key={idx}
-                      className={`rounded-3xl p-4 sm:p-5 space-y-4 border transition-colors ${
+                      className={`rounded-3xl p-4 sm:p-5 space-y-4 border transition-colors shadow-[0_4px_16px_rgba(17,18,20,0.03)] ${
                         isLow
-                          ? 'bg-amber-500/[0.08] border-amber-400/80 shadow-[0_0_20px_rgba(251,191,36,0.12)]'
-                          : 'bg-[#0B141D] border-[#1E2D3D]'
+                          ? 'bg-amber-50 border-amber-300'
+                          : 'bg-white border-[#EAECEF]'
                       }`}
                     >
                       {/* Top Card Bar */}
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="font-mono font-extrabold text-[#00B4F0] tabular-nums">
+                          <span className="font-mono font-extrabold text-[#111214] tabular-nums">
                             Leg {idx + 1}
                           </span>
-                          <span aria-hidden="true" className="text-[#64748B]">
+                          <span aria-hidden="true" className="text-[#CBD5E1]">
                             ·
                           </span>
                           {mlCheck.coveredByML ? (
-                            <span className="text-[#00B4F0] font-semibold">
+                            <span className="text-emerald-700 font-bold">
                               Predictor ML:{' '}
                               {mlCheck.matchedMatch
                                 ? `${mlCheck.matchedMatch.homeTeam} vs ${mlCheck.matchedMatch.awayTeam}`
                                 : `${mlCheck.homeMatchedTeam?.name} vs ${mlCheck.awayMatchedTeam?.name}`}
                             </span>
                           ) : (
-                            <span className="text-[#E2E8F0] font-semibold">
+                            <span className="text-[#4B5563] font-semibold">
                               Off-Archive Game → Gemini AI Fallback
                             </span>
                           )}
@@ -1242,14 +1244,14 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                             <button
                               type="button"
                               onClick={() => updateLegField(idx, 'confidence', 'high')}
-                              className="px-3 py-1 rounded-full bg-amber-400 text-[#05080B] font-mono text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
+                              className="px-3 py-1 rounded-full bg-amber-400 text-[#111214] font-mono text-[11px] font-extrabold flex items-center gap-1 cursor-pointer"
                               title="Click after verifying this leg's details"
                             >
                               <AlertTriangle className="w-3.5 h-3.5" />
                               <span>Low Confidence · Mark Verified</span>
                             </button>
                           ) : (
-                            <span className="text-[#00B4F0] font-mono text-[11px] font-bold flex items-center gap-1">
+                            <span className="text-emerald-600 font-mono text-[11px] font-bold flex items-center gap-1">
                               <CheckCircle2 className="w-3.5 h-3.5" />
                               <span>Verified</span>
                             </span>
@@ -1259,7 +1261,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                             type="button"
                             onClick={() => removeLegAt(idx)}
                             aria-label={`Remove leg ${idx + 1}`}
-                            className="p-1.5 rounded-lg text-[#A1ADBD] hover:text-rose-400 hover:bg-rose-500/10 cursor-pointer"
+                            className="p-1.5 rounded-lg text-[#9CA3AF] hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1269,7 +1271,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                       {/* Editable Fields */}
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                         <div className="space-y-1">
-                          <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+                          <label className="text-[11px] text-[#7A7F87] font-bold block">
                             Home Team
                           </label>
                           <input
@@ -1278,16 +1280,16 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                             value={leg.home_team}
                             onChange={e => updateLegField(idx, 'home_team', e.target.value)}
                             placeholder="e.g. Arsenal"
-                            className={`w-full px-3.5 py-2.5 rounded-xl bg-[#080D12] border text-white text-xs focus:outline-none ${
+                            className={`w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border text-[#111214] font-semibold text-xs focus:outline-none ${
                               isLow
-                                ? 'border-amber-400/60 focus:border-amber-300'
-                                : 'border-[#1E2D3D] focus:border-white'
+                                ? 'border-amber-400 focus:border-amber-600'
+                                : 'border-[#EAECEF] focus:border-[#111214]'
                             }`}
                           />
                         </div>
 
                         <div className="space-y-1">
-                          <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+                          <label className="text-[11px] text-[#7A7F87] font-bold block">
                             Away Team
                           </label>
                           <input
@@ -1296,10 +1298,10 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                             value={leg.away_team}
                             onChange={e => updateLegField(idx, 'away_team', e.target.value)}
                             placeholder="e.g. Chelsea"
-                            className={`w-full px-3.5 py-2.5 rounded-xl bg-[#080D12] border text-white text-xs focus:outline-none ${
+                            className={`w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border text-[#111214] font-semibold text-xs focus:outline-none ${
                               isLow
-                                ? 'border-amber-400/60 focus:border-amber-300'
-                                : 'border-[#1E2D3D] focus:border-white'
+                                ? 'border-amber-400 focus:border-amber-600'
+                                : 'border-[#EAECEF] focus:border-[#111214]'
                             }`}
                           />
                         </div>
@@ -1307,7 +1309,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
 
                       <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 text-xs">
                         <div className="sm:col-span-5 space-y-1">
-                          <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+                          <label className="text-[11px] text-[#7A7F87] font-bold block">
                             Market
                           </label>
                           <input
@@ -1316,7 +1318,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                             value={leg.market}
                             onChange={e => updateLegField(idx, 'market', e.target.value)}
                             placeholder="e.g. 1X2, Double Chance, Over 2.5"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#080D12] border border-[#1E2D3D] text-white text-xs focus:outline-none focus:border-white"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] font-semibold text-xs focus:outline-none focus:border-[#111214]"
                           />
                           <datalist id={`market-presets-${idx}`}>
                             {MARKET_PRESETS.map(m => (
@@ -1326,7 +1328,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                         </div>
 
                         <div className="sm:col-span-4 space-y-1">
-                          <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+                          <label className="text-[11px] text-[#7A7F87] font-bold block">
                             Selection / Pick
                           </label>
                           <input
@@ -1334,12 +1336,12 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                             value={leg.selection}
                             onChange={e => updateLegField(idx, 'selection', e.target.value)}
                             placeholder="e.g. Home, 1X, Over 1.5"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#080D12] border border-[#1E2D3D] text-[#00B4F0] font-bold text-xs focus:outline-none focus:border-white"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] font-bold text-xs focus:outline-none focus:border-[#111214]"
                           />
                         </div>
 
                         <div className="sm:col-span-3 space-y-1">
-                          <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+                          <label className="text-[11px] text-[#7A7F87] font-bold block">
                             Odds
                           </label>
                           <input
@@ -1356,7 +1358,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                               );
                             }}
                             placeholder="e.g. 1.85"
-                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#080D12] border border-[#1E2D3D] text-white font-mono text-xs focus:outline-none focus:border-white"
+                            className="w-full px-3.5 py-2.5 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] font-mono font-bold text-xs focus:outline-none focus:border-[#111214]"
                           />
                         </div>
                       </div>
@@ -1371,7 +1373,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 <button
                   type="button"
                   onClick={() => setStep('UPLOAD')}
-                  className="px-4 py-3 rounded-2xl bg-[#0E1A24] hover:bg-[#132230] border border-[#1E2D3D] text-xs font-bold text-white flex items-center gap-2 cursor-pointer"
+                  className="px-4 py-3 rounded-full bg-white hover:bg-[#F4F5F7] border border-[#EAECEF] text-xs font-bold text-[#111214] flex items-center gap-2 cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   <span>Back to Upload</span>
@@ -1380,7 +1382,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 <button
                   type="button"
                   onClick={handleRunHybridOptimization}
-                  className="flat-press min-h-[48px] px-6 py-3 rounded-2xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] font-sport text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                  className="flat-press min-h-[48px] px-6 py-3 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-sport text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
                 >
                   <Wand2 className="w-4 h-4" />
                   <span>Analyze &amp; Optimize Slip</span>
@@ -1398,11 +1400,11 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
           {/* Async Search Grounding & Gemini Evaluation Skeleton Banner */}
           {(isEvaluatingMissing || isFetchingGrounding) && (
             <div
-              className="bg-[#0B141D] border border-white/40 rounded-[28px] p-5 space-y-3"
+              className="bg-white border border-[#111214]/20 rounded-[28px] p-5 space-y-3 shadow-[0_6px_24px_rgba(17,18,20,0.04)]"
               aria-busy="true"
             >
-              <div className="flex items-center gap-2.5 text-xs font-bold text-[#00B4F0]">
-                <Globe className="w-4 h-4 animate-pulse" />
+              <div className="flex items-center gap-2.5 text-xs font-bold text-[#111214]">
+                <Globe className="w-4 h-4 animate-pulse text-[#111214]" />
                 <span>
                   {isFetchingGrounding && isEvaluatingMissing
                     ? `Verifying live team news, injuries, weather & H2H via Google Search across ${editableSlip.legs.length} legs...`
@@ -1411,7 +1413,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     : `Predictor ML evaluated ${report.mlCoveredCount} ${report.mlCoveredCount === 1 ? 'leg' : 'legs'} · Consulting Search-Grounded Gemini AI for ${report.unverifiedCount} off-archive ${report.unverifiedCount === 1 ? 'game' : 'games'}...`}
                 </span>
               </div>
-              <div className="h-2 w-full rounded-full overflow-hidden bg-[#080D12]">
+              <div className="h-2 w-full rounded-full overflow-hidden bg-[#ECEEF2]">
                 <div className="h-full w-full skeleton-shimmer" />
               </div>
             </div>
@@ -1420,11 +1422,11 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
           {(geminiError || groundingError) && (
             <div
               role="alert"
-              className="rounded-2xl bg-amber-500/10 border border-amber-400/40 p-4 text-xs text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+              className="rounded-2xl bg-amber-50 border border-amber-200 p-4 text-xs text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
             >
               <div className="flex items-start gap-2.5">
-                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
-                <span className="leading-relaxed">
+                <AlertTriangle className="w-4 h-4 text-amber-500 shrink-0 mt-0.5" />
+                <span className="leading-relaxed font-medium">
                   {[groundingError, geminiError].filter(Boolean).join(' · ')} (Predictor ML results for matched fixtures remain active below.)
                 </span>
               </div>
@@ -1432,7 +1434,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 type="button"
                 onClick={handleRunHybridOptimization}
                 disabled={isEvaluatingMissing || isFetchingGrounding}
-                className="px-3.5 py-2 rounded-xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto disabled:opacity-50"
+                className="px-3.5 py-2 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-bold text-[11px] inline-flex items-center gap-1.5 cursor-pointer shrink-0 self-start sm:self-auto disabled:opacity-50"
               >
                 <RefreshCw
                   className={`w-3.5 h-3.5 ${
@@ -1446,17 +1448,17 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
 
           {/* Top Collaborative Verdict + Health Score Banner */}
           <section
-            className={`rounded-[28px] p-5 sm:p-6 space-y-5 border ${
+            className={`rounded-[28px] p-5 sm:p-6 space-y-5 border shadow-[0_6px_24px_rgba(17,18,20,0.04)] ${
               report.verdict === 'CLEAR_PASS'
-                ? 'bg-[#111E2B] border-white/60 shadow-[0_0_32px_rgba(255,255,255,0.12)]'
-                : 'bg-[#0B141D] border-[#1E2D3D]'
+                ? 'bg-white border-emerald-300 ring-2 ring-[#22C55E]/15'
+                : 'bg-white border-[#EAECEF]'
             }`}
           >
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2.5">
                   {report.verdict === 'CLEAR_PASS' ? (
-                    <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#00B4F0] text-[#05080B] text-xs font-black uppercase tracking-wider">
+                    <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#22C55E] text-white text-xs font-black uppercase tracking-wider">
                       <ShieldCheck className="w-4 h-4" />
                       <span>Clear Pass · High Win Chance</span>
                     </span>
@@ -1464,10 +1466,10 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     <span
                       className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-black uppercase tracking-wider ${
                         report.healthTier === 'Safe'
-                          ? 'bg-[#00B4F0] text-[#05080B]'
+                          ? 'bg-[#22C55E] text-white'
                           : report.healthTier === 'Moderate Risk'
-                          ? 'bg-amber-400 text-[#05080B]'
-                          : 'bg-rose-500 text-white'
+                          ? 'bg-amber-400 text-[#111214]'
+                          : 'bg-[#EF4444] text-white'
                       }`}
                     >
                       <AlertTriangle className="w-4 h-4" />
@@ -1475,16 +1477,16 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     </span>
                   )}
 
-                  <span className="font-mono text-sm font-extrabold text-white tabular-nums">
+                  <span className="font-mono text-sm font-extrabold text-[#111214] tabular-nums">
                     Score {report.healthScore}/100
                   </span>
 
-                  <span className="text-xs text-[#A1ADBD] font-mono">
+                  <span className="text-xs text-[#7A7F87] font-mono">
                     {report.mlCoveredCount} Predictor ML · {report.geminiCoveredCount} Gemini AI · {report.groundedLegsCount} Search Grounded
                   </span>
                 </div>
 
-                <p className="text-xs sm:text-sm text-[#E2E8F0] max-w-2xl">
+                <p className="text-xs sm:text-sm text-[#4B5563] max-w-2xl">
                   {report.healthSummary}
                 </p>
               </div>
@@ -1493,16 +1495,16 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 <button
                   type="button"
                   onClick={() => setStep('CONFIRM')}
-                  className="min-h-[44px] px-4 py-2.5 rounded-2xl bg-[#0E1A24] hover:bg-[#132230] border border-[#1E2D3D] text-xs font-bold text-white flex items-center gap-2 cursor-pointer"
+                  className="min-h-[44px] px-4 py-2.5 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] border border-[#EAECEF] text-xs font-bold text-[#111214] flex items-center gap-2 cursor-pointer"
                 >
-                  <SlidersHorizontal className="w-4 h-4 text-[#00B4F0]" />
+                  <SlidersHorizontal className="w-4 h-4 text-[#111214]" />
                   <span>Edit Legs</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={handleCopyOptimizedSummary}
-                  className="flat-press min-h-[44px] px-5 py-2.5 rounded-2xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] font-sport text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
+                  className="flat-press min-h-[44px] px-5 py-2.5 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-sport text-xs font-black uppercase tracking-wider flex items-center gap-2 cursor-pointer"
                 >
                   {copiedOptimized ? (
                     <>
@@ -1523,37 +1525,37 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[#1E2D3D]">
-              <div className="bg-[#080D12] border border-[#1E2D3D] rounded-2xl p-4">
-                <span className="text-[11px] text-[#A1ADBD] block">Uploaded Hit Prob.</span>
-                <span className="font-sport text-xl font-black text-white font-mono tabular-nums mt-0.5 block">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[#F0F1F4]">
+              <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-4">
+                <span className="text-[11px] text-[#7A7F87] font-medium block">Uploaded Hit Prob.</span>
+                <span className="font-sport text-xl font-black text-[#111214] font-mono tabular-nums mt-0.5 block">
                   {report.combinedWinProb !== null ? `${report.combinedWinProb}%` : '—'}
                 </span>
               </div>
 
-              <div className="bg-[#080D12] border border-[#1E2D3D] rounded-2xl p-4">
-                <span className="text-[11px] text-[#A1ADBD] block">Ticket Odds</span>
-                <span className="font-sport text-xl font-black text-[#00B4F0] font-mono tabular-nums mt-0.5 block">
+              <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-4">
+                <span className="text-[11px] text-[#7A7F87] font-medium block">Ticket Odds</span>
+                <span className="font-sport text-xl font-black text-emerald-600 font-mono tabular-nums mt-0.5 block">
                   {report.combinedOdds !== null ? `${report.combinedOdds.toFixed(2)}x` : 'N/A'}
                 </span>
               </div>
 
-              <div className="bg-[#080D12] border border-[#1E2D3D] rounded-2xl p-4">
-                <span className="text-[11px] text-[#A1ADBD] block">Weakest Legs</span>
+              <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-4">
+                <span className="text-[11px] text-[#7A7F87] font-medium block">Weakest Legs</span>
                 <span
                   className={`font-sport text-xl font-black font-mono tabular-nums mt-0.5 block ${
-                    report.weakestLegs.length > 0 ? 'text-rose-400' : 'text-[#00B4F0]'
+                    report.weakestLegs.length > 0 ? 'text-rose-600' : 'text-emerald-600'
                   }`}
                 >
                   {report.weakestLegs.length}
                 </span>
               </div>
 
-              <div className="bg-[#080D12] border border-[#1E2D3D] rounded-2xl p-4">
-                <span className="text-[11px] text-[#A1ADBD] block">
+              <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-4">
+                <span className="text-[11px] text-[#7A7F87] font-medium block">
                   {report.verdict === 'CLEAR_PASS' ? 'Final Verdict' : 'Better Slip Estimate'}
                 </span>
-                <span className="font-sport text-xl font-black text-[#00B4F0] font-mono tabular-nums mt-0.5 block">
+                <span className="font-sport text-xl font-black text-[#111214] font-mono tabular-nums mt-0.5 block">
                   {report.verdict === 'CLEAR_PASS'
                     ? 'CLEAR PASS'
                     : report.optimizedCombinedWinProb !== null
@@ -1569,29 +1571,29 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             {/* Weakest Legs & Recommended Changes Column */}
             <div className="lg:col-span-6 space-y-5">
               {/* Weakest Legs Card */}
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-5 space-y-3.5">
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 space-y-3.5 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-sport text-lg font-bold text-white flex items-center gap-2">
+                  <h2 className="font-sport text-lg font-extrabold text-[#111214] flex items-center gap-2">
                     {report.verdict === 'CLEAR_PASS' ? (
-                      <ShieldCheck className="w-4 h-4 text-[#00B4F0]" />
+                      <ShieldCheck className="w-4 h-4 text-emerald-600" />
                     ) : (
                       <AlertTriangle
                         className={`w-4 h-4 ${
-                          report.weakestLegs.length > 0 ? 'text-rose-400' : 'text-[#00B4F0]'
+                          report.weakestLegs.length > 0 ? 'text-rose-500' : 'text-emerald-600'
                         }`}
                       />
                     )}
                     <span>Weakest Legs Check</span>
                   </h2>
-                  <span className="font-mono text-xs text-[#A1ADBD] tabular-nums">
+                  <span className="font-mono text-xs text-[#7A7F87] tabular-nums">
                     {report.weakestLegs.length} flagged
                   </span>
                 </div>
 
                 {report.weakestLegs.length === 0 ? (
-                  <div className="rounded-2xl bg-[#080D12] border border-white/35 p-4 text-xs text-[#E2E8F0] flex items-center gap-2.5">
-                    <CheckCircle2 className="w-4 h-4 text-[#00B4F0] shrink-0" />
-                    <span>
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-900 flex items-center gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span className="font-medium">
                       Clear pass: zero weak or contradicting legs found across Predictor ML and Gemini AI.
                     </span>
                   </div>
@@ -1600,16 +1602,16 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     {report.weakestLegs.map(item => (
                       <div
                         key={`weak_${item.index}`}
-                        className="rounded-2xl bg-rose-500/[0.07] border border-rose-500/35 p-4 space-y-2"
+                        className="rounded-2xl bg-rose-50/70 border border-rose-200 p-4 space-y-2"
                       >
                         <div className="flex items-center justify-between gap-2 text-xs">
-                          <span className="font-sport font-bold text-white">
+                          <span className="font-sport font-extrabold text-[#111214]">
                             Leg {item.index + 1}:{' '}
                             {item.leg.away_team
                               ? `${item.leg.home_team} vs ${item.leg.away_team}`
                               : item.leg.home_team}
                           </span>
-                          <span className="font-mono font-bold text-rose-400 tabular-nums shrink-0">
+                          <span className="font-mono font-bold text-rose-600 tabular-nums shrink-0">
                             {item.modelProb !== null
                               ? `${item.modelProb}% win prob`
                               : item.leg.odds
@@ -1618,7 +1620,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                           </span>
                         </div>
 
-                        <div className="text-[10px] font-mono uppercase tracking-wider text-rose-300">
+                        <div className="text-[10px] font-mono font-bold uppercase tracking-wider text-rose-600">
                           Flagged by{' '}
                           {item.analysisSource === 'PREDICTOR_ML'
                             ? 'Predictor ML'
@@ -1627,19 +1629,19 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                             : 'Odds Variance Check'}
                         </div>
 
-                        <p className="text-xs text-rose-200 leading-relaxed">
+                        <p className="text-xs text-rose-900 leading-relaxed">
                           {item.weakReason}
                         </p>
 
-                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-rose-500/20 text-[11px]">
-                          <span className="text-[#E2E8F0]">
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-rose-200 text-[11px]">
+                          <span className="text-[#4B5563]">
                             Your Pick:{' '}
-                            <strong className="text-white">
+                            <strong className="text-[#111214]">
                               {item.leg.market} · {item.leg.selection}
                             </strong>
                           </span>
                           {item.modelTopPick && (
-                            <span className="text-[#00B4F0] font-semibold">
+                            <span className="text-emerald-700 font-bold">
                               Top Pick: {item.modelTopPick.label} ({item.modelTopPick.prob}%)
                             </span>
                           )}
@@ -1651,10 +1653,10 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
               </div>
 
               {/* Recommended Changes Card */}
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-5 space-y-3.5">
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 space-y-3.5 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-sport text-lg font-bold text-white flex items-center gap-2">
-                    <Wand2 className="w-4 h-4 text-[#00B4F0]" />
+                  <h2 className="font-sport text-lg font-extrabold text-[#111214] flex items-center gap-2">
+                    <Wand2 className="w-4 h-4 text-[#111214]" />
                     <span>
                       {report.verdict === 'CLEAR_PASS'
                         ? 'Joint Verdict'
@@ -1666,7 +1668,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     <button
                       type="button"
                       onClick={applyAllRecommendations}
-                      className="px-3.5 py-1.5 rounded-xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] text-[11px] font-black uppercase tracking-wider cursor-pointer"
+                      className="px-3.5 py-1.5 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] text-[11px] font-black uppercase tracking-wider cursor-pointer"
                     >
                       Apply All ({report.recommendedChangesCount})
                     </button>
@@ -1674,15 +1676,15 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 </div>
 
                 {report.verdict === 'CLEAR_PASS' ? (
-                  <div className="rounded-2xl bg-[#080D12] border border-white/40 p-4 text-xs text-[#E2E8F0] flex items-start gap-2.5">
-                    <ShieldCheck className="w-4 h-4 text-[#00B4F0] shrink-0 mt-0.5" />
-                    <span>
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs text-emerald-900 flex items-start gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <span className="font-medium">
                       Clear Pass granted—no swaps or removals needed. Your uploaded slip meets our high win-probability threshold and is ready to play as-is.
                     </span>
                   </div>
                 ) : report.recommendedChangesCount === 0 ? (
-                  <div className="rounded-2xl bg-[#080D12] border border-[#1E2D3D] p-4 text-xs text-[#E2E8F0] flex items-center gap-2.5">
-                    <ShieldCheck className="w-4 h-4 text-[#00B4F0] shrink-0" />
+                  <div className="rounded-2xl bg-[#F4F5F7] border border-[#EAECEF] p-4 text-xs text-[#4B5563] flex items-center gap-2.5">
+                    <ShieldCheck className="w-4 h-4 text-[#111214] shrink-0" />
                     <span>
                       No further automated leg swaps found. Copy your slip summary or adjust picks in Edit Legs.
                     </span>
@@ -1696,21 +1698,21 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                         return (
                           <div
                             key={`rec_${item.index}`}
-                            className="rounded-2xl bg-[#080D12] border border-[#1E2D3D] p-4 space-y-2.5"
+                            className="rounded-2xl bg-[#F4F5F7] border border-[#EAECEF] p-4 space-y-2.5"
                           >
                             <div className="flex items-start justify-between gap-3">
                               <div className="space-y-1 min-w-0">
-                                <div className="text-[11px] font-mono text-[#A1ADBD]">
+                                <div className="text-[11px] font-mono text-[#7A7F87]">
                                   Leg {item.index + 1} ·{' '}
                                   {item.analysisSource === 'PREDICTOR_ML'
                                     ? 'Predictor ML'
                                     : 'Gemini AI'}{' '}
                                   · {item.leg.home_team} vs {item.leg.away_team}
                                 </div>
-                                <div className="font-sport text-sm font-bold text-[#00B4F0]">
+                                <div className="font-sport text-sm font-extrabold text-[#111214]">
                                   {action.title}
                                 </div>
-                                <p className="text-xs text-[#E2E8F0] leading-relaxed">
+                                <p className="text-xs text-[#4B5563] leading-relaxed">
                                   {action.rationale}
                                 </p>
                               </div>
@@ -1718,10 +1720,10 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                               <button
                                 type="button"
                                 onClick={() => applyRecommendedSwap(item.index)}
-                                className={`shrink-0 px-3.5 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider cursor-pointer ${
+                                className={`shrink-0 px-3.5 py-2 rounded-full text-[11px] font-black uppercase tracking-wider cursor-pointer transition-colors ${
                                   action.type === 'REMOVE'
-                                    ? 'bg-rose-500/20 hover:bg-rose-500 hover:text-white text-rose-300 border border-rose-500/40'
-                                    : 'bg-[#132230] hover:bg-[#00B4F0] hover:text-[#05080B] text-[#00B4F0] border border-white/50'
+                                    ? 'bg-rose-50 hover:bg-[#EF4444] hover:text-white text-rose-700 border border-rose-200'
+                                    : 'bg-[#111214] hover:bg-[#D6FA3B] hover:text-[#111214] text-white'
                                 }`}
                               >
                                 {action.type === 'REMOVE' ? 'Remove' : 'Apply Swap'}
@@ -1738,8 +1740,8 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
             {/* Right Column: Full Leg Comparison + Copy Optimized Summary */}
             <div className="lg:col-span-6 space-y-5">
               {/* Leg-by-Leg Prediction Comparison */}
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-5 space-y-3.5">
-                <h2 className="font-sport text-lg font-bold text-white">
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 space-y-3.5 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+                <h2 className="font-sport text-lg font-extrabold text-[#111214]">
                   Hybrid Prediction Breakdown
                 </h2>
 
@@ -1749,23 +1751,23 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                       key={`full_${item.index}`}
                       className={`rounded-2xl p-4 border space-y-2.5 ${
                         item.isWeakLeg
-                          ? 'bg-[#080D12] border-rose-500/40'
-                          : 'bg-[#080D12] border-[#1E2D3D]'
+                          ? 'bg-rose-50/40 border-rose-200'
+                          : 'bg-[#F8F9FB] border-[#EAECEF]'
                       }`}
                     >
-                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#A1ADBD]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#7A7F87]">
                         <span>
                           Leg {item.index + 1} · {item.leg.market}
                           {item.matchedMatch ? ` · ${item.matchedMatch.league}` : ''}
                         </span>
                         <div className="flex items-center gap-2">
                           <span
-                            className={`font-mono text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            className={`font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full ${
                               item.analysisSource === 'PREDICTOR_ML'
-                                ? 'bg-[#00B4F0]/15 text-[#00B4F0]'
+                                ? 'bg-[#111214] text-[#D6FA3B]'
                                 : item.analysisSource === 'GEMINI_AI'
-                                ? 'bg-sky-500/15 text-sky-300'
-                                : 'bg-white/10 text-[#A1ADBD]'
+                                ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                : 'bg-[#EAECEF] text-[#7A7F87]'
                             }`}
                           >
                             {item.analysisSource === 'PREDICTOR_ML'
@@ -1774,7 +1776,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                               ? 'Gemini AI'
                               : 'Pending'}
                           </span>
-                          <span className="font-mono font-bold text-white tabular-nums">
+                          <span className="font-mono font-bold text-[#111214] tabular-nums">
                             {item.leg.odds !== null ? `@${item.leg.odds.toFixed(2)}` : 'Odds N/A'}
                           </span>
                         </div>
@@ -1783,7 +1785,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2 min-w-0">
                           <ClubCrest name={item.leg.home_team} size="sm" variant="home" />
-                          <span className="font-sport text-sm sm:text-base font-bold text-white truncate">
+                          <span className="font-sport text-sm sm:text-base font-extrabold text-[#111214] truncate">
                             {item.leg.away_team
                               ? `${item.leg.home_team} vs ${item.leg.away_team}`
                               : item.leg.home_team}
@@ -1793,22 +1795,22 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                           )}
                         </div>
 
-                        <span className="text-xs font-bold text-[#00B4F0] shrink-0">
+                        <span className="text-xs font-extrabold text-[#111214] bg-[#D6FA3B] px-2.5 py-0.5 rounded-full shrink-0">
                           {item.leg.selection}
                         </span>
                       </div>
 
                       {item.sourceReasoning && (
-                        <p className="text-[11px] text-[#A1ADBD] leading-relaxed">
+                        <p className="text-[11px] text-[#7A7F87] leading-relaxed">
                           {item.sourceReasoning}
                         </p>
                       )}
 
                       {item.liveGrounding && (
-                        <div className="rounded-xl bg-[#0B141D] border border-[#1E2D3D] p-3 space-y-2 text-[11px]">
+                        <div className="rounded-xl bg-white border border-[#EAECEF] p-3 space-y-2 text-[11px]">
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-1.5 font-bold text-white">
-                              <Globe className="w-3.5 h-3.5 text-[#00B4F0]" />
+                            <div className="flex items-center gap-1.5 font-bold text-[#111214]">
+                              <Globe className="w-3.5 h-3.5 text-[#111214]" />
                               <span>Live Google Search Context (30% Weight)</span>
                             </div>
 
@@ -1816,55 +1818,55 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                               <span
                                 className={`px-2 py-0.5 rounded-full font-extrabold uppercase ${
                                   item.liveGrounding.verdict === 'value'
-                                    ? 'bg-[#00B4F0]/15 text-[#00B4F0]'
+                                    ? 'bg-[#22C55E] text-white'
                                     : item.liveGrounding.verdict === 'avoid'
-                                    ? 'bg-rose-500/20 text-rose-300'
-                                    : 'bg-amber-400/20 text-amber-300'
+                                    ? 'bg-[#EF4444] text-white'
+                                    : 'bg-amber-400 text-[#111214]'
                                 }`}
                               >
                                 {item.liveGrounding.verdict}
                               </span>
-                              <span className="text-[#A1ADBD] uppercase">
+                              <span className="text-[#7A7F87] uppercase">
                                 {item.liveGrounding.confidence} conf.
                               </span>
                             </div>
                           </div>
 
-                          <p className="text-[#E2E8F0] leading-relaxed">
+                          <p className="text-[#4B5563] leading-relaxed">
                             {item.liveGrounding.grounding_summary}
                           </p>
 
                           {item.liveGrounding.hasLiveInfo && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1 text-[10.5px]">
-                              <div className="bg-[#080D12] border border-[#132230] rounded-lg p-2">
-                                <span className="text-[#A1ADBD] font-semibold block">
+                              <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-lg p-2">
+                                <span className="text-[#7A7F87] font-bold block">
                                   Team News &amp; Lineups
                                 </span>
-                                <span className="text-[#F1F5F9]">
+                                <span className="text-[#111214]">
                                   {item.liveGrounding.team_news}
                                 </span>
                               </div>
-                              <div className="bg-[#080D12] border border-[#132230] rounded-lg p-2">
-                                <span className="text-[#A1ADBD] font-semibold block">
+                              <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-lg p-2">
+                                <span className="text-[#7A7F87] font-bold block">
                                   Player News
                                 </span>
-                                <span className="text-[#F1F5F9]">
+                                <span className="text-[#111214]">
                                   {item.liveGrounding.player_news}
                                 </span>
                               </div>
-                              <div className="bg-[#080D12] border border-[#132230] rounded-lg p-2">
-                                <span className="text-[#A1ADBD] font-semibold block">
+                              <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-lg p-2">
+                                <span className="text-[#7A7F87] font-bold block">
                                   Weather &amp; Conditions
                                 </span>
-                                <span className="text-[#F1F5F9]">
+                                <span className="text-[#111214]">
                                   {item.liveGrounding.match_conditions}
                                 </span>
                               </div>
-                              <div className="bg-[#080D12] border border-[#132230] rounded-lg p-2">
-                                <span className="text-[#A1ADBD] font-semibold block">
+                              <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-lg p-2">
+                                <span className="text-[#7A7F87] font-bold block">
                                   Head-to-Head Context
                                 </span>
-                                <span className="text-[#F1F5F9]">
+                                <span className="text-[#111214]">
                                   {item.liveGrounding.h2h_analysis}
                                 </span>
                               </div>
@@ -1876,7 +1878,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                               {item.liveGrounding.risk_factors.map((rf, rfIdx) => (
                                 <span
                                   key={rfIdx}
-                                  className="px-2 py-0.5 rounded-md bg-rose-500/10 border border-rose-500/25 text-[10px] text-rose-200"
+                                  className="px-2 py-0.5 rounded-md bg-rose-50 border border-rose-200 text-[10px] text-rose-700 font-medium"
                                 >
                                   {rf}
                                 </span>
@@ -1885,15 +1887,15 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                           )}
 
                           {item.liveGrounding.sources.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 border-t border-[#132230] text-[10px]">
-                              <span className="text-[#64748B] font-mono uppercase">Sources:</span>
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 border-t border-[#F0F1F4] text-[10px]">
+                              <span className="text-[#9CA3AF] font-mono uppercase">Sources:</span>
                               {item.liveGrounding.sources.slice(0, 4).map((src, sIdx) => (
                                 <a
                                   key={sIdx}
                                   href={src.uri}
                                   target="_blank"
                                   rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-1 text-[#00B4F0] hover:underline truncate max-w-[200px]"
+                                  className="inline-flex items-center gap-1 text-[#111214] font-semibold hover:underline truncate max-w-[200px]"
                                   title={src.title}
                                 >
                                   <span className="truncate">{src.title}</span>
@@ -1905,32 +1907,32 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                         </div>
                       )}
 
-                      <div className="pt-2 border-t border-[#132230] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
+                      <div className="pt-2 border-t border-[#EAECEF] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono tabular-nums">
                         {item.modelProb !== null ? (
                           <div className="flex flex-wrap items-center gap-3">
                             {item.mlBaseProb !== null &&
                             item.liveGrounding?.hasLiveInfo &&
                             item.mlBaseProb !== item.modelProb ? (
-                              <span className="text-[#E2E8F0]">
+                              <span className="text-[#4B5563]">
                                 Win Prob:{' '}
-                                <span className="text-[#A1ADBD]">{item.mlBaseProb}% ML</span>{' '}
-                                <span className="text-[#00B4F0]">→</span>{' '}
-                                <strong className="text-white">{item.modelProb}% Adj</strong>
+                                <span className="text-[#7A7F87]">{item.mlBaseProb}% ML</span>{' '}
+                                <span className="text-[#111214]">→</span>{' '}
+                                <strong className="text-[#111214]">{item.modelProb}% Adj</strong>
                               </span>
                             ) : (
-                              <span className="text-[#E2E8F0]">
-                                Win Prob: <strong className="text-white">{item.modelProb}%</strong>
+                              <span className="text-[#4B5563]">
+                                Win Prob: <strong className="text-[#111214]">{item.modelProb}%</strong>
                               </span>
                             )}
                             {item.fairOdds !== null && (
-                              <span className="text-[#A1ADBD]">
+                              <span className="text-[#7A7F87]">
                                 Fair: @{item.fairOdds.toFixed(2)}
                               </span>
                             )}
                             {item.evPercent !== null && (
                               <span
                                 className={
-                                  item.evPercent >= 0 ? 'text-[#00B4F0]' : 'text-rose-400'
+                                  item.evPercent >= 0 ? 'text-emerald-600 font-bold' : 'text-rose-600 font-bold'
                                 }
                               >
                                 EV {item.evPercent > 0 ? '+' : ''}
@@ -1938,13 +1940,13 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                               </span>
                             )}
                             {item.expectedGoals && (
-                              <span className="text-[#A1ADBD]">
+                              <span className="text-[#7A7F87]">
                                 λ {item.expectedGoals.home}–{item.expectedGoals.away}
                               </span>
                             )}
                           </div>
                         ) : (
-                          <span className="text-[#64748B]">
+                          <span className="text-[#9CA3AF]">
                             {isEvaluatingMissing
                               ? 'Evaluating off-archive fixture with Gemini AI...'
                               : 'Awaiting evaluation'}
@@ -1957,9 +1959,9 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
               </div>
 
               {/* Copy Optimized / Verified Slip Summary Card */}
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-[28px] p-5 space-y-3.5">
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 space-y-3.5 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-sport text-base font-bold text-white">
+                  <h2 className="font-sport text-base font-extrabold text-[#111214]">
                     {report.verdict === 'CLEAR_PASS'
                       ? 'Verified Clear-Pass Slip Summary'
                       : 'Better Slip Summary'}
@@ -1967,7 +1969,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyOptimizedSummary}
-                    className="px-3.5 py-2 rounded-xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] text-xs font-black flex items-center gap-1.5 cursor-pointer"
+                    className="px-3.5 py-2 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] text-xs font-black flex items-center gap-1.5 cursor-pointer"
                   >
                     {copiedOptimized ? (
                       <>
@@ -1987,7 +1989,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   </button>
                 </div>
 
-                <pre className="p-4 rounded-2xl bg-[#080D12] border border-[#1E2D3D] text-xs font-mono text-[#E2E8F0] whitespace-pre-wrap leading-relaxed overflow-x-auto">
+                <pre className="p-4 rounded-2xl bg-[#F4F5F7] border border-[#EAECEF] text-xs font-mono text-[#111214] whitespace-pre-wrap leading-relaxed overflow-x-auto">
                   {report.optimizedSummaryText}
                 </pre>
 
@@ -1996,7 +1998,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleLoadIntoSlipBuilder(true)}
-                      className="flat-press py-3 px-4 rounded-2xl bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                      className="flat-press py-3 px-4 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <span>
                         {report.verdict === 'CLEAR_PASS'
@@ -2009,7 +2011,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     <button
                       type="button"
                       onClick={() => handleLoadIntoSlipBuilder(false)}
-                      className="py-3 px-4 rounded-2xl bg-[#0E1A24] hover:bg-[#132230] border border-[#1E2D3D] text-xs font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
+                      className="py-3 px-4 rounded-full bg-[#111214] hover:bg-[#232529] text-xs font-bold text-white flex items-center justify-center gap-2 cursor-pointer"
                     >
                       <span>Load Original Matched Legs</span>
                     </button>
@@ -2018,17 +2020,17 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
               </div>
 
               {/* Raw Structured JSON Output Drawer */}
-              <div className="bg-[#0B141D] border border-[#1E2D3D] rounded-2xl overflow-hidden">
+              <div className="bg-white border border-[#EAECEF] rounded-2xl overflow-hidden shadow-[0_4px_16px_rgba(17,18,20,0.03)]">
                 <div className="px-4 py-3 flex items-center justify-between gap-2">
                   <button
                     type="button"
                     onClick={() => setShowRawJson(v => !v)}
-                    className="flex items-center gap-2 text-xs font-bold text-[#E2E8F0] hover:text-white cursor-pointer"
+                    className="flex items-center gap-2 text-xs font-bold text-[#111214] cursor-pointer"
                   >
                     {showRawJson ? (
-                      <ChevronUp className="w-4 h-4 text-[#00B4F0]" />
+                      <ChevronUp className="w-4 h-4 text-[#111214]" />
                     ) : (
-                      <ChevronDown className="w-4 h-4 text-[#00B4F0]" />
+                      <ChevronDown className="w-4 h-4 text-[#111214]" />
                     )}
                     <span>Parsed Slip JSON</span>
                   </button>
@@ -2036,16 +2038,16 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                   <button
                     type="button"
                     onClick={handleCopyJson}
-                    className="px-3 py-1.5 rounded-xl bg-[#0E1A24] hover:bg-[#132230] border border-[#1E2D3D] text-[11px] font-bold text-white flex items-center gap-1.5 cursor-pointer"
+                    className="px-3 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] border border-[#EAECEF] text-[11px] font-bold text-[#111214] flex items-center gap-1.5 cursor-pointer"
                   >
                     {copiedJson ? (
                       <>
-                        <Check className="w-3.5 h-3.5 text-[#00B4F0]" />
+                        <Check className="w-3.5 h-3.5 text-emerald-600" />
                         <span>Copied</span>
                       </>
                     ) : (
                       <>
-                        <Copy className="w-3.5 h-3.5 text-[#A1ADBD]" />
+                        <Copy className="w-3.5 h-3.5 text-[#7A7F87]" />
                         <span>Copy JSON</span>
                       </>
                     )}
@@ -2053,7 +2055,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 </div>
 
                 {showRawJson && (
-                  <pre className="p-4 pt-2 border-t border-[#1E2D3D] text-[11px] font-mono text-[#E2E8F0] bg-[#080D12] overflow-x-auto leading-relaxed">
+                  <pre className="p-4 pt-2 border-t border-[#F0F1F4] text-[11px] font-mono text-[#111214] bg-[#F8F9FB] overflow-x-auto leading-relaxed">
                     {JSON.stringify(editableSlip, null, 2)}
                   </pre>
                 )}

@@ -208,6 +208,13 @@ function formatShortDate(isoDate: string): string {
   return `${MONTHS[parts[1] - 1] || ''} ${parts[2]}`;
 }
 
+function parseScoreParts(realScore: string | null | undefined): { home: string; away: string } | null {
+  if (!realScore) return null;
+  const parts = realScore.split(/[-:]/).map(s => s.trim());
+  if (parts.length !== 2) return null;
+  return { home: parts[0], away: parts[1] };
+}
+
 export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   ledger,
   matches = [],
@@ -302,7 +309,6 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     return allPicks.filter(p => p.category === selectedMarket);
   }, [allPicks, reconciledStarred, selectedMarket]);
 
-  // Available weeks for the week selector strip
   const availableWeeks = useMemo(() => {
     const weekSet = new Set<string>();
     if (selectedMarket === 'SLIPS') {
@@ -313,14 +319,12 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     return Array.from(weekSet).sort((a, b) => b.localeCompare(a));
   }, [selectedMarket, activeCategoryPicks, ledger.slips]);
 
-  // Reset selectedWeek if switching markets makes it unavailable
   useEffect(() => {
     if (selectedWeek !== 'ALL' && !availableWeeks.includes(selectedWeek)) {
       setSelectedWeek('ALL');
     }
   }, [availableWeeks, selectedWeek]);
 
-  // Live win rates per market for market tabs
   const marketStatsMap = useMemo(() => {
     const map = new Map<
       TrackerMarketId,
@@ -355,7 +359,6 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     return map;
   }, [allPicks, ledger.slips, reconciledStarred]);
 
-  // Picks scoped to selected week + league + search (used for KPIs and weekly groups)
   const weekScopedPicks = useMemo(() => {
     return activeCategoryPicks.filter(p => {
       if (selectedWeek !== 'ALL' && toWeekKey(p.date) !== selectedWeek) return false;
@@ -384,7 +387,6 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     });
   }, [ledger.slips, selectedWeek, searchQuery]);
 
-  // Detailed KPI stats reflecting active market + selected week
   const stats = useMemo(() => {
     if (selectedMarket === 'SLIPS') {
       const won = weekScopedSlips.filter(s => s.status === 'WON').length;
@@ -418,7 +420,6 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     return { won, lost, pending, settled, winRate, netUnits, isCurrency: false };
   }, [selectedMarket, weekScopedPicks, weekScopedSlips]);
 
-  // Group filtered picks by week (Monday ISO key)
   const weeklyPickGroups = useMemo(() => {
     const filtered = weekScopedPicks.filter(p => {
       if (resultFilter === 'ALL') return true;
@@ -463,7 +464,6 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       });
   }, [weekScopedPicks, resultFilter, currentMondayStr, lastMondayStr]);
 
-  // Group filtered slips by week
   const weeklySlipGroups = useMemo(() => {
     const filtered = weekScopedSlips.filter(s => {
       if (resultFilter === 'ALL') return true;
@@ -511,34 +511,33 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     setCollapsedWeeks(prev => ({ ...prev, [weekKey]: !prev[weekKey] }));
   };
 
+  // Screen 3 Semantic Result Pill: Solid Green "Win" / Solid Coral-Red "Lose"
   const renderResultBadge = (result: 'WON' | 'LOST' | 'PENDING', matchFinished?: boolean) => {
     if (result === 'WON') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#00B4F0]/12 border border-white/35 text-[11px] font-mono font-bold text-[#00B4F0] shrink-0">
-          <CheckCircle2 className="w-3 h-3" />
-          WON
+        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#22C55E] text-[11px] font-bold text-white shrink-0 shadow-xs">
+          Win
         </span>
       );
     }
     if (result === 'LOST') {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-rose-500/12 border border-rose-500/30 text-[11px] font-mono font-bold text-rose-400 shrink-0">
-          <XCircle className="w-3 h-3" />
-          LOST
+        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#EF4444] text-[11px] font-bold text-white shrink-0 shadow-xs">
+          Lose
         </span>
       );
     }
     if (matchFinished) {
       return (
-        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#132230] border border-[#1E2D3D] text-[11px] font-mono font-bold text-[#E2E8F0] shrink-0">
+        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#111214] text-[11px] font-mono font-bold text-white shrink-0">
           FT
         </span>
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#132230] border border-[#1E2D3D] text-[11px] font-mono font-bold text-[#E2E8F0] shrink-0">
-        <Clock className="w-3 h-3 text-[#00B4F0]" />
-        PENDING
+      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#F3F4F6] border border-[#EAECEF] text-[11px] font-bold text-[#111214] shrink-0">
+        <Clock className="w-3 h-3 text-[#7A7F87]" />
+        Pending
       </span>
     );
   };
@@ -608,72 +607,101 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     };
   };
 
+  const [viewTab, setViewTab] = useState<'PICKS' | 'STATS'>('PICKS');
+
   const activeWeekDisplayLabel =
     selectedWeek === 'ALL'
       ? 'All Weeks'
       : formatWeekLabel(selectedWeek, currentMondayStr, lastMondayStr).title;
 
   return (
-    <div className="space-y-5 animate-flat-reveal">
+    <div className="space-y-4 animate-flat-reveal">
       {isSyncing && allPicks.length === 0 ? (
         <TrackerSkeleton />
       ) : (
         <>
-          {/* 4 KPI Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            <div className="relative overflow-hidden bg-gradient-to-b from-[#211B11] to-[#15130E] border border-white/45 rounded-3xl p-4 sm:p-5">
-              <div
-                className="pointer-events-none absolute top-0 left-6 right-6 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#00B4F0]/75 to-transparent"
-                aria-hidden="true"
-              />
-              <div className="text-xs font-medium text-[#A1ADBD]">
-                {currentMarketMeta.shortLabel} · Won
-              </div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-sport text-3xl font-extrabold text-[#00B4F0] tabular-nums">
+          {/* Screen 3 Top Title */}
+          <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
+            <h1 className="font-sport text-2xl sm:text-3xl font-extrabold text-[#111214] tracking-tight">
+              Performance
+            </h1>
+            <span className="text-xs font-semibold text-[#9CA3AF]">
+              {currentMarketMeta.label} · {activeWeekDisplayLabel}
+            </span>
+          </div>
+
+          {/* Screen 3 2-Mode Full-Width Segmented Switcher (My Picks vs Statistics) */}
+          <div className="grid grid-cols-2 gap-1 p-1 bg-[#ECEEF2] rounded-2xl">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewTab === 'PICKS'}
+              onClick={() => setViewTab('PICKS')}
+              className={`flat-press py-2.5 px-4 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                viewTab === 'PICKS'
+                  ? 'bg-white text-[#111214] shadow-xs'
+                  : 'bg-transparent text-[#7A7F87] hover:text-[#111214]'
+              }`}
+            >
+              My Picks
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={viewTab === 'STATS'}
+              onClick={() => setViewTab('STATS')}
+              className={`flat-press py-2.5 px-4 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                viewTab === 'STATS'
+                  ? 'bg-white text-[#111214] shadow-xs'
+                  : 'bg-transparent text-[#7A7F87] hover:text-[#111214]'
+              }`}
+            >
+              Statistics
+            </button>
+          </div>
+
+          {/* Compact Always-Visible KPI Summary Strip */}
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+            <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+              <div className="text-[11px] font-semibold text-[#7A7F87]">Won</div>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="font-sport text-2xl font-extrabold text-[#22C55E] tabular-nums">
                   {stats.won}
                 </span>
-                <span className="text-xs text-[#E2E8F0] truncate">{activeWeekDisplayLabel}</span>
+                <span className="text-[11px] text-[#9CA3AF] truncate">{currentMarketMeta.shortLabel}</span>
               </div>
             </div>
 
-            <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl p-4 sm:p-5">
-              <div className="text-xs font-medium text-[#A1ADBD]">
-                {currentMarketMeta.shortLabel} · Lost
-              </div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-sport text-3xl font-extrabold text-rose-400 tabular-nums">
+            <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+              <div className="text-[11px] font-semibold text-[#7A7F87]">Lost</div>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="font-sport text-2xl font-extrabold text-[#EF4444] tabular-nums">
                   {stats.lost}
                 </span>
-                <span className="text-xs text-[#A1ADBD]">lost</span>
+                <span className="text-[11px] text-[#9CA3AF]">graded</span>
               </div>
             </div>
 
-            <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl p-4 sm:p-5">
-              <div className="text-xs font-medium text-[#A1ADBD]">Settled</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-sport text-3xl font-extrabold text-[#00B4F0] tabular-nums">
-                  {stats.settled}
-                </span>
-                <span className="text-xs text-[#A1ADBD]">
-                  {stats.pending > 0 ? `${stats.pending} pending` : 'graded'}
-                </span>
-              </div>
-            </div>
-
-            <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl p-4 sm:p-5">
-              <div className="text-xs font-medium text-[#A1ADBD]">Win Rate &amp; P/L</div>
-              <div className="mt-1 flex items-baseline gap-2">
-                <span className="font-sport text-3xl font-extrabold text-white tabular-nums">
+            <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+              <div className="text-[11px] font-semibold text-[#7A7F87]">Win Rate</div>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
+                <span className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
                   {stats.settled > 0 ? `${stats.winRate}%` : '—'}
                 </span>
+                <span className="text-[11px] text-[#9CA3AF]">{stats.settled} settled</span>
+              </div>
+            </div>
+
+            <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+              <div className="text-[11px] font-semibold text-[#7A7F87]">Net Return</div>
+              <div className="mt-0.5 flex items-baseline gap-1.5">
                 <span
-                  className={`text-xs font-mono font-bold tabular-nums ${
-                    stats.netUnits >= 0 ? 'text-[#00B4F0]' : 'text-rose-400'
+                  className={`font-sport text-2xl font-extrabold tabular-nums ${
+                    stats.netUnits >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'
                   }`}
                 >
                   {stats.isCurrency
-                    ? `${stats.netUnits >= 0 ? '+' : ''}$${stats.netUnits}`
+                    ? `${stats.netUnits >= 0 ? '+' : ''}K${stats.netUnits}`
                     : `${stats.netUnits >= 0 ? '+' : ''}${stats.netUnits}u`}
                 </span>
               </div>
@@ -681,567 +709,652 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
           </div>
 
           {isSyncing && (
-            <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#0E1A24] border border-[#1E2D3D]">
+            <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#EAECEF]">
               <div className="h-full w-full skeleton-shimmer" />
             </div>
           )}
 
-          {/* Simple Market + Week Filter Toolbar */}
-          <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl p-4 sm:p-5 space-y-3.5">
-            {/* Market Selector Pills */}
-            <div className="flex items-center gap-2 overflow-x-auto scroll-snap-x pb-1 no-scrollbar">
-              {TRACKER_MARKET_OPTIONS.map(opt => {
-                const isSelected = selectedMarket === opt.id;
-                const IconComponent = opt.icon;
-                const mktStat = marketStatsMap.get(opt.id);
-                const winRate = mktStat?.winRate ?? 0;
-                const settled = mktStat?.settled ?? 0;
-                const total = mktStat?.total ?? 0;
-                const badgeText =
-                  opt.id === 'STARRED'
-                    ? settled > 0
-                      ? `${winRate}%`
-                      : String(total)
-                    : settled > 0
-                    ? `${winRate}%`
-                    : String(settled);
-
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    role="tab"
-                    aria-selected={isSelected}
-                    onClick={() => handleSelectMarket(opt.id)}
-                    className={`flat-press scroll-snap-item shrink-0 px-3.5 py-2 rounded-2xl border text-xs font-sport font-extrabold uppercase tracking-wide cursor-pointer transition-all flex items-center gap-2 ${
-                      isSelected
-                        ? 'bg-[#132230] text-white border-white/80 shadow-[0_0_14px_rgba(255,255,255,0.16)]'
-                        : 'bg-[#0E1A24] text-[#E2E8F0] border-[#1E2D3D] hover:border-white/40 hover:text-white'
-                    }`}
-                  >
-                    <IconComponent
-                      className={`w-3.5 h-3.5 text-[#00B4F0] ${
-                        opt.id === 'STARRED' && total > 0 ? 'fill-[#00B4F0]' : ''
-                      }`}
-                    />
-                    <span>{opt.shortLabel}</span>
-                    <span
-                      className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
-                        isSelected
-                          ? 'bg-[#00B4F0] text-[#05080B]'
-                          : 'bg-[#1D1B16] text-[#A1ADBD] border border-[#1E2D3D]'
-                      }`}
-                    >
-                      {badgeText}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Week Selector Pills */}
-            {availableWeeks.length > 0 && (
-              <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1 border-t border-[#1E2D3D]/80">
-                <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-[#A1ADBD] uppercase tracking-wider shrink-0 mr-1">
-                  <Calendar className="w-3.5 h-3.5 text-[#00B4F0]" />
-                  Week
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setSelectedWeek('ALL')}
-                  className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border whitespace-nowrap shrink-0 cursor-pointer ${
-                    selectedWeek === 'ALL'
-                      ? 'bg-[#132230] text-[#00B4F0] border-white/75 font-bold'
-                      : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D] hover:text-white'
-                  }`}
-                >
-                  All Weeks
-                </button>
-                {availableWeeks.map(wKey => {
-                  const lbl = formatWeekLabel(wKey, currentMondayStr, lastMondayStr);
-                  const active = selectedWeek === wKey;
+          {viewTab === 'STATS' ? (
+            <div className="bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-3 shadow-[0_6px_20px_rgba(17,18,20,0.03)]">
+              <div className="flex items-center justify-between">
+                <h2 className="font-sport text-base font-extrabold text-[#111214]">
+                  Accuracy Across All Markets
+                </h2>
+                <span className="text-[11px] text-[#9CA3AF]">Tap any row to inspect picks</span>
+              </div>
+              <div className="divide-y divide-[#F4F5F7]">
+                {TRACKER_MARKET_OPTIONS.map(opt => {
+                  const mStat = marketStatsMap.get(opt.id);
+                  const Icon = opt.icon;
+                  const winRate = mStat?.winRate ?? 0;
+                  const settled = mStat?.settled ?? 0;
                   return (
                     <button
-                      key={wKey}
+                      key={opt.id}
                       type="button"
-                      onClick={() => setSelectedWeek(wKey)}
-                      className={`flat-press px-3 py-1.5 text-xs font-semibold rounded-full border whitespace-nowrap shrink-0 cursor-pointer ${
-                        active
-                          ? 'bg-[#132230] text-[#00B4F0] border-white/75 font-bold'
-                          : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D] hover:text-white'
-                      }`}
+                      onClick={() => {
+                        handleSelectMarket(opt.id);
+                        setViewTab('PICKS');
+                      }}
+                      className="w-full py-3 flex items-center justify-between gap-3 text-left hover:bg-[#F6F7F9] px-2 rounded-xl transition-colors cursor-pointer"
                     >
-                      {lbl.shortPill}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-
-            {/* Status Filter + League + Search */}
-            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-1 border-t border-[#1E2D3D]/80">
-              <div className="flex items-center gap-1.5 flex-wrap">
-                {(
-                  [
-                    { id: 'ALL', label: 'All' },
-                    { id: 'SETTLED', label: 'Won & Lost' },
-                    { id: 'WON', label: 'Won' },
-                    { id: 'LOST', label: 'Lost' },
-                    { id: 'PENDING', label: 'Pending' },
-                  ] as const
-                ).map(status => (
-                  <button
-                    key={status.id}
-                    type="button"
-                    onClick={() => setResultFilter(status.id)}
-                    className={`flat-press px-3.5 py-1.5 text-xs font-bold rounded-full border cursor-pointer ${
-                      resultFilter === status.id
-                        ? 'bg-[#132230] text-[#00B4F0] border-white/75'
-                        : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D] hover:text-white'
-                    }`}
-                  >
-                    {status.label}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2 flex-1 lg:max-w-md">
-                {selectedMarket !== 'SLIPS' && (
-                  <select
-                    value={selectedLeague}
-                    onChange={e => setSelectedLeague(e.target.value)}
-                    aria-label="Filter by league"
-                    className="px-3 py-1.5 text-xs bg-[#0E1A24] border border-[#1E2D3D] rounded-full text-white focus:outline-none focus:border-white shrink-0"
-                  >
-                    <option value="ALL">All Leagues</option>
-                    {leagues.map(l => (
-                      <option key={l} value={l}>
-                        {l}
-                      </option>
-                    ))}
-                  </select>
-                )}
-
-                <div className="relative flex-1">
-                  <Search className="w-3.5 h-3.5 absolute left-3 top-2.5 text-[#A1ADBD]" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={e => setSearchQuery(e.target.value)}
-                    placeholder="Search team or pick..."
-                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-[#0E1A24] border border-[#1E2D3D] rounded-full text-white placeholder-[#64748B] focus:outline-none focus:border-white"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Weekly Content Groups */}
-          {selectedMarket === 'SLIPS' ? (
-            weeklySlipGroups.length === 0 ? (
-              <div className="bg-[#0E1A24] border border-dashed border-[#1E2D3D] rounded-3xl p-10 text-center space-y-3">
-                <Receipt className="w-8 h-8 text-[#64748B] mx-auto" />
-                <p className="text-sm font-bold text-white">No slip history matches this filter</p>
-                <p className="text-xs text-[#A1ADBD] max-w-md mx-auto">
-                  Build a slip and tap &ldquo;Track Won &amp; Lost&rdquo; in the Slip Builder to save its settled win/loss outcome here.
-                </p>
-                <button
-                  type="button"
-                  onClick={onGoToSlipBuilder}
-                  className="flat-press px-5 py-2 text-xs font-bold bg-[#00B4F0] text-[#05080B] rounded-full cursor-pointer"
-                >
-                  Open Slip Builder
-                </button>
-              </div>
-            ) : (
-              <div className="space-y-4">
-                {weeklySlipGroups.slice(0, visibleWeeksCount).map(group => {
-                  const isCollapsed = Boolean(collapsedWeeks[group.weekKey]);
-                  return (
-                    <section
-                      key={group.weekKey}
-                      className="bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl overflow-hidden"
-                    >
-                      <button
-                        type="button"
-                        onClick={() => toggleWeekCollapsed(group.weekKey)}
-                        className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-[#0B141D] border-b border-[#1E2D3D] cursor-pointer hover:bg-[#1A1814] transition-colors text-left"
-                      >
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="font-sport text-lg font-extrabold text-white tracking-tight">
-                            {group.label.title}
-                          </span>
-                          {group.label.range && (
-                            <span className="text-xs text-[#A1ADBD] font-mono tabular-nums">
-                              {group.label.range}
-                            </span>
-                          )}
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="w-8 h-8 rounded-full bg-[#F6F7F9] flex items-center justify-center shrink-0">
+                          <Icon className="w-4 h-4 text-[#111214]" />
+                        </span>
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-[#111214] truncate">{opt.label}</div>
+                          <div className="text-[11px] text-[#9CA3AF] font-mono tabular-nums">
+                            {mStat?.won ?? 0}W · {mStat?.lost ?? 0}L · {mStat?.total ?? 0} total
+                          </div>
                         </div>
-
-                        <div className="flex items-center gap-3 shrink-0 font-mono text-xs tabular-nums">
-                          <span className="font-bold text-[#00B4F0]">{group.won}W</span>
-                          <span className="text-[#A1ADBD]">·</span>
-                          <span className="font-bold text-rose-400">{group.lost}L</span>
-                          {group.settled > 0 && (
-                            <>
-                              <span className="text-[#A1ADBD]">·</span>
-                              <span className="font-bold text-white">{group.winRate}%</span>
-                            </>
-                          )}
-                          <ChevronDown
-                            className={`w-4 h-4 text-[#A1ADBD] transition-transform ${
-                              isCollapsed ? '-rotate-90' : ''
-                            }`}
+                      </div>
+                      <div className="flex items-center gap-2.5 shrink-0">
+                        <div className="w-20 h-1.5 rounded-full bg-[#ECEEF2] overflow-hidden hidden sm:block">
+                          <div
+                            className="h-full rounded-full bg-[#111214]"
+                            style={{ width: `${Math.min(100, winRate)}%` }}
                           />
                         </div>
-                      </button>
-
-                      {!isCollapsed && (
-                        <div className="divide-y divide-[#1E2D3D]">
-                          {group.slips.map(slip => (
-                            <div key={slip.id} className="p-4 sm:p-5 space-y-2.5">
-                              <div className="flex flex-wrap items-center justify-between gap-2">
-                                <div className="flex flex-wrap items-center gap-2.5 text-xs">
-                                  {renderResultBadge(slip.status)}
-                                  <span className="font-sport text-base font-bold text-white">
-                                    {slip.mode} Slip
-                                  </span>
-                                  <span className="font-mono text-[#00B4F0] font-bold tabular-nums">
-                                    {slip.totalOdds.toFixed(2)}x
-                                  </span>
-                                  <span className="text-[#A1ADBD] font-mono tabular-nums">
-                                    ${slip.stake} → ${slip.potentialPayout}
-                                  </span>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  onClick={() => void onDeleteSlip(slip.id)}
-                                  className="p-1.5 text-[#64748B] hover:text-rose-400 cursor-pointer"
-                                  title="Delete tracked slip"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              </div>
-
-                              <div className="divide-y divide-[#1E2D3D]/60 border border-[#1E2D3D] rounded-2xl overflow-hidden bg-[#0E1A24]">
-                                {slip.legs.map((leg: SlipLeg) => {
-                                  const res = evaluateLegResult(leg);
-                                  return (
-                                    <div
-                                      key={`${slip.id}_${leg.matchId}`}
-                                      role={onOpenMatch ? 'button' : undefined}
-                                      tabIndex={onOpenMatch ? 0 : undefined}
-                                      onClick={() => onOpenMatch?.(resolveMatchForEntry(leg))}
-                                      onKeyDown={e => {
-                                        if (onOpenMatch && (e.key === 'Enter' || e.key === ' ')) {
-                                          e.preventDefault();
-                                          onOpenMatch(resolveMatchForEntry(leg));
-                                        }
-                                      }}
-                                      className={`px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs ${
-                                        onOpenMatch
-                                          ? 'cursor-pointer hover:bg-[#191713] transition-colors'
-                                          : ''
-                                      }`}
-                                    >
-                                      <div className="min-w-0">
-                                        <div className="font-bold text-white truncate">{leg.label}</div>
-                                        <div className="text-[11px] text-[#A1ADBD] truncate">
-                                          {leg.homeTeam} vs {leg.awayTeam} · {leg.date}
-                                        </div>
-                                      </div>
-                                      <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
-                                        <span className="text-[#A1ADBD]">@{leg.odds.toFixed(2)}</span>
-                                        {res === 'WON' && (
-                                          <span className="text-[#00B4F0] font-bold">
-                                            WON ({leg.realScore})
-                                          </span>
-                                        )}
-                                        {res === 'LOST' && (
-                                          <span className="text-rose-400 font-bold">
-                                            LOST ({leg.realScore})
-                                          </span>
-                                        )}
-                                        {res === 'PENDING' && (
-                                          <span className="text-[#E2E8F0] font-bold">Pending</span>
-                                        )}
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </section>
+                        <span className="font-mono text-xs font-extrabold text-[#111214] tabular-nums min-w-[44px] text-right">
+                          {settled > 0 ? `${winRate}%` : '—'}
+                        </span>
+                      </div>
+                    </button>
                   );
                 })}
               </div>
-            )
-          ) : weeklyPickGroups.length === 0 ? (
-            <div className="bg-[#0E1A24] border border-dashed border-[#1E2D3D] rounded-3xl p-10 text-center space-y-3">
-              {selectedMarket === 'STARRED' ? (
-                <>
-                  <Star className="w-8 h-8 text-[#00B4F0] mx-auto" />
-                  <p className="text-sm font-bold text-white">
-                    {reconciledStarred.length === 0
-                      ? 'No starred predictions yet'
-                      : 'No starred predictions match this filter'}
-                  </p>
-                  <p className="text-xs text-[#A1ADBD] max-w-md mx-auto">
-                    {reconciledStarred.length === 0
-                      ? 'Tap the star icon on any match card, market pick, or Lock Slip leg to save predictions you like and follow up the next day with final scores.'
-                      : 'Try switching the status filter to All or Pending, or choosing All Weeks.'}
-                  </p>
-                </>
-              ) : (
-                <>
-                  <Calendar className="w-8 h-8 text-[#64748B] mx-auto" />
-                  <p className="text-sm font-bold text-white">
-                    No predictions match {currentMarketMeta.label} for this selection
-                  </p>
-                  <p className="text-xs text-[#A1ADBD] max-w-md mx-auto">
-                    {allPicks.length === 0
-                      ? 'Live scores are syncing and will automatically grade into your weekly Won & Lost breakdown.'
-                      : 'Try switching to All Weeks, another market, or changing the status filter.'}
-                  </p>
-                </>
-              )}
             </div>
           ) : (
-            <div className="space-y-4">
-              {weeklyPickGroups.slice(0, visibleWeeksCount).map((group, groupIdx) => {
-                const isCollapsed =
-                  selectedWeek === 'ALL'
-                    ? collapsedWeeks[group.weekKey] ?? groupIdx >= 2
-                    : Boolean(collapsedWeeks[group.weekKey]);
+            <>
+              {/* Market + Status + Week Filter Toolbar */}
+              <div className="bg-white border border-[#ECEEF2] rounded-[24px] p-4 space-y-3 shadow-[0_6px_20px_rgba(17,18,20,0.03)]">
+                {/* Market Selector Pills */}
+                <div className="flex items-center gap-1.5 overflow-x-auto scroll-snap-x pb-0.5 scrollbar-none">
+                  {TRACKER_MARKET_OPTIONS.map(opt => {
+                    const isSelected = selectedMarket === opt.id;
+                    const IconComponent = opt.icon;
+                    const mktStat = marketStatsMap.get(opt.id);
+                    const winRate = mktStat?.winRate ?? 0;
+                    const settled = mktStat?.settled ?? 0;
+                    const total = mktStat?.total ?? 0;
+                    const badgeText =
+                      opt.id === 'STARRED'
+                        ? settled > 0
+                          ? `${winRate}%`
+                          : String(total)
+                        : settled > 0
+                        ? `${winRate}%`
+                        : String(settled);
 
-                return (
-                  <section
-                    key={group.weekKey}
-                    className="bg-[#0E1A24] border border-[#1E2D3D] rounded-3xl overflow-hidden"
-                  >
-                    {/* Weekly Header Summary */}
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        onClick={() => handleSelectMarket(opt.id)}
+                        className={`flat-press scroll-snap-item shrink-0 px-3 py-1.5 rounded-full border text-xs font-bold cursor-pointer transition-all flex items-center gap-1.5 ${
+                          isSelected
+                            ? 'bg-[#111214] text-white border-[#111214] shadow-xs'
+                            : 'bg-[#F6F7F9] text-[#7A7F87] border-[#ECEEF2] hover:text-[#111214]'
+                        }`}
+                      >
+                        <IconComponent
+                          className={`w-3.5 h-3.5 ${
+                            isSelected ? 'text-[#D6FA3B]' : 'text-[#7A7F87]'
+                          } ${opt.id === 'STARRED' && total > 0 ? 'fill-current' : ''}`}
+                        />
+                        <span>{opt.shortLabel}</span>
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded-full font-bold tabular-nums ${
+                            isSelected
+                              ? 'bg-[#D6FA3B] text-[#111214]'
+                              : 'bg-white text-[#111214] border border-[#ECEEF2]'
+                          }`}
+                        >
+                          {badgeText}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Week Selector Pills */}
+                {availableWeeks.length > 0 && (
+                  <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-2 border-t border-[#F4F5F7]">
+                    <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#9CA3AF] shrink-0 mr-1">
+                      <Calendar className="w-3.5 h-3.5 text-[#111214]" />
+                      Week
+                    </span>
                     <button
                       type="button"
-                      onClick={() =>
-                        setCollapsedWeeks(prev => ({
-                          ...prev,
-                          [group.weekKey]: !isCollapsed,
-                        }))
-                      }
-                      className="w-full px-5 py-3.5 flex flex-wrap items-center justify-between gap-2 bg-[#0B141D] border-b border-[#1E2D3D] cursor-pointer hover:bg-[#1B1915] transition-colors text-left"
+                      onClick={() => setSelectedWeek('ALL')}
+                      className={`flat-press px-3 py-1 text-xs font-semibold rounded-full border whitespace-nowrap shrink-0 cursor-pointer ${
+                        selectedWeek === 'ALL'
+                          ? 'bg-[#111214] text-[#D6FA3B] border-[#111214] font-bold'
+                          : 'bg-[#F6F7F9] text-[#7A7F87] border-transparent hover:text-[#111214]'
+                      }`}
                     >
-                      <div className="flex items-baseline gap-2.5 min-w-0">
-                        <span className="font-sport text-lg font-extrabold text-white tracking-tight">
-                          {group.label.title}
-                        </span>
-                        {group.label.range && (
-                          <span className="text-xs text-[#A1ADBD] font-mono tabular-nums">
-                            {group.label.range}
-                          </span>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-2.5 sm:gap-3 shrink-0 font-mono text-xs tabular-nums">
-                        <span className="font-bold text-[#00B4F0]">{group.won}W</span>
-                        <span className="text-[#56524A]">·</span>
-                        <span className="font-bold text-rose-400">{group.lost}L</span>
-                        {group.pending > 0 && (
-                          <>
-                            <span className="text-[#56524A]">·</span>
-                            <span className="text-[#E2E8F0]">{group.pending}P</span>
-                          </>
-                        )}
-                        {group.settled > 0 && (
-                          <>
-                            <span className="text-[#56524A]">·</span>
-                            <span className="font-bold text-white">{group.winRate}%</span>
-                            <span className="text-[#56524A] hidden sm:inline">·</span>
-                            <span
-                              className={`font-bold hidden sm:inline ${
-                                group.netUnits >= 0 ? 'text-[#00B4F0]' : 'text-rose-400'
-                              }`}
-                            >
-                              {group.netUnits >= 0 ? '+' : ''}
-                              {group.netUnits}u
-                            </span>
-                          </>
-                        )}
-                        <ChevronDown
-                          className={`w-4 h-4 text-[#A1ADBD] transition-transform ${
-                            isCollapsed ? '-rotate-90' : ''
-                          }`}
-                        />
-                      </div>
+                      All Weeks
                     </button>
+                    {availableWeeks.map(wKey => {
+                      const lbl = formatWeekLabel(wKey, currentMondayStr, lastMondayStr);
+                      const active = selectedWeek === wKey;
+                      return (
+                        <button
+                          key={wKey}
+                          type="button"
+                          onClick={() => setSelectedWeek(wKey)}
+                          className={`flat-press px-3 py-1 text-xs font-semibold rounded-full border whitespace-nowrap shrink-0 cursor-pointer ${
+                            active
+                              ? 'bg-[#111214] text-[#D6FA3B] border-[#111214] font-bold'
+                              : 'bg-[#F6F7F9] text-[#7A7F87] border-transparent hover:text-[#111214]'
+                          }`}
+                        >
+                          {lbl.shortPill}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
-                    {/* Match Pick Rows for this Week */}
-                    {!isCollapsed && (
-                      <div className="divide-y divide-[#1E2D3D]/80">
-                        {group.picks.map(pick => {
-                          const isToday = pick.date === todayStr;
-                          const isYesterday = Boolean(yesterdayStr && pick.date === yesterdayStr);
-                          const dateLabel = isToday
-                            ? 'Today'
-                            : isYesterday
-                            ? 'Yesterday'
-                            : formatShortDate(pick.date);
-                          const starKey = getStarredPickId(pick.matchId, pick.market);
-                          const isStarred =
-                            selectedMarket === 'STARRED' ||
-                            Boolean(starredPickIds?.has(starKey));
-                          const isFinished =
-                            'matchStatus' in pick
-                              ? pick.matchStatus === 'FINISHED'
-                              : pick.result !== 'PENDING';
+                {/* Status Control + League + Search */}
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 pt-2 border-t border-[#F4F5F7]">
+                  <div className="inline-flex items-center bg-[#F4F5F7] p-1 rounded-2xl gap-1 overflow-x-auto scrollbar-none">
+                    {(
+                      [
+                        { id: 'ALL', label: 'All' },
+                        { id: 'SETTLED', label: 'Won & Lost' },
+                        { id: 'WON', label: 'Won' },
+                        { id: 'LOST', label: 'Lost' },
+                        { id: 'PENDING', label: 'Pending' },
+                      ] as const
+                    ).map(status => (
+                      <button
+                        key={status.id}
+                        type="button"
+                        onClick={() => setResultFilter(status.id)}
+                        className={`flat-press px-3 py-1.5 text-xs font-bold rounded-xl whitespace-nowrap cursor-pointer transition-all ${
+                          resultFilter === status.id
+                            ? 'bg-white text-[#111214] shadow-xs'
+                            : 'bg-transparent text-[#7A7F87] hover:text-[#111214]'
+                        }`}
+                      >
+                        {status.label}
+                      </button>
+                    ))}
+                  </div>
 
-                          return (
-                            <div
-                              key={pick.id}
-                              role={onOpenMatch ? 'button' : undefined}
-                              tabIndex={onOpenMatch ? 0 : undefined}
-                              onClick={() => onOpenMatch?.(resolveMatchForEntry(pick))}
-                              onKeyDown={e => {
-                                if (onOpenMatch && (e.key === 'Enter' || e.key === ' ')) {
-                                  e.preventDefault();
-                                  onOpenMatch(resolveMatchForEntry(pick));
-                                }
-                              }}
-                              className={`px-4 sm:px-5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${
-                                onOpenMatch
-                                  ? 'cursor-pointer hover:bg-[#111D29] transition-colors'
-                                  : ''
-                              }`}
-                            >
-                              {/* Left: Date/League + Matchup */}
-                              <div className="min-w-0 space-y-1 flex-1">
-                                <div className="flex items-center gap-1.5 text-[11px] text-[#A1ADBD]">
-                                  <LeagueEmblem league={pick.league} size="sm" />
-                                  <span className="font-semibold text-[#E2E8F0] truncate">
-                                    {pick.league}
-                                  </span>
-                                  <span aria-hidden="true">·</span>
-                                  <span
-                                    className={`font-mono tabular-nums shrink-0 ${
-                                      isYesterday || isToday ? 'text-[#00B4F0] font-semibold' : ''
-                                    }`}
-                                  >
-                                    {dateLabel}
-                                  </span>
-                                </div>
+                  <div className="flex items-center gap-2 flex-1 lg:max-w-md">
+                    {selectedMarket !== 'SLIPS' && (
+                      <select
+                        value={selectedLeague}
+                        onChange={e => setSelectedLeague(e.target.value)}
+                        aria-label="Filter by league"
+                        className="px-3 py-2 text-xs bg-[#F6F7F9] border border-[#ECEEF2] rounded-full text-[#111214] font-semibold focus:outline-none focus:border-[#111214] shrink-0"
+                      >
+                        <option value="ALL">All Leagues</option>
+                        {leagues.map(l => (
+                          <option key={l} value={l}>
+                            {l}
+                          </option>
+                        ))}
+                      </select>
+                    )}
 
-                                <div className="flex items-center gap-2 min-w-0">
-                                  <ClubCrest name={pick.homeTeam} size="xs" variant="home" />
-                                  <span className="font-sport text-base font-bold text-white truncate">
-                                    {pick.homeTeam} vs {pick.awayTeam}
-                                  </span>
-                                  <ClubCrest name={pick.awayTeam} size="xs" variant="away" />
-                                </div>
-                              </div>
+                    <div className="relative flex-1">
+                      <Search className="w-3.5 h-3.5 absolute left-3.5 top-2.5 text-[#7A7F87]" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={e => setSearchQuery(e.target.value)}
+                        placeholder="Search team or pick..."
+                        className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F7F9] border border-[#ECEEF2] rounded-full text-[#111214] placeholder-[#9CA3AF] focus:outline-none focus:border-[#111214]"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-                              {/* Right: Pick + Prob/Odds + Score + Status + Star Action */}
-                              <div className="flex items-center justify-between sm:justify-end gap-3 sm:gap-4 shrink-0 pt-1 sm:pt-0 border-t sm:border-t-0 border-[#1E2D3D]/60">
-                                <div className="sm:text-right min-w-0">
-                                  <div className="text-xs font-semibold text-white truncate">
-                                    {pick.label}
-                                  </div>
-                                  <div className="text-[11px] font-mono text-[#A1ADBD] tabular-nums">
-                                    <span className="text-[#00B4F0] font-bold">
-                                      {pick.modelProb}%
-                                    </span>{' '}
-                                    · @{pick.odds.toFixed(2)}
-                                  </div>
-                                </div>
+              {/* Weekly Content Groups */}
+              {selectedMarket === 'SLIPS' ? (
+                weeklySlipGroups.length === 0 ? (
+                  <div className="bg-white border border-dashed border-[#D0D5DD] rounded-[24px] p-10 text-center space-y-3">
+                    <Receipt className="w-8 h-8 text-[#7A7F87] mx-auto" />
+                    <p className="text-sm font-bold text-[#111214]">No slip history matches this filter</p>
+                    <p className="text-xs text-[#7A7F87] max-w-md mx-auto">
+                      Build a slip and tap &ldquo;Track Won &amp; Lost&rdquo; in the Slip Builder to save its settled win/loss outcome here.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={onGoToSlipBuilder}
+                      className="flat-press px-5 py-2.5 text-xs font-extrabold bg-[#D6FA3B] text-[#111214] rounded-full cursor-pointer shadow-xs"
+                    >
+                      Open Slip Builder
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-4">
+                    {weeklySlipGroups.slice(0, visibleWeeksCount).map(group => {
+                      const isCollapsed = Boolean(collapsedWeeks[group.weekKey]);
+                      return (
+                        <section
+                          key={group.weekKey}
+                          className="bg-white border border-[#ECEEF2] rounded-[24px] overflow-hidden shadow-[0_6px_20px_rgba(17,18,20,0.03)]"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => toggleWeekCollapsed(group.weekKey)}
+                            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-[#F9FAFB] border-b border-[#ECEEF2] cursor-pointer hover:bg-[#F3F4F6] transition-colors text-left"
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span className="font-sport text-base font-extrabold text-[#111214] tracking-tight">
+                                {group.label.title}
+                              </span>
+                              {group.label.range && (
+                                <span className="text-xs text-[#7A7F87] font-mono tabular-nums">
+                                  {group.label.range}
+                                </span>
+                              )}
+                            </div>
 
-                                <div className="flex items-center gap-2 shrink-0">
-                                  {pick.realScore ? (
-                                    <span className="font-mono text-xs font-bold text-white tabular-nums min-w-[42px] text-right">
-                                      {pick.realScore}
-                                    </span>
-                                  ) : (
-                                    <span className="font-mono text-[11px] text-[#A1ADBD] min-w-[42px] text-right">
-                                      —
-                                    </span>
-                                  )}
-                                  {renderResultBadge(pick.result, isFinished)}
+                            <div className="flex items-center gap-3 shrink-0 font-mono text-xs tabular-nums">
+                              <span className="font-bold text-[#22C55E]">{group.won}W</span>
+                              <span className="text-[#D0D5DD]">·</span>
+                              <span className="font-bold text-[#EF4444]">{group.lost}L</span>
+                              {group.settled > 0 && (
+                                <>
+                                  <span className="text-[#D0D5DD]">·</span>
+                                  <span className="font-bold text-[#111214]">{group.winRate}%</span>
+                                </>
+                              )}
+                              <ChevronDown
+                                className={`w-4 h-4 text-[#7A7F87] transition-transform ${
+                                  isCollapsed ? '-rotate-90' : ''
+                                }`}
+                              />
+                            </div>
+                          </button>
 
-                                  {(onToggleStarPick || onRemoveStarredPick) && (
+                          {!isCollapsed && (
+                            <div className="divide-y divide-[#F0F1F4]">
+                              {group.slips.map(slip => (
+                                <div key={slip.id} className="p-4 sm:p-5 space-y-3">
+                                  <div className="flex flex-wrap items-center justify-between gap-2">
+                                    <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                                      {renderResultBadge(slip.status)}
+                                      <span className="font-sport text-base font-extrabold text-[#111214]">
+                                        {slip.mode} Slip
+                                      </span>
+                                      <span className="font-mono text-[#111214] bg-[#D6FA3B] px-2 py-0.5 rounded-full font-extrabold tabular-nums">
+                                        {slip.totalOdds.toFixed(2)}x
+                                      </span>
+                                      <span className="text-[#7A7F87] font-mono tabular-nums">
+                                        K{slip.stake} → K{slip.potentialPayout}
+                                      </span>
+                                    </div>
+
                                     <button
                                       type="button"
-                                      onClick={e => {
-                                        e.stopPropagation();
-                                        if (selectedMarket === 'STARRED' && onRemoveStarredPick) {
-                                          onRemoveStarredPick(pick.id);
-                                        } else if (onToggleStarPick) {
-                                          onToggleStarPick({
-                                            matchId: pick.matchId,
-                                            date: pick.date,
-                                            kickoffIso: pick.kickoffIso,
-                                            league: pick.league,
-                                            homeTeam: pick.homeTeam,
-                                            awayTeam: pick.awayTeam,
-                                            market: pick.market,
-                                            label: pick.label,
-                                            odds: pick.odds,
-                                            modelProb: pick.modelProb,
-                                            reason: pick.reason,
-                                            safetyTier: pick.safetyTier,
-                                            status: isFinished ? 'FINISHED' : 'UPCOMING',
-                                            realHomeGoals: pick.realHomeGoals,
-                                            realAwayGoals: pick.realAwayGoals,
-                                            realScore: pick.realScore,
-                                          });
-                                        }
-                                      }}
-                                      onKeyDown={e => e.stopPropagation()}
-                                      aria-pressed={isStarred}
-                                      title={
-                                        isStarred
-                                          ? 'Remove star'
-                                          : 'Star this pick for follow-up'
-                                      }
-                                      className={`p-1.5 rounded-full border cursor-pointer transition-colors ${
-                                        isStarred
-                                          ? 'bg-[#132230] border-white/65 text-[#00B4F0]'
-                                          : 'bg-[#0E1A24] border-[#1E2D3D] text-[#64748B] hover:text-[#00B4F0]'
-                                      }`}
+                                      onClick={() => void onDeleteSlip(slip.id)}
+                                      className="p-1.5 text-[#7A7F87] hover:text-[#EF4444] cursor-pointer"
+                                      title="Delete tracked slip"
                                     >
-                                      <Star
-                                        className={`w-3.5 h-3.5 ${
-                                          isStarred ? 'fill-[#00B4F0] text-[#00B4F0]' : ''
-                                        }`}
-                                      />
+                                      <Trash2 className="w-4 h-4" />
                                     </button>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </section>
-                );
-              })}
+                                  </div>
 
-              {visibleWeeksCount < weeklyPickGroups.length && (
-                <div className="flex justify-center pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setVisibleWeeksCount(prev => prev + 6)}
-                    className="flat-press px-6 py-2.5 text-xs font-bold bg-[#0E1A24] hover:bg-[#00B4F0] text-white hover:text-[#05080B] border border-[#1E2D3D] hover:border-white rounded-full cursor-pointer"
-                  >
-                    Show Earlier Weeks ({weeklyPickGroups.length - visibleWeeksCount} remaining)
-                  </button>
+                                  <div className="divide-y divide-[#ECEEF2] border border-[#ECEEF2] rounded-2xl overflow-hidden bg-[#F9FAFB]">
+                                    {slip.legs.map((leg: SlipLeg) => {
+                                      const res = evaluateLegResult(leg);
+                                      return (
+                                        <div
+                                          key={`${slip.id}_${leg.matchId}`}
+                                          role={onOpenMatch ? 'button' : undefined}
+                                          tabIndex={onOpenMatch ? 0 : undefined}
+                                          onClick={() => onOpenMatch?.(resolveMatchForEntry(leg))}
+                                          onKeyDown={e => {
+                                            if (onOpenMatch && (e.key === 'Enter' || e.key === ' ')) {
+                                              e.preventDefault();
+                                              onOpenMatch(resolveMatchForEntry(leg));
+                                            }
+                                          }}
+                                          className={`px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs ${
+                                            onOpenMatch
+                                              ? 'cursor-pointer hover:bg-white transition-colors'
+                                              : ''
+                                          }`}
+                                        >
+                                          <div className="min-w-0">
+                                            <div className="font-bold text-[#111214] truncate">{leg.label}</div>
+                                            <div className="text-[11px] text-[#7A7F87] truncate">
+                                              {leg.homeTeam} vs {leg.awayTeam} · {leg.date}
+                                            </div>
+                                          </div>
+                                          <div className="flex items-center gap-2 shrink-0 font-mono tabular-nums">
+                                            <span className="text-[#7A7F87]">@{leg.odds.toFixed(2)}</span>
+                                            {res === 'WON' && (
+                                              <span className="text-[#22C55E] font-bold">
+                                                Win ({leg.realScore})
+                                              </span>
+                                            )}
+                                            {res === 'LOST' && (
+                                              <span className="text-[#EF4444] font-bold">
+                                                Lose ({leg.realScore})
+                                              </span>
+                                            )}
+                                            {res === 'PENDING' && (
+                                              <span className="text-[#111214] font-bold">Pending</span>
+                                            )}
+                                          </div>
+                                        </div>
+                                      );
+                                    })}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </section>
+                      );
+                    })}
+                  </div>
+                )
+              ) : weeklyPickGroups.length === 0 ? (
+                <div className="bg-white border border-dashed border-[#D0D5DD] rounded-[24px] p-10 text-center space-y-3">
+                  {selectedMarket === 'STARRED' ? (
+                    <>
+                      <Star className="w-8 h-8 text-[#111214] fill-[#D6FA3B] mx-auto" />
+                      <p className="text-sm font-bold text-[#111214]">
+                        {reconciledStarred.length === 0
+                          ? 'No starred predictions yet'
+                          : 'No starred predictions match this filter'}
+                      </p>
+                      <p className="text-xs text-[#7A7F87] max-w-md mx-auto">
+                        {reconciledStarred.length === 0
+                          ? 'Tap the star icon on any match card, market pick, or Lock Slip leg to save predictions you like and follow up the next day with final scores.'
+                          : 'Try switching the status filter to All or Pending, or choosing All Weeks.'}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <Calendar className="w-8 h-8 text-[#7A7F87] mx-auto" />
+                      <p className="text-sm font-bold text-[#111214]">
+                        No predictions match {currentMarketMeta.label} for this selection
+                      </p>
+                      <p className="text-xs text-[#7A7F87] max-w-md mx-auto">
+                        {allPicks.length === 0
+                          ? 'Live scores are syncing and will automatically grade into your weekly Won & Lost breakdown.'
+                          : 'Try switching to All Weeks, another market, or changing the status filter.'}
+                      </p>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {weeklyPickGroups.slice(0, visibleWeeksCount).map((group, groupIdx) => {
+                    const isCollapsed =
+                      selectedWeek === 'ALL'
+                        ? collapsedWeeks[group.weekKey] ?? groupIdx >= 2
+                        : Boolean(collapsedWeeks[group.weekKey]);
+
+                    return (
+                      <section key={group.weekKey} className="space-y-2.5">
+                        {/* Clean Screen 3 Group Section Header */}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCollapsedWeeks(prev => ({
+                              ...prev,
+                              [group.weekKey]: !isCollapsed,
+                            }))
+                          }
+                          className="w-full px-1 py-1.5 flex flex-wrap items-center justify-between gap-2 cursor-pointer text-left"
+                        >
+                          <div className="flex items-baseline gap-2 min-w-0">
+                            <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[#9CA3AF]">
+                              {group.label.title}
+                            </span>
+                            {group.label.range && (
+                              <span className="text-[11px] text-[#9CA3AF] font-mono tabular-nums">
+                                · {group.label.range}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0 font-mono text-xs tabular-nums">
+                            <span className="font-bold text-[#22C55E]">{group.won}W</span>
+                            <span className="text-[#D0D5DD]">·</span>
+                            <span className="font-bold text-[#EF4444]">{group.lost}L</span>
+                            {group.settled > 0 && (
+                              <>
+                                <span className="text-[#D0D5DD]">·</span>
+                                <span className="font-bold text-[#111214]">{group.winRate}%</span>
+                              </>
+                            )}
+                            <ChevronDown
+                              className={`w-4 h-4 text-[#7A7F87] transition-transform ${
+                                isCollapsed ? '-rotate-90' : ''
+                              }`}
+                            />
+                          </div>
+                        </button>
+
+                        {/* Exact Screen 3 Stacked White Cards */}
+                        {!isCollapsed && (
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+                            {group.picks.map(pick => {
+                              const isToday = pick.date === todayStr;
+                              const isYesterday = Boolean(yesterdayStr && pick.date === yesterdayStr);
+                              const dateLabel = isToday
+                                ? 'Today'
+                                : isYesterday
+                                ? 'Yesterday'
+                                : formatShortDate(pick.date);
+                              const starKey = getStarredPickId(pick.matchId, pick.market);
+                              const isStarred =
+                                selectedMarket === 'STARRED' ||
+                                Boolean(starredPickIds?.has(starKey));
+                              const isFinished =
+                                'matchStatus' in pick
+                                  ? pick.matchStatus === 'FINISHED'
+                                  : pick.result !== 'PENDING';
+                              const scoreParts = parseScoreParts(pick.realScore);
+                              const unitDelta =
+                                pick.result === 'WON'
+                                  ? Math.round((pick.odds - 1) * 100) / 100
+                                  : pick.result === 'LOST'
+                                  ? -1
+                                  : 0;
+
+                              const homeNum = scoreParts ? Number(scoreParts.home) : NaN;
+                              const awayNum = scoreParts ? Number(scoreParts.away) : NaN;
+                              const homeLeading = !Number.isNaN(homeNum) && !Number.isNaN(awayNum) && homeNum > awayNum;
+                              const awayLeading = !Number.isNaN(homeNum) && !Number.isNaN(awayNum) && awayNum > homeNum;
+
+                              return (
+                                <div
+                                  key={pick.id}
+                                  role={onOpenMatch ? 'button' : undefined}
+                                  tabIndex={onOpenMatch ? 0 : undefined}
+                                  onClick={() => onOpenMatch?.(resolveMatchForEntry(pick))}
+                                  onKeyDown={e => {
+                                    if (onOpenMatch && (e.key === 'Enter' || e.key === ' ')) {
+                                      e.preventDefault();
+                                      onOpenMatch(resolveMatchForEntry(pick));
+                                    }
+                                  }}
+                                  className={`bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-3.5 shadow-[0_8px_24px_rgba(17,18,20,0.035)] ${
+                                    onOpenMatch
+                                      ? 'cursor-pointer hover:border-[#111214]/25 transition-colors'
+                                      : ''
+                                  }`}
+                                >
+                                  {/* Screen 3 Top Row: League · Date on Left, Centered Solid Win/Lose Pill, Star on Right */}
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-[11px] font-medium text-[#9CA3AF] truncate">
+                                      {pick.league} · {dateLabel}
+                                    </span>
+
+                                    <div className="flex items-center gap-1.5 shrink-0">
+                                      {renderResultBadge(pick.result, isFinished)}
+                                      {(onToggleStarPick || onRemoveStarredPick) && (
+                                        <button
+                                          type="button"
+                                          onClick={e => {
+                                            e.stopPropagation();
+                                            if (selectedMarket === 'STARRED' && onRemoveStarredPick) {
+                                              onRemoveStarredPick(pick.id);
+                                            } else if (onToggleStarPick) {
+                                              onToggleStarPick({
+                                                matchId: pick.matchId,
+                                                date: pick.date,
+                                                kickoffIso: pick.kickoffIso,
+                                                league: pick.league,
+                                                homeTeam: pick.homeTeam,
+                                                awayTeam: pick.awayTeam,
+                                                market: pick.market,
+                                                label: pick.label,
+                                                odds: pick.odds,
+                                                modelProb: pick.modelProb,
+                                                reason: pick.reason,
+                                                safetyTier: pick.safetyTier,
+                                                status: isFinished ? 'FINISHED' : 'UPCOMING',
+                                                realHomeGoals: pick.realHomeGoals,
+                                                realAwayGoals: pick.realAwayGoals,
+                                                realScore: pick.realScore,
+                                              });
+                                            }
+                                          }}
+                                          onKeyDown={e => e.stopPropagation()}
+                                          aria-pressed={isStarred}
+                                          title={isStarred ? 'Remove star' : 'Star this pick'}
+                                          className={`w-7 h-7 rounded-full border flex items-center justify-center cursor-pointer transition-colors ${
+                                            isStarred
+                                              ? 'bg-[#111214] border-[#111214] text-[#D6FA3B]'
+                                              : 'bg-[#F6F7F9] border-[#ECEEF2] text-[#7A7F87] hover:text-[#111214]'
+                                          }`}
+                                        >
+                                          <Star
+                                            className={`w-3.5 h-3.5 ${
+                                              isStarred ? 'fill-[#D6FA3B] text-[#D6FA3B]' : ''
+                                            }`}
+                                          />
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+
+                                  {/* Screen 3 Stacked Teams + FT + Right Scores with Winner Dot */}
+                                  <div className="flex items-center justify-between gap-3">
+                                    <div className="space-y-2 min-w-0 flex-1">
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        <ClubCrest name={pick.homeTeam} size="xs" variant="home" />
+                                        <span
+                                          className={`font-sport text-sm font-bold truncate ${
+                                            awayLeading ? 'text-[#9CA3AF]' : 'text-[#111214]'
+                                          }`}
+                                        >
+                                          {pick.homeTeam}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center gap-2.5 min-w-0">
+                                        <ClubCrest name={pick.awayTeam} size="xs" variant="away" />
+                                        <span
+                                          className={`font-sport text-sm font-bold truncate ${
+                                            homeLeading ? 'text-[#9CA3AF]' : 'text-[#111214]'
+                                          }`}
+                                        >
+                                          {pick.awayTeam}
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex items-center gap-3.5 shrink-0">
+                                      <span className="text-[11px] font-mono text-[#9CA3AF]">
+                                        {isFinished ? 'FT' : 'VS'}
+                                      </span>
+                                      <div className="flex flex-col items-end gap-1 font-mono text-base font-extrabold tabular-nums min-w-[24px]">
+                                        <span
+                                          className={`flex items-center gap-1 ${
+                                            homeLeading ? 'text-[#111214]' : awayLeading ? 'text-[#9CA3AF]' : 'text-[#111214]'
+                                          }`}
+                                        >
+                                          {homeLeading && <span className="text-[10px] text-[#111214]">•</span>}
+                                          {scoreParts ? scoreParts.home : '—'}
+                                        </span>
+                                        <span
+                                          className={`flex items-center gap-1 ${
+                                            awayLeading ? 'text-[#111214]' : homeLeading ? 'text-[#9CA3AF]' : 'text-[#111214]'
+                                          }`}
+                                        >
+                                          {awayLeading && <span className="text-[10px] text-[#111214]">•</span>}
+                                          {scoreParts ? scoreParts.away : '—'}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  {/* Screen 3 Hairline Divider + Odds / Pick / Colored P&L Return Footer */}
+                                  <div className="pt-3 border-t border-[#F4F5F7] flex items-center justify-between gap-2">
+                                    <div className="flex items-center gap-4 min-w-0">
+                                      <LeagueEmblem league={pick.league} size="sm" />
+                                      <div>
+                                        <span className="text-[10px] text-[#9CA3AF] block leading-none">Odds</span>
+                                        <span className="font-mono text-xs font-extrabold text-[#111214] tabular-nums">
+                                          {pick.odds.toFixed(2)}
+                                        </span>
+                                      </div>
+                                      <div className="min-w-0">
+                                        <span className="text-[10px] text-[#9CA3AF] block leading-none">Pick</span>
+                                        <span className="text-xs font-bold text-[#111214] truncate block max-w-[140px]">
+                                          {pick.label} ({pick.modelProb}%)
+                                        </span>
+                                      </div>
+                                    </div>
+
+                                    {pick.result !== 'PENDING' ? (
+                                      <span
+                                        className={`font-mono text-sm font-extrabold tabular-nums shrink-0 ${
+                                          pick.result === 'WON' ? 'text-[#22C55E]' : 'text-[#EF4444]'
+                                        }`}
+                                      >
+                                        {unitDelta >= 0 ? `+${unitDelta}u` : `${unitDelta}u`}
+                                      </span>
+                                    ) : (
+                                      <span className="font-mono text-xs font-bold text-[#7A7F87] shrink-0">
+                                        Pending
+                                      </span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </section>
+                    );
+                  })}
+
+                  {visibleWeeksCount < weeklyPickGroups.length && (
+                    <div className="flex justify-center pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setVisibleWeeksCount(prev => prev + 6)}
+                        className="flat-press px-6 py-2.5 text-xs font-bold bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] rounded-full cursor-pointer transition-colors"
+                      >
+                        Show Earlier Weeks ({weeklyPickGroups.length - visibleWeeksCount} remaining)
+                      </button>
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
+            </>
           )}
         </>
       )}
     </div>
   );
 };
+

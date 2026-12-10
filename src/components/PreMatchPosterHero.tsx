@@ -70,12 +70,10 @@ export function resolveMatchFromPosterFixture(fixture: PosterFixture, pool: Matc
   };
 }
 
-// Format local kickoff time and timezone abbreviation using Intl.DateTimeFormat
 function formatLocalizedKickoff(utcIso: string): {
   dateFormatted: string;
   timeFormatted: string;
   tzAbbreviation: string;
-  fullLocalStr: string;
 } {
   try {
     const d = new Date(utcIso);
@@ -84,17 +82,15 @@ function formatLocalizedKickoff(utcIso: string): {
         dateFormatted: 'Upcoming Matchday',
         timeFormatted: '19:00',
         tzAbbreviation: 'LOCAL',
-        fullLocalStr: 'Kickoff Soon',
       };
     }
 
-    // Determine user's local timezone
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 
     const dateOptions: Intl.DateTimeFormatOptions = {
-      weekday: 'short',
-      month: 'short',
       day: 'numeric',
+      month: 'short',
+      year: 'numeric',
       timeZone: userTimezone,
     };
     const timeOptions: Intl.DateTimeFormatOptions = {
@@ -108,7 +104,6 @@ function formatLocalizedKickoff(utcIso: string): {
     const dateFormatted = new Intl.DateTimeFormat(undefined, dateOptions).format(d);
     const timeFull = new Intl.DateTimeFormat(undefined, timeOptions).format(d);
 
-    // Extract timezone name e.g. "18:30 CAT" or "16:30 GMT"
     const parts = timeFull.split(' ');
     const timeFormatted = parts[0] || '19:00';
     const tzAbbreviation = parts.slice(1).join(' ') || userTimezone.split('/').pop() || 'LOCAL';
@@ -117,19 +112,15 @@ function formatLocalizedKickoff(utcIso: string): {
       dateFormatted,
       timeFormatted,
       tzAbbreviation,
-      fullLocalStr: `${dateFormatted} · ${timeFormatted} ${tzAbbreviation}`,
     };
   } catch {
     return {
       dateFormatted: 'Matchday',
       timeFormatted: '19:00',
       tzAbbreviation: 'LOCAL',
-      fullLocalStr: 'Kickoff Soon',
     };
   }
 }
-
-
 
 export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
   initialFixtures,
@@ -141,11 +132,8 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     hasPreloaded ? initialFixtures : []
   );
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
-  const [aspectRatio, setAspectRatio] = useState<PosterAspectRatio>('16:9');
+  const [aspectRatio] = useState<PosterAspectRatio>('16:9');
   const [isLoading, setIsLoading] = useState<boolean>(!hasPreloaded);
-  const [isExporting, setIsExporting] = useState<boolean>(false);
-  const [exportNotice, setExportNotice] = useState<string | null>(null);
-  const [sourceNote, setSourceNote] = useState<string>('Football-Data.org API');
   const [isPaused, setIsPaused] = useState<boolean>(false);
 
   const posterCardRef = useRef<HTMLDivElement | null>(null);
@@ -157,7 +145,6 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     }
   }, [initialFixtures]);
 
-  // Fetch upcoming fixtures from server proxy only if not preloaded
   useEffect(() => {
     if (hasPreloaded) return;
     let isMounted = true;
@@ -169,11 +156,6 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
           const data = await res.json();
           if (isMounted && Array.isArray(data.fixtures) && data.fixtures.length > 0) {
             setFixtures(data.fixtures);
-            setSourceNote(
-              data.fromCache
-                ? `Football-Data.org (Cached ${data.cacheAgeHours}h ago)`
-                : 'Football-Data.org API (Live 12h Cache)'
-            );
           }
         }
       } catch (err) {
@@ -193,424 +175,225 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     return fixtures[selectedIdx] || fixtures[0];
   }, [fixtures, selectedIdx]);
 
-  // Automatically cycle through upcoming pre-match posters every 3 seconds
   useEffect(() => {
     if (fixtures.length <= 1 || isPaused) return;
     const autoRotate = setInterval(() => {
       setSelectedIdx(prev => (prev + 1) % fixtures.length);
-    }, 3000);
+    }, 3500);
     return () => clearInterval(autoRotate);
   }, [fixtures.length, isPaused]);
 
   const timingInfo = useMemo(() => {
     if (!activeFixture?.utcDate) {
       return {
-        dateFormatted: 'Upcoming Matchday',
+        dateFormatted: 'Upcoming',
         timeFormatted: '19:00',
         tzAbbreviation: 'LOCAL',
-        fullLocalStr: 'Kickoff Soon',
       };
     }
     return formatLocalizedKickoff(activeFixture.utcDate);
   }, [activeFixture?.utcDate]);
 
-  // High-Resolution 2D Canvas Rasterizer for PNG Download
-  const handleDownloadPoster = async () => {
-    if (!activeFixture) return;
-    setIsExporting(true);
-
-    try {
-      // Define canvas dimensions based on chosen aspect ratio
-      const dimensions =
-        aspectRatio === '9:16'
-          ? { w: 1080, h: 1920 }
-          : aspectRatio === '1:1'
-          ? { w: 1200, h: 1200 }
-          : { w: 1920, h: 1080 }; // 16:9
-
-      const canvas = document.createElement('canvas');
-      canvas.width = dimensions.w;
-      canvas.height = dimensions.h;
-      const ctx = canvas.getContext('2d');
-      if (!ctx) throw new Error('Could not create canvas context');
-
-      // 1. Dark Stadium Canvas Background
-      const bgGrad = ctx.createLinearGradient(0, 0, dimensions.w, dimensions.h);
-      bgGrad.addColorStop(0, '#0E1A24');
-      bgGrad.addColorStop(0.5, '#0E1A24');
-      bgGrad.addColorStop(1, '#05080B');
-      ctx.fillStyle = bgGrad;
-      ctx.fillRect(0, 0, dimensions.w, dimensions.h);
-
-      // 2. Stadium Floodlight Beam / Atmospheric Radial Glow
-      const beamGrad = ctx.createRadialGradient(
-        dimensions.w * 0.5,
-        dimensions.h * 0.35,
-        20,
-        dimensions.w * 0.5,
-        dimensions.h * 0.35,
-        dimensions.w * 0.6
-      );
-      beamGrad.addColorStop(0, 'rgba(255, 255, 255, 0.16)');
-      beamGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.04)');
-      beamGrad.addColorStop(1, 'rgba(0, 0, 0, 0)');
-      ctx.fillStyle = beamGrad;
-      ctx.fillRect(0, 0, dimensions.w, dimensions.h);
-
-      // 3. Amber Gold Border Framing
-      ctx.strokeStyle = '#00B4F0';
-      ctx.lineWidth = 6;
-      ctx.strokeRect(30, 30, dimensions.w - 60, dimensions.h - 60);
-
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(42, 42, dimensions.w - 84, dimensions.h - 84);
-
-      // Helper function to safely draw image onto canvas
-      const drawImageSafe = (
-        src: string,
-        x: number,
-        y: number,
-        w: number,
-        h: number
-      ): Promise<void> => {
-        return new Promise(resolve => {
-          if (!src) return resolve();
-          const img = new Image();
-          img.crossOrigin = 'anonymous';
-          img.onload = () => {
-            try {
-              ctx.drawImage(img, x, y, w, h);
-            } catch {
-              // Ignore canvas drawing security error if un-taintable
-            }
-            resolve();
-          };
-          img.onerror = () => resolve();
-          img.src = src;
-        });
-      };
-
-      // Header Branding
-      ctx.fillStyle = '#00B4F0';
-      ctx.font = 'bold 28px "Chakra Petch", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(
-        `${activeFixture.competition.name.toUpperCase()} · MATCHDAY ${activeFixture.matchday || 'CLASH'}`,
-        dimensions.w / 2,
-        dimensions.h * 0.12
-      );
-
-      ctx.fillStyle = '#A1ADBD';
-      ctx.font = '600 22px "Chakra Petch", monospace';
-      ctx.fillText('OFFICIAL PRE-MATCH FIXTURE POSTER', dimensions.w / 2, dimensions.h * 0.155);
-
-      // Draw crests if available
-      const crestSize = aspectRatio === '9:16' ? 220 : 200;
-      const crestY = aspectRatio === '9:16' ? dimensions.h * 0.32 : dimensions.h * 0.38;
-
-      const homeCrestX = dimensions.w * 0.25 - crestSize / 2;
-      const awayCrestX = dimensions.w * 0.75 - crestSize / 2;
-
-      await Promise.all([
-        drawImageSafe(activeFixture.homeTeam.crest, homeCrestX, crestY, crestSize, crestSize),
-        drawImageSafe(activeFixture.awayTeam.crest, awayCrestX, crestY, crestSize, crestSize),
-      ]);
-
-      // Team Names
-      ctx.fillStyle = '#00B4F0';
-      ctx.font = '800 58px "Barlow Condensed", sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText(activeFixture.homeTeam.name, dimensions.w * 0.25, crestY + crestSize + 70);
-      ctx.fillText(activeFixture.awayTeam.name, dimensions.w * 0.75, crestY + crestSize + 70);
-
-      // VS & Center Sparks
-      ctx.fillStyle = '#00B4F0';
-      ctx.font = '800 76px "Barlow Condensed", sans-serif';
-      ctx.fillText('VS', dimensions.w / 2, crestY + crestSize / 2 + 20);
-
-      // Kickoff Time Box (Local Timezone)
-      const timeBoxY = aspectRatio === '9:16' ? dimensions.h * 0.65 : dimensions.h * 0.74;
-
-      ctx.fillStyle = '#0E1A24';
-      ctx.strokeStyle = '#1E2D3D';
-      ctx.lineWidth = 2;
-      const boxW = 560;
-      const boxH = 110;
-      ctx.beginPath();
-      ctx.roundRect((dimensions.w - boxW) / 2, timeBoxY - 75, boxW, boxH, 24);
-      ctx.fill();
-      ctx.stroke();
-
-      ctx.fillStyle = '#00B4F0';
-      ctx.font = 'bold 44px "Chakra Petch", monospace';
-      ctx.fillText(
-        `${timingInfo.timeFormatted} ${timingInfo.tzAbbreviation}`,
-        dimensions.w / 2,
-        timeBoxY - 26
-      );
-
-      ctx.fillStyle = '#F1F5F9';
-      ctx.font = '600 24px "DM Sans", sans-serif';
-      ctx.fillText(timingInfo.dateFormatted, dimensions.w / 2, timeBoxY + 16);
-
-      // Venue / Stadium
-      if (activeFixture.venue) {
-        ctx.fillStyle = '#A1ADBD';
-        ctx.font = '500 22px "DM Sans", sans-serif';
-        ctx.fillText(`📍 ${activeFixture.venue}`, dimensions.w / 2, timeBoxY + 68);
-      }
-
-      // Predicted probabilities banner at bottom
-      const probY = dimensions.h - 90;
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.75)';
-      ctx.font = '600 20px "Chakra Petch", monospace';
-      ctx.fillText(
-        `AI WIN PROBABILITY: ${activeFixture.homeTeam.shortName} ${activeFixture.probabilities.homeWin}% · DRAW ${activeFixture.probabilities.draw}% · ${activeFixture.awayTeam.shortName} ${activeFixture.probabilities.awayWin}%`,
-        dimensions.w / 2,
-        probY
-      );
-
-      // Trigger high-res PNG download
-      const dataUrl = canvas.toDataURL('image/png');
-      const link = document.createElement('a');
-      const cleanHome = activeFixture.homeTeam.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
-      const cleanAway = activeFixture.awayTeam.name.toLowerCase().replace(/[^a-z0-9]/g, '_');
-      link.download = `prematch_${cleanHome}_vs_${cleanAway}_${aspectRatio.replace(':', 'x')}.png`;
-      link.href = dataUrl;
-      link.click();
-
-      setExportNotice(`Downloaded high-res ${aspectRatio} poster!`);
-      setTimeout(() => setExportNotice(null), 4000);
-    } catch (err) {
-      console.error('Failed to export poster PNG:', err);
-      setExportNotice('Export failed. Please check browser permissions.');
-      setTimeout(() => setExportNotice(null), 4000);
-    } finally {
-      setIsExporting(false);
-    }
-  };
-
   const currentDuelPhoto = PLAYER_DUEL_PHOTOS[selectedIdx % PLAYER_DUEL_PHOTOS.length] || PLAYER_DUEL_PHOTOS[0];
+  const isTodayHero = activeFixture?.dateStr === new Date().toISOString().slice(0, 10);
+  const visibleDots = Math.min(fixtures.length, 6);
 
   return (
-    <section className="space-y-4 animate-flat-reveal">
-      {/* Main Dynamic Pre-Match Poster Canvas */}
-      <div className="w-full flex justify-center">
-        {isLoading ? (
-          <PosterSkeleton aspectRatio={aspectRatio} />
-        ) : !activeFixture ? (
-          <div className="w-full h-80 rounded-[32px] bg-[#0E1A24] border border-[#1E2D3D] flex items-center justify-center text-xs text-[#A1ADBD]">
-            No upcoming fixture available for poster generation.
-          </div>
-        ) : (
-          <div
-            ref={posterCardRef}
-            role={onOpenFixture ? 'button' : undefined}
-            tabIndex={onOpenFixture ? 0 : undefined}
-            onClick={() => {
-              if (!activeFixture) return;
-              onOpenFixture?.(activeFixture);
+    <div className="space-y-2.5 animate-flat-reveal">
+      {isLoading ? (
+        <PosterSkeleton aspectRatio={aspectRatio} />
+      ) : !activeFixture ? (
+        <div className="w-full h-56 rounded-[24px] bg-white border border-[#ECEEF2] flex items-center justify-center text-xs text-[#7A7F87]">
+          No upcoming fixture available for spotlight.
+        </div>
+      ) : (
+        <div
+          ref={posterCardRef}
+          role={onOpenFixture ? 'button' : undefined}
+          tabIndex={onOpenFixture ? 0 : undefined}
+          onClick={() => {
+            if (!activeFixture) return;
+            onOpenFixture?.(activeFixture);
+            onSelectFixtureToBet?.(activeFixture.id);
+          }}
+          onKeyDown={e => {
+            if (!onOpenFixture || !activeFixture) return;
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onOpenFixture(activeFixture);
               onSelectFixtureToBet?.(activeFixture.id);
-            }}
-            onKeyDown={e => {
-              if (!onOpenFixture || !activeFixture) return;
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                onOpenFixture(activeFixture);
-                onSelectFixtureToBet?.(activeFixture.id);
-              }
-            }}
-            onPointerEnter={e => {
-              if (e.pointerType === 'mouse') setIsPaused(true);
-            }}
-            onPointerLeave={e => {
-              if (e.pointerType === 'mouse') setIsPaused(false);
-            }}
-            className={`relative w-full overflow-hidden rounded-[26px] sm:rounded-[32px] border border-[#1E2D3D] bg-[#0E1A24] shadow-2xl transition-all duration-300 flex flex-col justify-between ${
-              onOpenFixture ? 'cursor-pointer hover:border-white/60' : ''
-            } ${
-              aspectRatio === '9:16'
-                ? 'max-w-md min-h-[420px] sm:min-h-[480px]'
-                : aspectRatio === '1:1'
-                ? 'max-w-lg min-h-[320px] sm:min-h-[380px]'
-                : 'min-h-[220px] sm:min-h-[280px] max-h-[340px]' // Tighter 16:9 card that does not push fixtures down
-            }`}
-          >
-            {/* Cinematic Background Stadium Duel Atmosphere */}
-            <img
-              key={currentDuelPhoto.url}
-              src={currentDuelPhoto.url}
-              alt="Matchday Stadium Atmosphere"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover object-center opacity-80 transition-opacity duration-700 ease-in-out"
-            />
+            }
+          }}
+          onPointerEnter={e => {
+            if (e.pointerType === 'mouse') setIsPaused(true);
+          }}
+          onPointerLeave={e => {
+            if (e.pointerType === 'mouse') setIsPaused(false);
+          }}
+          className={`relative w-full overflow-hidden rounded-[24px] bg-[#111315] shadow-[0_14px_34px_rgba(17,18,20,0.16)] transition-all duration-200 flex flex-col justify-between ${
+            onOpenFixture ? 'cursor-pointer' : ''
+          } min-h-[210px] sm:min-h-[245px]`}
+        >
+          {/* Stadium / Player Duel Backdrop */}
+          <img
+            key={currentDuelPhoto.url}
+            src={currentDuelPhoto.url}
+            alt="Matchday Spotlight"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center opacity-50"
+          />
 
-            {/* Light Contrast Scrim & Atmospheric Glow */}
-            <div
-              className="absolute inset-0 bg-gradient-to-t from-[#0D132B]/90 via-[#0E1A24]/50 to-[#05080B]/55"
-              aria-hidden="true"
-            />
-            <div
-              className="absolute inset-0 pointer-events-none"
-              style={{
-                background: 'radial-gradient(ellipse 65% 45% at 50% 0%, rgba(255, 255, 255, 0.14), transparent 70%)',
-              }}
-              aria-hidden="true"
-            />
+          {/* Charcoal Scrim + Diagonal Electric-Lime Graphic Streaks (Matches Screen 1 Hero Card) */}
+          <div
+            className="absolute inset-0 bg-gradient-to-tr from-[#0B0C0E]/95 via-[#111315]/75 to-[#111315]/45"
+            aria-hidden="true"
+          />
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                'linear-gradient(122deg, rgba(214, 250, 59, 0.28) 0%, transparent 28%, transparent 74%, rgba(214, 250, 59, 0.34) 100%)',
+            }}
+            aria-hidden="true"
+          />
 
-            {/* Poster Header: Competition */}
-            <div className="relative z-10 px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-black/45">
-              <div className="flex items-center gap-2 min-w-0">
-                <LeagueEmblem league={activeFixture.competition.name} size="sm" />
-                <div className="min-w-0">
-                  <div className="font-sport text-xs sm:text-sm font-bold text-white uppercase tracking-wider truncate">
-                    {formatLeagueDisplayName(activeFixture.competition.name)}
-                  </div>
-                </div>
-              </div>
+          {/* Top Bar: League Logo on Left, Coral TODAY Pill in Center/Right */}
+          <div className="relative z-10 px-4 sm:px-5 pt-4 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <LeagueEmblem league={activeFixture.competition.name} size="sm" />
+              <span className="text-xs font-bold text-white/95 truncate">
+                {formatLeagueDisplayName(activeFixture.competition.name)}
+              </span>
             </div>
 
-            {/* Center Matchup: Club Crests, Names, and VS Clash */}
-            <div className="relative z-10 px-4 sm:px-8 py-2 sm:py-3 my-auto flex flex-col items-center justify-center gap-2 sm:gap-4">
-              <div className="grid grid-cols-3 items-center w-full max-w-xl gap-2 sm:gap-4">
-                {/* Home Club */}
-                <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
-                  <div className="w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-full p-1.5 bg-[#1D2234] border-2 border-white/50 flex items-center justify-center shadow-[0_0_24px_rgba(255,255,255,0.18)] overflow-hidden">
-                    {activeFixture.homeTeam.crest ? (
-                      <img
-                        src={activeFixture.homeTeam.crest}
-                        alt={activeFixture.homeTeam.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <ClubCrest name={activeFixture.homeTeam.name} size="lg" variant="home" />
-                    )}
-                  </div>
-                  <h3 className="font-sport text-sm sm:text-xl font-bold text-white tracking-tight leading-tight line-clamp-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                    {activeFixture.homeTeam.name}
-                  </h3>
-                  {activeFixture.homeTeam.elo && (
-                    <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#00B4F0] bg-[#0E1A24] px-2 py-0.5 rounded-full border border-[#1E2D3D] tabular-nums">
-                      ELO {activeFixture.homeTeam.elo}
-                    </span>
-                  )}
-                </div>
-
-                {/* Center "VS" Clash */}
-                <div className="flex flex-col items-center justify-center text-center gap-0.5">
-                  <div className="font-sport text-2xl sm:text-4xl font-extrabold text-white italic tracking-tighter drop-shadow-[0_0_20px_rgba(255,255,255,0.35)]">
-                    VS
-                  </div>
-                  <span className="text-[9px] sm:text-[10px] font-mono font-bold uppercase tracking-widest text-white/80">
-                    PRE-MATCH
-                  </span>
-                </div>
-
-                {/* Away Club */}
-                <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
-                  <div className="w-[72px] h-[72px] sm:w-24 sm:h-24 rounded-full p-1.5 bg-[#1D2234] border-2 border-white/25 flex items-center justify-center shadow-lg overflow-hidden">
-                    {activeFixture.awayTeam.crest ? (
-                      <img
-                        src={activeFixture.awayTeam.crest}
-                        alt={activeFixture.awayTeam.name}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-contain"
-                      />
-                    ) : (
-                      <ClubCrest name={activeFixture.awayTeam.name} size="lg" variant="away" />
-                    )}
-                  </div>
-                  <h3 className="font-sport text-sm sm:text-xl font-bold text-white tracking-tight leading-tight line-clamp-1 drop-shadow-[0_2px_8px_rgba(0,0,0,0.9)]">
-                    {activeFixture.awayTeam.name}
-                  </h3>
-                  {activeFixture.awayTeam.elo && (
-                    <span className="text-[10px] sm:text-[11px] font-mono font-bold text-[#E2E8F0] bg-[#0E1A24] px-2 py-0.5 rounded-full border border-[#1E2D3D] tabular-nums">
-                      ELO {activeFixture.awayTeam.elo}
-                    </span>
-                  )}
-                </div>
-              </div>
-
-              {/* Localized Kickoff Display Box (Automatically converted to viewer's timezone) */}
-              <div className="flex flex-col items-center justify-center text-center bg-[#141728]/92 border border-[#3B5BDB]/35 rounded-2xl px-4 sm:px-6 py-3 sm:py-4 shadow-2xl max-w-md w-full">
-                <div className="flex items-center justify-center flex-wrap gap-1.5 sm:gap-2 text-xs font-mono text-[#E2E8F0]">
-                  <Calendar className="w-4 h-4 text-[#00B4F0]" />
-                  <span className="font-bold text-white text-xs sm:text-sm">{timingInfo.dateFormatted}</span>
-                  <span aria-hidden="true" className="text-[#00B4F0]">·</span>
-                  <span className="text-[#00B4F0] font-bold text-xs sm:text-sm tracking-wide tabular-nums">
-                    {timingInfo.timeFormatted} {timingInfo.tzAbbreviation}
-                  </span>
-                </div>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Marquee Fixture Selector Carousel (Pick any upcoming match to generate its poster) */}
-      {fixtures.length > 1 && (
-        <div className="space-y-2 pt-1">
-          <div className="flex items-center justify-between px-1">
-            <span className="text-xs font-bold text-[#A1ADBD] uppercase tracking-wider">
-              Upcoming Marquee Matches ({fixtures.length})
+            <span
+              className={`px-2.5 py-0.5 rounded-md font-mono text-[10px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs ${
+                isTodayHero
+                  ? 'bg-[#EF4444] text-white'
+                  : 'bg-[#D6FA3B] text-[#111214]'
+              }`}
+            >
+              {isTodayHero ? 'TODAY' : 'FEATURED'}
             </span>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() =>
-                  setSelectedIdx(prev => (prev - 1 + fixtures.length) % fixtures.length)
-                }
-                aria-label="Previous poster match"
-                className="w-7 h-7 rounded-full bg-[#0E1A24] border border-[#1E2D3D] text-white flex items-center justify-center hover:border-white cursor-pointer"
-              >
-                <ChevronLeft className="w-3.5 h-3.5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setSelectedIdx(prev => (prev + 1) % fixtures.length)}
-                aria-label="Next poster match"
-                className="w-7 h-7 rounded-full bg-[#0E1A24] border border-[#1E2D3D] text-white flex items-center justify-center hover:border-white cursor-pointer"
-              >
-                <ChevronRight className="w-3.5 h-3.5" />
-              </button>
+          </div>
+
+          {/* Center Derby Matchup Graphics */}
+          <div className="relative z-10 px-4 sm:px-6 py-3 my-auto flex items-center justify-center">
+            <div className="grid grid-cols-[1fr_auto_1fr] items-center w-full max-w-lg gap-3">
+              {/* Home Club */}
+              <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-1.5 bg-[#1B1D21]/90 border border-white/20 flex items-center justify-center shadow-lg overflow-hidden">
+                  {activeFixture.homeTeam.crest ? (
+                    <img
+                      src={activeFixture.homeTeam.crest}
+                      alt={activeFixture.homeTeam.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <ClubCrest name={activeFixture.homeTeam.name} size="md" variant="home" onLight={false} />
+                  )}
+                </div>
+                <h3 className="font-sport text-sm sm:text-base font-extrabold text-white tracking-tight leading-tight line-clamp-1">
+                  {activeFixture.homeTeam.shortName || activeFixture.homeTeam.name}
+                </h3>
+              </div>
+
+              {/* Center VS & Kickoff */}
+              <div className="flex flex-col items-center justify-center text-center gap-0.5 px-1">
+                <span className="font-sport text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+                  VS
+                </span>
+                <span className="text-[11px] font-mono font-bold text-[#D6FA3B] tabular-nums whitespace-nowrap">
+                  {timingInfo.timeFormatted} {timingInfo.tzAbbreviation}
+                </span>
+              </div>
+
+              {/* Away Club */}
+              <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
+                <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-full p-1.5 bg-[#1B1D21]/90 border border-white/20 flex items-center justify-center shadow-lg overflow-hidden">
+                  {activeFixture.awayTeam.crest ? (
+                    <img
+                      src={activeFixture.awayTeam.crest}
+                      alt={activeFixture.awayTeam.name}
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <ClubCrest name={activeFixture.awayTeam.name} size="md" variant="away" onLight={false} />
+                  )}
+                </div>
+                <h3 className="font-sport text-sm sm:text-base font-extrabold text-white tracking-tight leading-tight line-clamp-1">
+                  {activeFixture.awayTeam.shortName || activeFixture.awayTeam.name}
+                </h3>
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1">
-            {fixtures.slice(0, 12).map((fx, idx) => {
-              const isSelected = selectedIdx === idx;
-              const dateParts = fx.dateStr.split('-');
-              const shortDate = `${dateParts[1]}/${dateParts[2]}`;
-              return (
-                <button
-                  key={fx.id}
-                  type="button"
-                  onClick={() => setSelectedIdx(idx)}
-                  className={`flat-press flex items-center gap-2 pl-2.5 pr-3.5 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-all ${
-                    isSelected
-                      ? 'bg-[#132230] text-white border-white ring-1 ring-[#00B4F0]/40'
-                      : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D] hover:text-white'
-                  }`}
-                >
-                  <span className="flex items-center -space-x-1">
-                    <ClubCrest name={fx.homeTeam.name} size="xs" variant="home" />
-                    <ClubCrest name={fx.awayTeam.name} size="xs" variant="away" />
-                  </span>
-                  <span className="font-sport font-bold">
-                    {fx.homeTeam.shortName} vs {fx.awayTeam.shortName}
-                  </span>
-                  <span className="font-mono text-[10px] text-[#64748B] tabular-nums">
-                    {shortDate}
-                  </span>
-                </button>
-              );
-            })}
+          {/* Bottom Strip: Mini Match Info on Left + Electric-Lime Pill CTA on Right (Exact Screen 1 Placement) */}
+          <div className="relative z-10 px-4 sm:px-5 pb-4 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="flex items-center -space-x-1.5 shrink-0">
+                <ClubCrest name={activeFixture.homeTeam.name} size="xs" variant="home" onLight={false} />
+                <ClubCrest name={activeFixture.awayTeam.name} size="xs" variant="away" onLight={false} />
+              </span>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1 text-[10px] font-mono text-white/80 truncate">
+                  <Calendar className="w-3 h-3 text-[#D6FA3B] shrink-0" />
+                  <span className="truncate">{timingInfo.dateFormatted}</span>
+                </div>
+              </div>
+            </div>
+
+            <span className="px-4 py-2 rounded-full bg-[#D6FA3B] text-[#111214] font-sport text-xs font-extrabold shrink-0 shadow-[0_4px_14px_rgba(214,250,59,0.35)]">
+              View Picks
+            </span>
           </div>
         </div>
       )}
-    </section>
+
+      {/* Minimal Sleek Carousel Controls Matching Screen 1 Spacing */}
+      {fixtures.length > 1 && (
+        <div className="flex items-center justify-between px-1">
+          <button
+            type="button"
+            onClick={() => setSelectedIdx(prev => (prev - 1 + fixtures.length) % fixtures.length)}
+            aria-label="Previous trending match"
+            className="w-6 h-6 rounded-full bg-white border border-[#ECEEF2] text-[#7A7F87] hover:text-[#111214] flex items-center justify-center cursor-pointer"
+          >
+            <ChevronLeft className="w-3.5 h-3.5" />
+          </button>
+
+          <div className="flex items-center gap-1.5" role="tablist" aria-label="Spotlight selector">
+            {Array.from({ length: visibleDots }).map((_, idx) => {
+              const active = selectedIdx % visibleDots === idx;
+              return (
+                <button
+                  key={idx}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  aria-label={`Spotlight ${idx + 1}`}
+                  onClick={() => setSelectedIdx(idx)}
+                  className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                    active ? 'w-6 bg-[#111214]' : 'w-1.5 bg-[#D0D5DD]'
+                  }`}
+                />
+              );
+            })}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => setSelectedIdx(prev => (prev + 1) % fixtures.length)}
+            aria-label="Next trending match"
+            className="w-6 h-6 rounded-full bg-white border border-[#ECEEF2] text-[#7A7F87] hover:text-[#111214] flex items-center justify-center cursor-pointer"
+          >
+            <ChevronRight className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+    </div>
   );
 };

@@ -307,16 +307,15 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
   return (
     <div className="space-y-6 pb-12 animate-fadeIn font-sans">
       {/* Header Banner */}
-      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#111D29] via-[#0B141D] to-[#05080B] border border-[#1E2D3D] p-5 sm:p-8 shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-8 -mr-8 w-64 h-64 rounded-full bg-[#00B4F0]/10 blur-3xl pointer-events-none" />
+      <div className="relative overflow-hidden rounded-[28px] bg-white border border-[#EAECEF] p-5 sm:p-8 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div className="space-y-3">
             <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#00B4F0]/10 border border-white/30 text-[#00B4F0] text-xs font-semibold uppercase tracking-wider">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#D6FA3B] text-[#111214] text-xs font-extrabold uppercase tracking-wider">
                 <Sparkles className="w-3.5 h-3.5" />
                 Compounding Rollover Planner
               </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#10B981]/10 border border-[#10B981]/30 text-[#10B981] text-xs font-semibold">
+              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
                 <Award className="w-3.5 h-3.5" />
                 {progressPercent}% Complete
               </div>
@@ -330,7 +329,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                     type="text"
                     value={customPlanName}
                     onChange={e => setCustomPlanName(e.target.value)}
-                    className="bg-[#1A1815] border border-white rounded-xl px-3 py-1.5 text-white font-sport text-xl font-bold focus:outline-none"
+                    className="bg-[#F4F5F7] border border-[#111214] rounded-xl px-3 py-1.5 text-[#111214] font-sport text-xl font-bold focus:outline-none"
                     autoFocus
                   />
                   <button
@@ -338,20 +337,20 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                       updateActivePlanField({ name: customPlanName || 'My Rollover Plan' });
                       setIsEditingName(false);
                     }}
-                    className="p-2 rounded-xl bg-[#00B4F0] text-black font-semibold hover:bg-[#E5A025]"
+                    className="p-2 rounded-xl bg-[#D6FA3B] text-[#111214] font-semibold hover:bg-[#C8EE2B] cursor-pointer"
                   >
                     <Check className="w-4 h-4" />
                   </button>
                 </div>
               ) : (
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl sm:text-3xl font-sport font-bold tracking-tight text-white truncate max-w-[280px] sm:max-w-none">
+                  <h1 className="text-xl sm:text-3xl font-sport font-extrabold tracking-tight text-[#111214] truncate max-w-[280px] sm:max-w-none">
                     {activePlan.name}
                   </h1>
                   <button
                     onClick={() => setIsEditingName(true)}
                     title="Edit Plan Name"
-                    className="p-1.5 rounded-lg bg-[#23201B] hover:bg-[#2C2822] text-[#A1ADBD] hover:text-white transition-colors shrink-0"
+                    className="p-1.5 rounded-lg bg-[#F4F5F7] hover:bg-[#EAECEF] text-[#7A7F87] hover:text-[#111214] transition-colors shrink-0 cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5" />
                   </button>
@@ -359,7 +358,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
               )}
             </div>
 
-            <p className="text-xs text-[#A8A29E] max-w-2xl leading-relaxed">
+            <p className="text-xs text-[#7A7F87] max-w-2xl leading-relaxed">
               Grow a starting bankroll systematically across daily targets while securing protected profits into your Safe Bank so a single loss never wipes out your hard work.
             </p>
           </div>
@@ -367,22 +366,22 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
           <div className="flex flex-wrap items-center gap-2.5">
             <button
               onClick={handleSimulateAllWon}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#23201B] hover:bg-[#2C2822] text-[#00B4F0] border border-[#3A352B] text-xs font-semibold transition-all shadow-md"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#111214] hover:bg-[#232529] text-[#D6FA3B] text-xs font-extrabold transition-all cursor-pointer"
             >
               <Zap className="w-3.5 h-3.5" />
               <span>Simulate Win</span>
             </button>
             <button
               onClick={handleResetCycle}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#23201B] hover:bg-[#2C2822] text-[#D4D0C8] hover:text-white border border-[#3A352B] text-xs font-medium transition-all shadow-md"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] text-[#111214] border border-[#EAECEF] text-xs font-bold transition-all cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-[#00B4F0]" />
+              <RotateCcw className="w-3.5 h-3.5 text-[#7A7F87]" />
               <span>Reset</span>
             </button>
             {progression.safeBankedCash > 0 && (
               <button
                 onClick={handleRestartFromSafeBank}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#00B4F0] hover:bg-[#E5A025] text-black font-semibold text-xs transition-all shadow-lg shadow-[#00B4F0]/20"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-extrabold text-xs transition-all cursor-pointer"
               >
                 <Shield className="w-3.5 h-3.5" />
                 <span>Restart (K{progression.safeBankedCash.toFixed(2)})</span>
@@ -392,17 +391,17 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
         </div>
 
         {/* Visual Progress Bar */}
-        <div className="mt-6 pt-6 border-t border-[#26221B] space-y-2">
-          <div className="flex justify-between text-xs text-[#A1ADBD] font-mono">
+        <div className="mt-6 pt-5 border-t border-[#F0F1F4] space-y-2">
+          <div className="flex justify-between text-xs text-[#7A7F87] font-mono tabular-nums">
             <span>Day 1</span>
-            <span className="text-[#00B4F0] font-bold">
+            <span className="text-[#111214] font-bold">
               {completedDaysCount} of {activePlan.durationDays} Days Won
             </span>
             <span>Day {activePlan.durationDays}</span>
           </div>
-          <div className="w-full h-2.5 rounded-full bg-[#1A1815] border border-[#1E2D3D] overflow-hidden p-0.5">
+          <div className="w-full h-2.5 rounded-full bg-[#ECEEF2] overflow-hidden p-0.5">
             <div
-              className="h-full rounded-full bg-gradient-to-r from-[#00B4F0] to-[#10B981] transition-all duration-500 shadow-[0_0_12px_rgba(255,255,255,0.4)]"
+              className="h-full rounded-full bg-[#111214] transition-all duration-500"
               style={{ width: `${progressPercent}%` }}
             />
           </div>
@@ -412,10 +411,10 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
       {/* Control Panel & Preset Strategy Pills */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Settings & Presets */}
-        <div className="lg:col-span-2 rounded-[24px] bg-[#0B141D] border border-[#1E2D3D] p-5 sm:p-6 space-y-5 shadow-lg">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#25221B] pb-4">
-            <div className="flex items-center gap-2 text-white font-semibold text-sm">
-              <Sliders className="w-4 h-4 text-[#00B4F0]" />
+        <div className="lg:col-span-2 rounded-[24px] bg-white border border-[#EAECEF] p-5 sm:p-6 space-y-5 shadow-[0_4px_16px_rgba(17,18,20,0.03)]">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0F1F4] pb-4">
+            <div className="flex items-center gap-2 text-[#111214] font-bold text-sm">
+              <Sliders className="w-4 h-4 text-[#111214]" />
               Plan Settings & Strategy Presets
             </div>
             <div className="flex flex-wrap items-center gap-1.5">
@@ -425,10 +424,10 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                   <button
                     key={preset.id}
                     onClick={() => applyPreset(preset)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all cursor-pointer ${
                       isActive
-                        ? 'bg-[#00B4F0] text-black font-semibold shadow-md shadow-[#00B4F0]/20'
-                        : 'bg-[#111D29] text-[#A8A29E] hover:text-white border border-[#2E2922]'
+                        ? 'bg-[#111214] text-[#D6FA3B]'
+                        : 'bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF]'
                     }`}
                   >
                     {preset.name}
@@ -441,12 +440,12 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Starting Stake */}
             <div className="space-y-1.5">
-              <label className="text-xs text-[#A1ADBD] font-medium flex items-center justify-between">
+              <label className="text-xs text-[#7A7F87] font-semibold flex items-center justify-between">
                 <span>Starting Stake</span>
-                <span className="text-[#00B4F0] font-mono text-[10px]">ZMW</span>
+                <span className="text-[#111214] font-mono text-[10px] font-bold">ZMW</span>
               </label>
               <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#A1ADBD] text-sm font-semibold">
+                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7A7F87] text-sm font-bold">
                   K
                 </span>
                 <input
@@ -460,16 +459,16 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                       startingStake: Math.max(0.1, parseFloat(e.target.value) || 10),
                     })
                   }
-                  className="w-full bg-[#1A1815] border border-[#2E2922] rounded-xl pl-8 pr-4 py-2.5 text-white font-mono text-sm focus:outline-none focus:border-white transition-colors"
+                  className="w-full bg-[#F4F5F7] border border-[#EAECEF] rounded-xl pl-8 pr-4 py-2.5 text-[#111214] font-mono text-sm font-bold focus:outline-none focus:border-[#111214] transition-colors"
                 />
               </div>
             </div>
 
             {/* Target Daily Odds */}
             <div className="space-y-1.5">
-              <label className="text-xs text-[#A1ADBD] font-medium flex items-center justify-between">
+              <label className="text-xs text-[#7A7F87] font-semibold flex items-center justify-between">
                 <span>Target Daily Odds</span>
-                <span className="text-[#00B4F0] font-mono text-[10px]">Decimal</span>
+                <span className="text-[#111214] font-mono text-[10px] font-bold">Decimal</span>
               </label>
               <input
                 type="number"
@@ -482,15 +481,15 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                     targetOdds: Math.max(1.05, parseFloat(e.target.value) || 2.0),
                   })
                 }
-                className="w-full bg-[#1A1815] border border-[#2E2922] rounded-xl px-4 py-2.5 text-white font-mono text-sm focus:outline-none focus:border-white transition-colors"
+                className="w-full bg-[#F4F5F7] border border-[#EAECEF] rounded-xl px-4 py-2.5 text-[#111214] font-mono text-sm font-bold focus:outline-none focus:border-[#111214] transition-colors"
               />
             </div>
 
             {/* Duration Days */}
             <div className="space-y-1.5">
-              <label className="text-xs text-[#A1ADBD] font-medium flex items-center justify-between">
+              <label className="text-xs text-[#7A7F87] font-semibold flex items-center justify-between">
                 <span>Duration (Days)</span>
-                <span className="text-[#00B4F0] font-mono text-[10px]">3 - 30</span>
+                <span className="text-[#111214] font-mono text-[10px] font-bold">3 - 30</span>
               </label>
               <select
                 value={activePlan.durationDays}
@@ -499,7 +498,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                     durationDays: parseInt(e.target.value, 10) || 10,
                   })
                 }
-                className="w-full bg-[#1A1815] border border-[#2E2922] rounded-xl px-4 py-2.5 text-white font-mono text-sm focus:outline-none focus:border-white transition-colors"
+                className="w-full bg-[#F4F5F7] border border-[#EAECEF] rounded-xl px-4 py-2.5 text-[#111214] font-mono text-sm font-bold focus:outline-none focus:border-[#111214] transition-colors"
               >
                 {[3, 5, 7, 10, 14, 21, 30].map(d => (
                   <option key={d} value={d}>
@@ -511,9 +510,9 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
 
             {/* Profit Skim % */}
             <div className="space-y-1.5">
-              <label className="text-xs text-[#A1ADBD] font-medium flex items-center justify-between">
+              <label className="text-xs text-[#7A7F87] font-semibold flex items-center justify-between">
                 <span>Profit Skim %</span>
-                <span className="text-[#00B4F0] font-mono text-[10px]">
+                <span className="text-[#111214] font-mono text-[10px] font-bold">
                   {activePlan.skimPercent}%
                 </span>
               </label>
@@ -528,24 +527,24 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                     skimPercent: parseInt(e.target.value, 10) || 0,
                   })
                 }
-                className="w-full accent-[#00B4F0] cursor-pointer mt-2"
+                className="w-full accent-[#111214] cursor-pointer mt-2"
               />
             </div>
           </div>
         </div>
 
         {/* Quick Insights & Skim Start Day */}
-        <div className="rounded-[24px] bg-[#0B141D] border border-[#1E2D3D] p-5 sm:p-6 space-y-4 shadow-lg flex flex-col justify-between">
+        <div className="rounded-[24px] bg-white border border-[#EAECEF] p-5 sm:p-6 space-y-4 shadow-[0_4px_16px_rgba(17,18,20,0.03)] flex flex-col justify-between">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-white font-semibold text-sm">
-              <Shield className="w-4 h-4 text-[#00B4F0]" />
+            <div className="flex items-center gap-2 text-[#111214] font-bold text-sm">
+              <Shield className="w-4 h-4 text-[#111214]" />
               Profit Skimming Policy
             </div>
-            <p className="text-xs text-[#A8A29E] leading-relaxed">
-              Skimming starts on <span className="text-white font-semibold">Day {activePlan.skimStartDay}</span>, banking <span className="text-[#00B4F0] font-semibold">{activePlan.skimPercent}%</span> of daily net profits into safe cash.
+            <p className="text-xs text-[#7A7F87] leading-relaxed">
+              Skimming starts on <span className="text-[#111214] font-bold">Day {activePlan.skimStartDay}</span>, banking <span className="text-emerald-600 font-bold">{activePlan.skimPercent}%</span> of daily net profits into safe cash.
             </p>
             <div className="flex items-center gap-3 pt-1">
-              <label className="text-xs text-[#A1ADBD]">Skim Start Day:</label>
+              <label className="text-xs text-[#7A7F87] font-medium">Skim Start Day:</label>
               <select
                 value={activePlan.skimStartDay}
                 onChange={e =>
@@ -553,7 +552,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                     skimStartDay: parseInt(e.target.value, 10) || 3,
                   })
                 }
-                className="bg-[#1A1815] border border-[#2E2922] rounded-lg px-3 py-1 text-xs text-white font-mono focus:outline-none focus:border-white"
+                className="bg-[#F4F5F7] border border-[#EAECEF] rounded-lg px-3 py-1.5 text-xs text-[#111214] font-mono font-bold focus:outline-none focus:border-[#111214]"
               >
                 {Array.from({ length: activePlan.durationDays }, (_, i) => i + 1).map(d => (
                   <option key={d} value={d}>
@@ -564,13 +563,13 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#1C1A16] border border-[#2E2922] rounded-2xl p-4 space-y-1.5">
-            <div className="text-[11px] text-[#A1ADBD] uppercase tracking-wider font-semibold">
+          <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-4 space-y-1.5">
+            <div className="text-[11px] text-[#7A7F87] uppercase tracking-wider font-bold">
               Initial Stake Recovery
             </div>
-            <div className="text-sm font-semibold text-white flex items-center justify-between">
+            <div className="text-sm font-bold text-[#111214] flex items-center justify-between">
               <span>Original K{activePlan.startingStake.toFixed(2)} Secured:</span>
-              <span className="text-[#00B4F0] font-mono">
+              <span className="text-emerald-600 font-mono">
                 {progression.initialRecoveryDay
                   ? `Day ${progression.initialRecoveryDay}`
                   : 'Pending Completion'}
@@ -583,80 +582,80 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
       {/* KPI Summary Strip (3 Cards) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         {/* Card 1: Current Rollover Stake */}
-        <div className="rounded-[24px] bg-gradient-to-br from-[#181613] to-[#0A1118] border border-[#2C2820] p-5 shadow-lg relative overflow-hidden">
+        <div className="rounded-[24px] bg-white border border-[#EAECEF] p-5 shadow-[0_4px_16px_rgba(17,18,20,0.03)] relative overflow-hidden">
           <div className="absolute top-0 right-0 p-4 opacity-10">
-            <Coins className="w-12 h-12 text-[#00B4F0]" />
+            <Coins className="w-12 h-12 text-[#111214]" />
           </div>
           <div className="space-y-1">
-            <span className="text-xs text-[#A1ADBD] font-medium uppercase tracking-wider">
+            <span className="text-xs text-[#7A7F87] font-bold uppercase tracking-wider">
               Current Rollover Stake
             </span>
-            <div className="text-2xl sm:text-3xl font-sport font-bold text-white tracking-tight font-mono">
+            <div className="text-2xl sm:text-3xl font-sport font-extrabold text-[#111214] tracking-tight font-mono tabular-nums">
               K{progression.currentStake.toFixed(2)}
             </div>
-            <p className="text-xs text-[#8C867C]">Next active bet amount to place</p>
+            <p className="text-xs text-[#7A7F87]">Next active bet amount to place</p>
           </div>
         </div>
 
         {/* Card 2: Safe Banked Cash */}
-        <div className="rounded-[24px] bg-gradient-to-br from-[#181613] to-[#0A1118] border border-[#2C2820] p-5 shadow-lg relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-4 opacity-10">
-            <Lock className="w-12 h-12 text-[#10B981]" />
+        <div className="rounded-[24px] bg-white border border-[#EAECEF] p-5 shadow-[0_4px_16px_rgba(17,18,20,0.03)] relative overflow-hidden">
+          <div className="absolute top-0 right-0 p-4 opacity-15">
+            <Lock className="w-12 h-12 text-emerald-500" />
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <span className="text-xs text-[#A1ADBD] font-medium uppercase tracking-wider">
+              <span className="text-xs text-[#7A7F87] font-bold uppercase tracking-wider">
                 Safe Banked Cash
               </span>
-              <span className="px-2 py-0.5 rounded-full bg-[#10B981]/10 text-[#10B981] text-[10px] font-semibold">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#22C55E] text-white text-[10px] font-bold">
                 Protected
               </span>
             </div>
-            <div className="text-2xl sm:text-3xl font-sport font-bold text-[#10B981] tracking-tight font-mono">
+            <div className="text-2xl sm:text-3xl font-sport font-extrabold text-emerald-600 tracking-tight font-mono tabular-nums">
               K{progression.safeBankedCash.toFixed(2)}
             </div>
-            <p className="text-xs text-[#8C867C]">Locked profit skimmed & secured</p>
+            <p className="text-xs text-[#7A7F87]">Locked profit skimmed &amp; secured</p>
           </div>
         </div>
 
         {/* Card 3: Projected End Total */}
-        <div className="rounded-[24px] bg-gradient-to-br from-[#181613] to-[#0A1118] border border-[#2C2820] p-5 shadow-lg relative overflow-hidden">
-          <div className="absolute top-0 right-0 p-4 opacity-10">
-            <TrendingUp className="w-12 h-12 text-[#00B4F0]" />
+        <div className="rounded-[24px] bg-white border border-[#EAECEF] p-5 shadow-[0_4px_16px_rgba(17,18,20,0.03)] relative overflow-hidden">
+          <div className="absolute top-0 right-0 p-4 opacity-15">
+            <TrendingUp className="w-12 h-12 text-[#111214]" />
           </div>
           <div className="space-y-1">
-            <span className="text-xs text-[#A1ADBD] font-medium uppercase tracking-wider">
+            <span className="text-xs text-[#7A7F87] font-bold uppercase tracking-wider">
               Projected End Total
             </span>
-            <div className="text-2xl sm:text-3xl font-sport font-bold text-[#00B4F0] tracking-tight font-mono">
+            <div className="text-2xl sm:text-3xl font-sport font-extrabold text-[#111214] tracking-tight font-mono tabular-nums">
               K{progression.projectedEndTotal.toFixed(2)}
             </div>
-            <p className="text-xs text-[#8C867C]">Rollover Balance + Safe Bank</p>
+            <p className="text-xs text-[#7A7F87]">Rollover Balance + Safe Bank</p>
           </div>
         </div>
       </div>
 
       {/* Interactive Day-by-Day Ledger (Table / Cards View Mode Toggle) */}
-      <div className="rounded-[28px] bg-[#0B141D] border border-[#1E2D3D] shadow-xl overflow-hidden">
-        <div className="p-5 sm:p-6 border-b border-[#25221B] flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-[28px] bg-white border border-[#EAECEF] shadow-[0_6px_24px_rgba(17,18,20,0.04)] overflow-hidden">
+        <div className="p-5 sm:p-6 border-b border-[#F0F1F4] flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-lg font-sport font-bold text-white tracking-tight">
+            <h2 className="text-lg font-sport font-extrabold text-[#111214] tracking-tight">
               Day-by-Day Staking Ledger
             </h2>
-            <p className="text-xs text-[#A1ADBD]">
+            <p className="text-xs text-[#7A7F87]">
               Mark each day as Won, Lost, or Skipped and record actual odds.
             </p>
           </div>
 
           <div className="flex items-center gap-3">
             {/* View Mode Toggle */}
-            <div className="flex items-center bg-[#1A1815] p-1 rounded-xl border border-[#2E2922]">
+            <div className="flex items-center bg-[#ECEEF2] p-1 rounded-xl">
               <button
                 onClick={() => setViewMode('cards')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   viewMode === 'cards'
-                    ? 'bg-[#00B4F0] text-black font-semibold shadow'
-                    : 'text-[#A1ADBD] hover:text-white'
+                    ? 'bg-white text-[#111214] shadow-xs'
+                    : 'text-[#7A7F87] hover:text-[#111214]'
                 }`}
               >
                 <LayoutGrid className="w-3.5 h-3.5" />
@@ -664,10 +663,10 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
               </button>
               <button
                 onClick={() => setViewMode('table')}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-all ${
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   viewMode === 'table'
-                    ? 'bg-[#00B4F0] text-black font-semibold shadow'
-                    : 'text-[#A1ADBD] hover:text-white'
+                    ? 'bg-white text-[#111214] shadow-xs'
+                    : 'text-[#7A7F87] hover:text-[#111214]'
                 }`}
               >
                 <LayoutList className="w-3.5 h-3.5" />
@@ -681,7 +680,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-[#1A1815] text-[#A1ADBD] text-[11px] font-semibold uppercase tracking-wider border-b border-[#1E2D3D]">
+                <tr className="bg-[#F8F9FB] text-[#7A7F87] text-[11px] font-bold uppercase tracking-wider border-b border-[#EAECEF]">
                   <th className="py-3.5 px-4">Day</th>
                   <th className="py-3.5 px-4">Stake</th>
                   <th className="py-3.5 px-4">Odds (Target / Actual)</th>
@@ -692,7 +691,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                   <th className="py-3.5 px-4 text-right">Match & Notes</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#23201B] text-xs font-mono">
+              <tbody className="divide-y divide-[#F0F1F4] text-xs font-mono">
                 {progression.days.map(day => {
                   const dayOverride = currentDayOverrides[day.dayNumber] || {};
                   const isWon = day.status === 'WON';
@@ -706,22 +705,22 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                       key={day.dayNumber}
                       className={`transition-colors ${
                         isWon
-                          ? 'bg-[#10B981]/5'
+                          ? 'bg-emerald-50/60'
                           : isLost
-                          ? 'bg-[#EF4444]/10'
+                          ? 'bg-rose-50/70'
                           : isSkipped
-                          ? 'bg-white/5 opacity-70'
-                          : 'hover:bg-[#1A1815]/60'
+                          ? 'bg-[#F8F9FB] opacity-70'
+                          : 'hover:bg-[#F8F9FB]'
                       }`}
                     >
-                      <td className="py-4 px-4 font-bold text-white flex items-center gap-2">
+                      <td className="py-4 px-4 font-bold text-[#111214] flex items-center gap-2">
                         <span
                           className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-sport ${
                             isWon
-                              ? 'bg-[#10B981] text-black'
+                              ? 'bg-[#22C55E] text-white'
                               : isLost
                               ? 'bg-[#EF4444] text-white'
-                              : 'bg-[#26221B] text-[#00B4F0] border border-[#3D372E]'
+                              : 'bg-[#F4F5F7] text-[#111214] border border-[#EAECEF]'
                           }`}
                         >
                           D{day.dayNumber}
@@ -729,14 +728,14 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                         <span>Day {day.dayNumber}</span>
                       </td>
 
-                      <td className="py-4 px-4 font-semibold text-white">
+                      <td className="py-4 px-4 font-bold text-[#111214]">
                         K{day.stake.toFixed(2)}
                       </td>
 
                       <td className="py-4 px-4">
                         <div className="flex items-center gap-2">
-                          <span className="text-[#A1ADBD]">{day.targetOdds.toFixed(2)}</span>
-                          <span className="text-[#555]">-</span>
+                          <span className="text-[#7A7F87]">{day.targetOdds.toFixed(2)}</span>
+                          <span className="text-[#CBD5E1]">-</span>
                           <input
                             type="number"
                             step="0.05"
@@ -748,20 +747,20 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                                 e.target.value ? parseFloat(e.target.value) : null
                               )
                             }
-                            className="w-20 bg-[#111D29] border border-[#332E26] rounded-lg px-2 py-1 text-white text-xs font-mono focus:outline-none focus:border-white"
+                            className="w-20 bg-[#F4F5F7] border border-[#EAECEF] rounded-lg px-2 py-1 text-[#111214] text-xs font-mono font-bold focus:outline-none focus:border-[#111214]"
                           />
                         </div>
                       </td>
 
-                      <td className="py-4 px-4 font-semibold text-white">
+                      <td className="py-4 px-4 font-bold text-[#111214]">
                         K{day.grossReturn.toFixed(2)}
                       </td>
 
-                      <td className="py-4 px-4 text-[#10B981] font-semibold">
+                      <td className="py-4 px-4 text-emerald-600 font-bold">
                         {day.profitSkimmed > 0 ? `+K${day.profitSkimmed.toFixed(2)}` : '-'}
                       </td>
 
-                      <td className="py-4 px-4 text-[#00B4F0] font-semibold">
+                      <td className="py-4 px-4 text-[#111214] font-bold">
                         K{day.safeBank.toFixed(2)}
                       </td>
 
@@ -769,40 +768,40 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                         <div className="flex items-center gap-1.5">
                           <button
                             onClick={() => handleDayStatusChange(day.dayNumber, 'WON')}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all ${
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-sans font-bold transition-all cursor-pointer ${
                               isWon
-                                ? 'bg-[#10B981] text-black font-semibold shadow'
-                                : 'bg-[#111D29] text-[#A1ADBD] hover:text-white border border-[#2E2922]'
+                                ? 'bg-[#22C55E] text-white'
+                                : 'bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF]'
                             }`}
                           >
                             Won
                           </button>
                           <button
                             onClick={() => handleDayStatusChange(day.dayNumber, 'LOST')}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all ${
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-sans font-bold transition-all cursor-pointer ${
                               isLost
-                                ? 'bg-[#EF4444] text-white font-semibold shadow'
-                                : 'bg-[#111D29] text-[#A1ADBD] hover:text-white border border-[#2E2922]'
+                                ? 'bg-[#EF4444] text-white'
+                                : 'bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF]'
                             }`}
                           >
                             Lost
                           </button>
                           <button
                             onClick={() => handleDayStatusChange(day.dayNumber, 'SKIPPED')}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all ${
+                            className={`px-2.5 py-1 rounded-full text-[11px] font-sans font-bold transition-all cursor-pointer ${
                               isSkipped
-                                ? 'bg-white/20 text-white font-semibold'
-                                : 'bg-[#111D29] text-[#A1ADBD] hover:text-white border border-[#2E2922]'
+                                ? 'bg-[#111214] text-white'
+                                : 'bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF]'
                             }`}
                           >
                             Skip
                           </button>
                           <button
                             onClick={() => handleDayStatusChange(day.dayNumber, 'PENDING')}
-                            className={`px-2 py-1 rounded-lg text-[11px] font-sans font-medium transition-all ${
+                            className={`px-2 py-1 rounded-full text-[11px] font-sans font-bold transition-all cursor-pointer ${
                               isPending
-                                ? 'bg-[#00B4F0]/20 text-[#00B4F0] border border-white/40'
-                                : 'bg-[#111D29] text-[#A1ADBD] hover:text-white border border-[#2E2922]'
+                                ? 'bg-[#D6FA3B] text-[#111214]'
+                                : 'bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF]'
                             }`}
                           >
                             Reset
@@ -813,18 +812,18 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                       <td className="py-4 px-4 text-right">
                         <div className="flex items-center justify-end gap-2">
                           {activeNoteDay === day.dayNumber ? (
-                            <div className="flex items-center gap-1 bg-[#1A1815] p-1 rounded-xl border border-white">
+                            <div className="flex items-center gap-1 bg-[#F4F5F7] p-1 rounded-xl border border-[#111214]">
                               <input
                                 type="text"
                                 placeholder="Note / Match..."
                                 value={noteInputText}
                                 onChange={e => setNoteInputText(e.target.value)}
-                                className="bg-transparent text-white text-xs px-2 py-1 focus:outline-none w-28"
+                                className="bg-transparent text-[#111214] text-xs px-2 py-1 focus:outline-none w-28"
                                 autoFocus
                               />
                               <button
                                 onClick={() => handleSaveNote(day.dayNumber)}
-                                className="px-2 py-1 bg-[#00B4F0] text-black text-xs font-semibold rounded-lg"
+                                className="px-2 py-1 bg-[#D6FA3B] text-[#111214] text-xs font-bold rounded-lg cursor-pointer"
                               >
                                 Save
                               </button>
@@ -836,10 +835,10 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                                 setNoteInputText(dayOverride.note || '');
                               }}
                               title="Add Note"
-                              className={`p-1.5 rounded-lg border text-xs transition-colors flex items-center gap-1 ${
+                              className={`p-1.5 rounded-lg border text-xs transition-colors flex items-center gap-1 cursor-pointer ${
                                 hasNote
-                                  ? 'bg-[#00B4F0]/10 text-[#00B4F0] border-white/40'
-                                  : 'bg-[#111D29] text-[#A1ADBD] border-[#2E2922] hover:text-white'
+                                  ? 'bg-[#D6FA3B]/35 text-[#111214] border-[#111214]/30 font-bold'
+                                  : 'bg-[#F4F5F7] text-[#7A7F87] border-[#EAECEF] hover:text-[#111214]'
                               }`}
                             >
                               <FileText className="w-3.5 h-3.5" />
@@ -856,7 +855,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                                   onOpenMatchesTab();
                                 }
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#23201B] hover:bg-[#2C2822] text-[#00B4F0] border border-[#3A352B] text-xs font-sans font-medium transition-all"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] text-xs font-sans font-bold transition-all cursor-pointer"
                             >
                               <Search className="w-3 h-3" />
                               <span>Match</span>
@@ -864,7 +863,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                           ) : (
                             <button
                               onClick={onOpenMatchesTab}
-                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-[#1A1815] hover:bg-[#23201B] text-[#A1ADBD] hover:text-white border border-[#1E2D3D] text-xs font-sans transition-all"
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF] text-xs font-sans font-semibold transition-all cursor-pointer"
                             >
                               <span>Archive</span>
                               <ExternalLink className="w-3 h-3" />
@@ -886,7 +885,6 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
               const isWon = day.status === 'WON';
               const isLost = day.status === 'LOST';
               const isSkipped = day.status === 'SKIPPED';
-              const isPending = day.status === 'PENDING';
               const hasNote = Boolean(dayOverride.note);
 
               return (
@@ -894,12 +892,12 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                   key={day.dayNumber}
                   className={`rounded-2xl border p-4 space-y-3 transition-all ${
                     isWon
-                      ? 'bg-[#10B981]/5 border-[#10B981]/30'
+                      ? 'bg-emerald-50/70 border-emerald-200'
                       : isLost
-                      ? 'bg-[#EF4444]/10 border-[#EF4444]/40'
+                      ? 'bg-rose-50/70 border-rose-200'
                       : isSkipped
-                      ? 'bg-white/5 border-white/10 opacity-70'
-                      : 'bg-[#1A1815] border-[#1E2D3D]'
+                      ? 'bg-[#F8F9FB] border-[#EAECEF] opacity-70'
+                      : 'bg-white border-[#EAECEF]'
                   }`}
                 >
                   <div className="flex items-center justify-between">
@@ -907,21 +905,21 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                       <span
                         className={`w-7 h-7 rounded-lg flex items-center justify-center text-xs font-sport font-bold ${
                           isWon
-                            ? 'bg-[#10B981] text-black'
+                            ? 'bg-[#22C55E] text-white'
                             : isLost
                             ? 'bg-[#EF4444] text-white'
-                            : 'bg-[#26221B] text-[#00B4F0] border border-[#3D372E]'
+                            : 'bg-[#F4F5F7] text-[#111214] border border-[#EAECEF]'
                         }`}
                       >
                         D{day.dayNumber}
                       </span>
-                      <span className="text-white font-bold font-sport text-sm">
+                      <span className="text-[#111214] font-extrabold font-sport text-sm">
                         Day {day.dayNumber}
                       </span>
                     </div>
 
                     <div className="flex items-center gap-2 font-mono text-xs">
-                      <span className="text-[#A1ADBD]">Odds:</span>
+                      <span className="text-[#7A7F87]">Odds:</span>
                       <input
                         type="number"
                         step="0.05"
@@ -933,65 +931,65 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                             e.target.value ? parseFloat(e.target.value) : null
                           )
                         }
-                        className="w-16 bg-[#12110F] border border-[#332E26] rounded-lg px-2 py-0.5 text-white text-xs font-mono text-center focus:outline-none focus:border-white"
+                        className="w-16 bg-[#F4F5F7] border border-[#EAECEF] rounded-lg px-2 py-0.5 text-[#111214] text-xs font-mono font-bold text-center focus:outline-none focus:border-[#111214]"
                       />
                     </div>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-xs font-mono pt-1">
-                    <div className="bg-[#12110F] rounded-xl p-2.5 border border-[#26221B] space-y-0.5">
-                      <div className="text-[10px] text-[#A1ADBD] uppercase">Stake</div>
-                      <div className="text-white font-bold">K{day.stake.toFixed(2)}</div>
+                    <div className="bg-[#F4F5F7] rounded-xl p-2.5 border border-[#EAECEF] space-y-0.5">
+                      <div className="text-[10px] text-[#7A7F87] uppercase font-bold">Stake</div>
+                      <div className="text-[#111214] font-extrabold">K{day.stake.toFixed(2)}</div>
                     </div>
-                    <div className="bg-[#12110F] rounded-xl p-2.5 border border-[#26221B] space-y-0.5">
-                      <div className="text-[10px] text-[#A1ADBD] uppercase">Gross Return</div>
-                      <div className="text-[#00B4F0] font-bold">K{day.grossReturn.toFixed(2)}</div>
+                    <div className="bg-[#F4F5F7] rounded-xl p-2.5 border border-[#EAECEF] space-y-0.5">
+                      <div className="text-[10px] text-[#7A7F87] uppercase font-bold">Gross Return</div>
+                      <div className="text-emerald-600 font-extrabold">K{day.grossReturn.toFixed(2)}</div>
                     </div>
                   </div>
 
                   {/* Profit Skim & Safe Bank */}
-                  <div className="flex items-center justify-between text-xs font-mono px-1 text-[#A1ADBD]">
-                    <span>Skim: <strong className="text-[#10B981]">{day.profitSkimmed > 0 ? `+K${day.profitSkimmed.toFixed(2)}` : 'None'}</strong></span>
-                    <span>Safe Bank: <strong className="text-[#00B4F0]">K{day.safeBank.toFixed(2)}</strong></span>
+                  <div className="flex items-center justify-between text-xs font-mono px-1 text-[#7A7F87]">
+                    <span>Skim: <strong className="text-emerald-600">{day.profitSkimmed > 0 ? `+K${day.profitSkimmed.toFixed(2)}` : 'None'}</strong></span>
+                    <span>Safe Bank: <strong className="text-[#111214]">K{day.safeBank.toFixed(2)}</strong></span>
                   </div>
 
                   {/* Note display if any */}
                   {hasNote && (
-                    <div className="text-xs text-[#D4D0C8] bg-[#12110F] border border-[#1E2D3D] rounded-xl p-2 italic flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-[#00B4F0] shrink-0" />
+                    <div className="text-xs text-[#111214] bg-[#F4F5F7] border border-[#EAECEF] rounded-xl p-2 italic flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-[#111214] shrink-0" />
                       <span className="truncate">{dayOverride.note}</span>
                     </div>
                   )}
 
                   {/* Status & Action Buttons */}
-                  <div className="pt-2 border-t border-[#26221B] flex flex-wrap items-center justify-between gap-2">
+                  <div className="pt-2 border-t border-[#F0F1F4] flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-1">
                       <button
                         onClick={() => handleDayStatusChange(day.dayNumber, 'WON')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all ${
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-sans font-bold transition-all cursor-pointer ${
                           isWon
-                            ? 'bg-[#10B981] text-black font-semibold shadow'
-                            : 'bg-[#111D29] text-[#A1ADBD] hover:text-white border border-[#2E2922]'
+                            ? 'bg-[#22C55E] text-white'
+                            : 'bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF]'
                         }`}
                       >
                         Won
                       </button>
                       <button
                         onClick={() => handleDayStatusChange(day.dayNumber, 'LOST')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all ${
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-sans font-bold transition-all cursor-pointer ${
                           isLost
-                            ? 'bg-[#EF4444] text-white font-semibold shadow'
-                            : 'bg-[#111D29] text-[#A1ADBD] hover:text-white border border-[#2E2922]'
+                            ? 'bg-[#EF4444] text-white'
+                            : 'bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF]'
                         }`}
                       >
                         Lost
                       </button>
                       <button
                         onClick={() => handleDayStatusChange(day.dayNumber, 'SKIPPED')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-sans font-medium transition-all ${
+                        className={`px-2.5 py-1 rounded-full text-[11px] font-sans font-bold transition-all cursor-pointer ${
                           isSkipped
-                            ? 'bg-white/20 text-white font-semibold'
-                            : 'bg-[#111D29] text-[#A1ADBD] hover:text-white border border-[#2E2922]'
+                            ? 'bg-[#111214] text-white'
+                            : 'bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF]'
                         }`}
                       >
                         Skip
@@ -1005,7 +1003,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                           setNoteInputText(dayOverride.note || '');
                         }}
                         title="Add Note"
-                        className="p-1.5 rounded-lg bg-[#111D29] text-[#A1ADBD] hover:text-white border border-[#2E2922] text-xs"
+                        className="p-1.5 rounded-lg bg-[#F4F5F7] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF] text-xs cursor-pointer"
                       >
                         <FileText className="w-3.5 h-3.5" />
                       </button>
@@ -1018,7 +1016,7 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                             onOpenMatchesTab();
                           }
                         }}
-                        className="px-2.5 py-1.5 rounded-xl bg-[#23201B] hover:bg-[#2C2822] text-[#00B4F0] border border-[#3A352B] text-xs font-sans font-medium transition-all inline-flex items-center gap-1"
+                        className="px-2.5 py-1.5 rounded-full bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] text-xs font-sans font-bold transition-all inline-flex items-center gap-1 cursor-pointer"
                       >
                         <Search className="w-3 h-3" />
                         <span>Match</span>
@@ -1033,12 +1031,12 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                         placeholder="Add note or match ID..."
                         value={noteInputText}
                         onChange={e => setNoteInputText(e.target.value)}
-                        className="w-full bg-[#12110F] border border-white rounded-xl px-3 py-1.5 text-white text-xs focus:outline-none"
+                        className="w-full bg-[#F4F5F7] border border-[#111214] rounded-xl px-3 py-1.5 text-[#111214] text-xs focus:outline-none"
                         autoFocus
                       />
                       <button
                         onClick={() => handleSaveNote(day.dayNumber)}
-                        className="px-3 py-1.5 bg-[#00B4F0] text-black text-xs font-semibold rounded-xl shrink-0"
+                        className="px-3 py-1.5 bg-[#D6FA3B] text-[#111214] text-xs font-bold rounded-xl shrink-0 cursor-pointer"
                       >
                         Save
                       </button>
@@ -1052,12 +1050,12 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
       </div>
 
       {/* Responsible Framing & Variance Note */}
-      <div className="rounded-[24px] bg-[#0B141D] border border-[#1E2D3D] p-6 space-y-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[#00B4F0] uppercase tracking-wider">
-          <HelpCircle className="w-4 h-4" />
-          Responsible Staking & Compounding Disclaimer
+      <div className="rounded-[24px] bg-white border border-[#EAECEF] p-6 space-y-2 shadow-[0_4px_16px_rgba(17,18,20,0.03)]">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-[#111214] uppercase tracking-wider">
+          <HelpCircle className="w-4 h-4 text-[#7A7F87]" />
+          Responsible Staking &amp; Compounding Disclaimer
         </div>
-        <p className="text-xs text-[#A1ADBD] leading-relaxed">
+        <p className="text-xs text-[#7A7F87] leading-relaxed">
           Compounding rollovers carry inherent variance and risk. While profit-skimming safeguards portions of your winnings into a safe bank, multi-day streaks can still bust on a single upset. Always wager strictly discretionary funds that you can afford to lose.
         </p>
       </div>

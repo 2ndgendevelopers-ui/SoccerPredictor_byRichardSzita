@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef, lazy, Suspense } from 'react';
+import React, { useState, useMemo, useRef, useEffect, lazy, Suspense } from 'react';
 import {
   Search,
   SlidersHorizontal,
@@ -29,6 +29,7 @@ interface MobileMatchDashboardProps {
   starredCount?: number;
   onToggleStarPick?: (input: StarredPickInput) => void;
   onOpenStarredTracker?: () => void;
+  searchTriggerNonce?: number;
 }
 
 function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
@@ -55,18 +56,25 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   starredCount = 0,
   onToggleStarPick,
   onOpenStarredTracker,
+  searchTriggerNonce = 0,
 }) => {
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [outcomeFilter, setOutcomeFilter] = useState<'ALL' | 'UPCOMING' | 'VALUE'>('ALL');
-  const [showFilters, setShowFilters] = useState<boolean>(false);
+  const [showFilters, setShowFilters] = useState<boolean>(true);
   const [visibleCount, setVisibleCount] = useState<number>(20);
-  const [spotlightIdx] = useState<number>(0);
   const [expandedMatch, setExpandedMatch] = useState<Match | null>(null);
 
   const liveScoreRef = useRef<HTMLDivElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (searchTriggerNonce > 0) {
+      liveScoreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      setTimeout(() => searchInputRef.current?.focus(), 200);
+    }
+  }, [searchTriggerNonce]);
 
   const upcomingCount = useMemo(
     () => matches.filter(m => m.status === 'UPCOMING').length,
@@ -106,28 +114,70 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   }, [matches, selectedLeague, selectedDate, searchQuery, outcomeFilter]);
 
   const topPool = filteredMatches.length > 0 ? filteredMatches : matches;
-  const featuredPrimary = topPool.length > 0 ? topPool[spotlightIdx % topPool.length] : null;
-  const featuredSecondary = topPool.length > 1 ? topPool[(spotlightIdx + 1) % topPool.length] : null;
+  const featuredPrimary = topPool.length > 0 ? topPool[0] : null;
+  const restMatches = useMemo(() => {
+    if (!featuredPrimary) return filteredMatches;
+    return filteredMatches.filter(m => m.id !== featuredPrimary.id);
+  }, [filteredMatches, featuredPrimary]);
 
   return (
-    <div className="space-y-7 pb-8 animate-flat-reveal">
-      {/* ==================== SLIDE 1: LEAGUE PILLS & AUTOMATED PRE-MATCH POSTER ==================== */}
-      <section className="space-y-4">
-        {/* Slide 1 Horizontal Sport / League Selector Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1 scroll-snap-x">
+    <div className="space-y-5 pb-4 animate-flat-reveal">
+      {/* ==================== TRENDING HERO (EXACT SCREEN 1) ==================== */}
+      <section className="space-y-2.5">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="font-sport text-xl font-extrabold text-[#111214] tracking-tight">
+            Trending
+          </h2>
+          <button
+            type="button"
+            onClick={() => liveScoreRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            className="text-xs font-semibold text-[#9CA3AF] hover:text-[#111214] cursor-pointer"
+          >
+            View all
+          </button>
+        </div>
+
+        <PreMatchPosterHero
+          initialFixtures={posterFixtures}
+          onOpenFixture={fixture => {
+            const pool = allMatches.length > 0 ? allMatches : matches;
+            setExpandedMatch(resolveMatchFromPosterFixture(fixture, pool));
+          }}
+        />
+      </section>
+
+      {/* ==================== FOOTBALL CIRCLES + FEATURED MATCH (EXACT SCREEN 1) ==================== */}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between px-0.5">
+          <h2 className="font-sport text-xl font-extrabold text-[#111214] tracking-tight">
+            Football
+          </h2>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedLeague('ALL');
+              setSelectedDate('ALL');
+              setOutcomeFilter('ALL');
+            }}
+            className="text-xs font-semibold text-[#9CA3AF] hover:text-[#111214] cursor-pointer"
+          >
+            View all
+          </button>
+        </div>
+
+        {/* Circular League Selector Strip (Black Active Circle, White Inactive Circles) */}
+        <div className="flex items-center gap-2.5 overflow-x-auto scrollbar-none pb-1 scroll-snap-x">
           <button
             type="button"
             onClick={() => setSelectedLeague('ALL')}
-            className={`flat-press scroll-snap-item flex items-center gap-2 pl-2 pr-4 py-1.5 rounded-full border text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer min-h-[38px] transition-all ${
+            title="All Football"
+            className={`flat-press scroll-snap-item w-11 h-11 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
               selectedLeague === 'ALL'
-                ? 'bg-gradient-to-b from-[#162838] to-[#0B141D] text-white border-white shadow-[0_0_14px_rgba(255,255,255,0.24)]'
-                : 'bg-[#0E1A24] text-[#A1ADBD] border-white/10 hover:border-white/20'
+                ? 'bg-[#111214] text-[#D6FA3B] border-[#111214] shadow-sm'
+                : 'bg-white text-[#111214] border-[#ECEEF2]'
             }`}
           >
-            <span className="w-6 h-6 rounded-full bg-white text-[#05080B] flex items-center justify-center text-xs font-bold">
-              ⚽
-            </span>
-            <span>All Football</span>
+            <span className="text-xs font-extrabold">ALL</span>
           </button>
 
           {leagues.map(l => {
@@ -138,74 +188,44 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 type="button"
                 onClick={() => setSelectedLeague(l.name)}
                 title={formatLeagueDisplayName(l.name)}
-                className={`flat-press scroll-snap-item p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
+                className={`flat-press scroll-snap-item w-11 h-11 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
                   active
-                    ? 'bg-gradient-to-b from-[#162838] to-[#0B141D] border-white shadow-[0_0_14px_rgba(255,255,255,0.28)]'
-                    : 'bg-[#0E1A24] border-white/10 hover:border-white/20'
+                    ? 'bg-[#111214] border-[#111214] ring-2 ring-[#D6FA3B] shadow-sm'
+                    : 'bg-white border-[#ECEEF2] hover:border-[#D0D5DD]'
                 }`}
               >
-                <LeagueEmblem league={l.name} size="lg" />
+                <LeagueEmblem league={l.name} size="md" />
               </button>
             );
           })}
         </div>
 
-        {/* Automated Pre-Match Poster Engine (same live auto-switching poster as PC version) */}
-        <div className="pt-1">
-          <PreMatchPosterHero
-            initialFixtures={posterFixtures}
-            onOpenFixture={fixture => {
-              const pool = allMatches.length > 0 ? allMatches : matches;
-              setExpandedMatch(resolveMatchFromPosterFixture(fixture, pool));
-            }}
+        {/* Featured Match Card */}
+        {featuredPrimary && (
+          <EventMatchCard
+            key={`mob-featured-${featuredPrimary.id}`}
+            match={featuredPrimary}
+            variant="featured"
+            showExtendedMarkets={true}
+            onOpenMatch={setExpandedMatch}
+            starredPickIds={starredPickIds}
+            onToggleStarPick={onToggleStarPick}
           />
-        </div>
+        )}
       </section>
 
-      {/* ==================== TOP EVENTS: STACKED FALLING CARDS ==================== */}
-      {featuredPrimary && (
-        <section className="space-y-3.5">
-          <div className="flex items-center justify-between px-1">
-            <h2 className="font-sport text-2xl font-bold text-white tracking-tight">Top Events</h2>
-          </div>
-
-          <div className="flex flex-col gap-4">
-            <EventMatchCard
-              key={`mob-top-primary-${featuredPrimary.id}`}
-              match={featuredPrimary}
-              variant="featured"
-              animationDelayMs={0}
-              onOpenMatch={setExpandedMatch}
-              starredPickIds={starredPickIds}
-              onToggleStarPick={onToggleStarPick}
-            />
-            {featuredSecondary && (
-              <EventMatchCard
-                key={`mob-top-secondary-${featuredSecondary.id}`}
-                match={featuredSecondary}
-                variant="stacked-dark"
-                animationDelayMs={75}
-                onOpenMatch={setExpandedMatch}
-                starredPickIds={starredPickIds}
-                onToggleStarPick={onToggleStarPick}
-              />
-            )}
-          </div>
-        </section>
-      )}
-
-      {/* ==================== SLIDE 2: SEARCH, 7-DAY SCROLLER & STACKED MATCH CARDS ==================== */}
-        {/* Slide 2 Search Team Bar + Filter Toggle */}
-        <div ref={liveScoreRef} className="flex items-center gap-2.5 pt-1">
+      {/* ==================== SEARCH, DATE PILLS & ALL PREDICTIONS ==================== */}
+      <div ref={liveScoreRef} className="space-y-3 pt-1">
+        <div className="flex items-center gap-2">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 absolute left-4 top-3.5 text-[#A1ADBD]" />
+            <Search className="w-4 h-4 absolute left-4 top-3 text-[#7A7F87]" />
             <input
               ref={searchInputRef}
               type="text"
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              placeholder="Search team"
-              className="w-full pl-11 pr-4 py-3 text-xs bg-[#0E1A24] border border-[#1E2D3D] rounded-full text-white placeholder-[#64748B] focus:outline-none focus:border-white"
+              placeholder="Search team or league..."
+              className="w-full pl-11 pr-4 py-2.5 text-xs bg-white border border-[#ECEEF2] rounded-full text-[#111214] placeholder-[#9CA3AF] focus:outline-none focus:border-[#111214]"
             />
           </div>
 
@@ -213,22 +233,21 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             type="button"
             onClick={() => setShowFilters(v => !v)}
             aria-label="Toggle prediction filters"
-            className={`w-11 h-11 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+            className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
               showFilters
-                ? 'bg-[#132230] text-[#00B4F0] border-white/75'
-                : 'bg-[#0E1A24] text-white border-[#1E2D3D]'
+                ? 'bg-[#111214] text-[#D6FA3B] border-[#111214]'
+                : 'bg-white text-[#111214] border-[#ECEEF2]'
             }`}
           >
             <SlidersHorizontal className="w-4 h-4" />
           </button>
         </div>
 
-        {/* Optional Filter Pills */}
-        {(showFilters || starredCount > 0) && (
-          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-1">
-            {showFilters && (
+        {showFilters && (
+          <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pb-0.5">
+            {(
               [
-                { id: 'ALL', label: 'All Fixtures' },
+                { id: 'ALL', label: `All (${matches.length})` },
                 { id: 'UPCOMING', label: `Upcoming (${upcomingCount})` },
                 { id: 'VALUE', label: '+EV Value' },
               ] as const
@@ -237,10 +256,10 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 key={tab.id}
                 type="button"
                 onClick={() => setOutcomeFilter(tab.id)}
-                className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border ${
+                className={`flat-press px-3.5 py-1.5 font-sport text-xs font-bold rounded-full whitespace-nowrap cursor-pointer border ${
                   outcomeFilter === tab.id
-                    ? 'bg-[#132230] text-[#00B4F0] border-white/75'
-                    : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D]'
+                    ? 'bg-[#111214] text-white border-[#111214]'
+                    : 'bg-white text-[#7A7F87] border-[#ECEEF2]'
                 }`}
               >
                 {tab.label}
@@ -251,28 +270,28 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
               <button
                 type="button"
                 onClick={onOpenStarredTracker}
-                className={`flat-press px-3.5 py-2 font-sport text-xs font-extrabold uppercase tracking-wider rounded-full whitespace-nowrap cursor-pointer border inline-flex items-center gap-1.5 ${
+                className={`flat-press px-3.5 py-1.5 font-sport text-xs font-bold rounded-full whitespace-nowrap cursor-pointer border inline-flex items-center gap-1.5 ${
                   starredCount > 0
-                    ? 'bg-[#132230] text-[#00B4F0] border-white/75'
-                    : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D]'
+                    ? 'bg-[#D6FA3B] text-[#111214] border-[#C5EB2B]'
+                    : 'bg-white text-[#7A7F87] border-[#ECEEF2]'
                 }`}
               >
-                <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-current' : ''}`} />
+                <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-[#111214] text-[#111214]' : ''}`} />
                 <span className="tabular-nums">Starred ({starredCount})</span>
               </button>
             )}
           </div>
         )}
 
-        {/* Slide 2 Vertical 7-Day Date Scroller (Smoked-Glass Bar) */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none py-1 p-1 bg-[#0E1A24]/80 rounded-2xl border border-white/5 scroll-snap-x">
+        {/* 7-Day Date Scroller */}
+        <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none p-1.5 bg-white rounded-2xl border border-[#ECEEF2] scroll-snap-x">
           <button
             type="button"
             onClick={() => setSelectedDate('ALL')}
-            className={`flat-press scroll-snap-item min-w-[48px] py-2 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer shrink-0 transition-all ${
+            className={`flat-press scroll-snap-item min-w-[46px] py-2 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer shrink-0 transition-all ${
               selectedDate === 'ALL'
-                ? 'bg-[#00B4F0] text-[#05080B] border border-white shadow-[0_0_14px_rgba(255,255,255,0.3)] font-bold'
-                : 'bg-[#0E1A24] text-[#A1ADBD] hover:text-white border border-white/8'
+                ? 'bg-[#111214] text-[#D6FA3B] font-bold shadow-xs'
+                : 'bg-transparent text-[#7A7F87] hover:text-[#111214]'
             }`}
           >
             <Calendar className="w-3.5 h-3.5 mb-0.5" />
@@ -287,13 +306,15 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 key={d}
                 type="button"
                 onClick={() => setSelectedDate(d)}
-                className={`flat-press scroll-snap-item min-w-[48px] py-1.5 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer shrink-0 transition-all ${
+                className={`flat-press scroll-snap-item min-w-[46px] py-1.5 px-2.5 rounded-xl flex flex-col items-center justify-center cursor-pointer shrink-0 transition-all ${
                   active
-                    ? 'bg-[#00B4F0] text-[#05080B] border border-white shadow-[0_0_14px_rgba(255,255,255,0.3)] font-bold'
-                    : 'bg-[#0E1A24] text-[#A1ADBD] hover:text-white border border-white/8'
+                    ? 'bg-[#111214] text-white font-bold shadow-xs'
+                    : 'bg-transparent text-[#7A7F87] hover:text-[#111214]'
                 }`}
               >
-                <span className="text-[10px] uppercase font-bold tracking-wider leading-none">{dayName}</span>
+                <span className={`text-[10px] uppercase font-bold tracking-wider leading-none ${active ? 'text-[#D6FA3B]' : ''}`}>
+                  {dayName}
+                </span>
                 <span className="font-mono text-xs font-extrabold mt-1 leading-none tabular-nums">
                   {dayNum}
                 </span>
@@ -302,31 +323,9 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
           })}
         </div>
 
-        {/* Slide 2 League Switcher Capsules */}
-        <div className="flex items-center gap-2 overflow-x-auto scrollbar-none pb-1 scroll-snap-x">
-          {leagues.map(l => {
-            const active = selectedLeague === l.name;
-            return (
-              <button
-                key={l.name}
-                type="button"
-                onClick={() => setSelectedLeague(active ? 'ALL' : l.name)}
-                title={formatLeagueDisplayName(l.name)}
-                className={`flat-press scroll-snap-item p-1.5 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-all ${
-                  active
-                    ? 'bg-gradient-to-b from-[#162838] to-[#0B141D] border-white shadow-[0_0_14px_rgba(255,255,255,0.28)]'
-                    : 'bg-[#0E1A24] border-white/10 hover:border-white/20'
-                }`}
-              >
-                <LeagueEmblem league={l.name} size="lg" />
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Slide 2 Match Cards List */}
+        {/* Match Cards List */}
         {isSyncing && matches.length > 0 && (
-          <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#0E1A24] border border-[#1E2D3D]">
+          <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#EAECEF]">
             <div className="h-full w-full skeleton-shimmer" />
           </div>
         )}
@@ -334,34 +333,33 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
         {matches.length === 0 || (isSyncing && filteredMatches.length === 0) ? (
           <MatchCardsSkeleton count={4} compact />
         ) : (
-        <div className="flex flex-col gap-4">
-          {filteredMatches.slice(0, visibleCount).map((m, idx) => (
-            <EventMatchCard
-              key={`mob-${m.id}-${selectedLeague}-${selectedDate}-${outcomeFilter}`}
-              match={m}
-              variant="grid"
-              showExtendedMarkets={true}
-              animationDelayMs={Math.min(idx * 40, 240)}
-              onOpenMatch={setExpandedMatch}
-              starredPickIds={starredPickIds}
-              onToggleStarPick={onToggleStarPick}
-            />
-          ))}
-        </div>
+          <div className="flex flex-col gap-3.5">
+            {restMatches.slice(0, visibleCount).map(m => (
+              <EventMatchCard
+                key={`mob-${m.id}-${selectedLeague}-${selectedDate}-${outcomeFilter}`}
+                match={m}
+                variant="grid"
+                showExtendedMarkets={true}
+                onOpenMatch={setExpandedMatch}
+                starredPickIds={starredPickIds}
+                onToggleStarPick={onToggleStarPick}
+              />
+            ))}
+          </div>
         )}
 
-        {visibleCount < filteredMatches.length && (
+        {visibleCount < restMatches.length && (
           <div className="flex justify-center pt-1">
             <button
               type="button"
               onClick={() => setVisibleCount(prev => prev + 20)}
-              className="flat-press px-6 py-3 text-xs font-bold bg-[#0E1A24] hover:bg-[#00B4F0] hover:text-[#05080B] text-white rounded-full border border-[#1E2D3D] cursor-pointer"
+              className="flat-press px-6 py-3 text-xs font-bold bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] rounded-full cursor-pointer transition-colors"
             >
-              Load More Fixtures ({filteredMatches.length - visibleCount} remaining)
+              Load More Fixtures ({restMatches.length - visibleCount} remaining)
             </button>
           </div>
         )}
-
+      </div>
 
       {expandedMatch && (
         <Suspense fallback={null}>

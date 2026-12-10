@@ -50,11 +50,11 @@ const LOCAL_STARRED_PICKS_KEY = 'soccer_predictor_starred_picks_v1';
 
 const TabFallback: React.FC = () => (
   <div className="space-y-4 py-4" aria-label="Loading view">
-    <div className="h-28 rounded-3xl bg-[#0E1A24] border border-[#1E2D3D] skeleton-shimmer" />
+    <div className="h-28 rounded-3xl bg-white border border-[#EAECEF] skeleton-shimmer" />
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-      <div className="h-48 rounded-[28px] bg-[#0E1A24] border border-[#1E2D3D] skeleton-shimmer" />
-      <div className="h-48 rounded-[28px] bg-[#0E1A24] border border-[#1E2D3D] skeleton-shimmer" />
-      <div className="h-48 rounded-[28px] bg-[#0E1A24] border border-[#1E2D3D] skeleton-shimmer hidden md:block" />
+      <div className="h-48 rounded-[28px] bg-white border border-[#EAECEF] skeleton-shimmer" />
+      <div className="h-48 rounded-[28px] bg-white border border-[#EAECEF] skeleton-shimmer" />
+      <div className="h-48 rounded-[28px] bg-white border border-[#EAECEF] skeleton-shimmer hidden md:block" />
     </div>
   </div>
 );
@@ -70,6 +70,11 @@ export default function App() {
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(true);
   const [isSyncingLive, setIsSyncingLive] = useState<boolean>(false);
   const [globalExpandedMatch, setGlobalExpandedMatch] = useState<Match | null>(null);
+  const [searchTriggerNonce, setSearchTriggerNonce] = useState(0);
+  const handleFocusSearch = useCallback(() => {
+    setActiveTab('matches');
+    setSearchTriggerNonce(n => n + 1);
+  }, []);
 
   const [trackerLedger, setTrackerLedger] = useState<TrackerLedger>(() => {
     try {
@@ -663,7 +668,7 @@ export default function App() {
             </p>
           </div>
           <div className="w-48 h-1.5 rounded-full bg-[#0E1A24]/90 border border-white/25 overflow-hidden">
-            <div className="h-full w-full skeleton-shimmer" />
+            <div className="h-full w-full skeleton-shimmer-dark" />
           </div>
         </div>
       </div>
@@ -671,7 +676,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#05080B] text-white flex flex-col font-sans">
+    <div className="min-h-screen bg-[#F6F7F9] text-[#111214] flex flex-col font-sans">
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -686,9 +691,10 @@ export default function App() {
         isMobile={isMobile}
         starredCount={starredPicks.length}
         onOpenStarred={handleOpenStarredTracker}
+        onFocusSearch={handleFocusSearch}
       />
 
-      <main className={`flex-1 max-w-7xl w-full mx-auto ${isMobile ? 'px-4 py-4' : 'px-4 sm:px-6 lg:px-8 py-6'}`}>
+      <main className={`flex-1 max-w-7xl w-full mx-auto ${isMobile ? 'px-4 pt-3 pb-24' : 'px-4 sm:px-6 lg:px-8 py-6'}`}>
         <Suspense fallback={<TabFallback />}>
           {activeTab === 'matches' &&
             (isMobile ? (
@@ -705,6 +711,7 @@ export default function App() {
                 starredCount={starredPicks.length}
                 onToggleStarPick={handleToggleStarPick}
                 onOpenStarredTracker={handleOpenStarredTracker}
+                searchTriggerNonce={searchTriggerNonce}
               />
             ) : (
               <MatchExplorer
@@ -720,6 +727,7 @@ export default function App() {
                 starredCount={starredPicks.length}
                 onToggleStarPick={handleToggleStarPick}
                 onOpenStarredTracker={handleOpenStarredTracker}
+                searchTriggerNonce={searchTriggerNonce}
               />
             ))}
 
@@ -787,15 +795,17 @@ export default function App() {
         </Suspense>
       </main>
 
-      <footer className="border-t border-white/10 bg-[#0B0A08] mt-8">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#A1ADBD]">
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-white">Soccer Predictor</span>
-            <span aria-hidden="true">·</span>
-            <span>Matchday Intelligence</span>
+      {!isMobile && (
+        <footer className="border-t border-[#ECEEF2] bg-white mt-8">
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#7A7F87]">
+            <div className="flex items-center gap-2">
+              <span className="font-semibold text-[#111214]">Soccer Predictor</span>
+              <span aria-hidden="true">·</span>
+              <span>Matchday Intelligence</span>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      )}
 
       {globalExpandedMatch && (
         <Suspense fallback={null}>

@@ -3,7 +3,7 @@ import { Star } from 'lucide-react';
 import type { Match, StarredPickInput } from '../types/predictor';
 import { computeMatchMarkets } from '../utils/predictionEngine';
 import { buildPrimaryStarInputFromMatch, getStarredPickId } from '../utils/trackerEngine';
-import { getTeamShortCode, formatLeagueDisplayName } from '../utils/teamMedia';
+import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { ClubCrest } from './SportsVisuals';
 
 export function getCardStatusLabel(match: Match): 'Ongoing' | 'Finished' | 'Upcoming' {
@@ -20,10 +20,13 @@ export function getCardMatchdayLabel(match: Match): string {
   const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
   const month = months[d.getUTCMonth()] || '';
   const day = parts[2];
-  return `Match day · ${month} ${day}`;
+  return `${month} ${day}`;
 }
 
 export function getCardKickoffTime(match: Match): string {
+  if (match.realScore && (match.status === 'FINISHED' || match.matchState === 'in')) {
+    return match.realScore.replace('-', ' : ');
+  }
   if (match.kickoffIso) {
     const d = new Date(match.kickoffIso);
     if (!Number.isNaN(d.getTime())) {
@@ -64,15 +67,6 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
   const isStackedDark = variant === 'stacked-dark';
   const isStackCard = isFeatured || isStackedDark;
 
-  const quickMarketStats = [
-    { id: 'HOME_WIN', short: '1', prob: mkts.homeWin },
-    { id: 'DRAW', short: 'X', prob: mkts.draw },
-    { id: 'AWAY_WIN', short: '2', prob: mkts.awayWin },
-    { id: 'DC_1X', short: '1X', prob: mkts.dc1X },
-    { id: 'DC_X2', short: 'X2', prob: mkts.dcX2 },
-    { id: 'OVER_25', short: 'O2.5', prob: mkts.over25 },
-  ];
-
   const strongest1X2Id =
     mkts.homeWin >= mkts.draw && mkts.homeWin >= mkts.awayWin
       ? 'HOME_WIN'
@@ -107,28 +101,17 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
           onOpenMatch(match);
         }
       }}
-      className={`relative rounded-[28px] p-5 sm:p-6 transition-transform duration-150 ease-out cursor-pointer select-none flat-hover-lift ${
+      className={`relative rounded-[24px] p-4 sm:p-5 transition-transform duration-150 ease-out cursor-pointer select-none flat-hover-lift bg-white text-[#111214] shadow-[0_8px_24px_rgba(17,18,20,0.035)] border ${
         isFeatured
-          ? 'bg-gradient-to-b from-[#1D2E6E] via-[#172456] to-[#111A3D] text-white border border-[#3B5BDB]/55 shadow-[0_14px_34px_rgba(0,0,0,0.45),0_0_24px_rgba(59,91,219,0.16)] hover:border-white/70'
-          : 'bg-[#0E1A24] text-white border border-[#1E2D3D] hover:border-white/50'
+          ? 'border-[#ECEEF2] hover:border-[#111214]/30'
+          : 'border-[#ECEEF2] hover:border-[#D0D5DD]'
       }`}
     >
-      {/* Subtle Top Accent Bar on Featured Card */}
-      {isFeatured && (
-        <div
-          className="pointer-events-none absolute top-0 left-8 right-8 h-[2px] rounded-full bg-gradient-to-r from-transparent via-[#5B7CFA]/80 to-transparent"
-          aria-hidden="true"
-        />
-      )}
-
-      {/* Top Row: League/Competition Title on Left + Star Button & Status Pill on Right */}
-      <div className="flex items-center justify-between gap-2.5">
-        <h3
-          className="font-sport text-base sm:text-lg font-bold tracking-tight truncate text-white"
-          title={leagueTitle}
-        >
+      {/* Subtle Top Row: League Title on Left + Star & Status on Right */}
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11px] font-semibold text-[#9CA3AF] truncate" title={leagueTitle}>
           {leagueTitle}
-        </h3>
+        </span>
 
         <div className="flex items-center gap-1.5 shrink-0">
           {onToggleStarPick && (
@@ -144,18 +127,16 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
               }
               title={
                 isPrimaryStarred
-                  ? 'Starred for follow-up — click to unstar'
-                  : 'Star top prediction for next-day follow-up'
+                  ? 'Starred — click to remove'
+                  : 'Star top prediction for follow-up'
               }
-              className={`flat-press h-7 px-2 rounded-full border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
+              className={`flat-press h-6 px-2 rounded-full border flex items-center justify-center gap-1 cursor-pointer transition-colors ${
                 hasAnyStar
-                  ? 'bg-[#132230] border-white/70 text-[#00B4F0] shadow-[0_0_10px_rgba(255,255,255,0.2)]'
-                  : isFeatured
-                  ? 'bg-[#0F1634]/75 border-[#3B5BDB]/40 text-[#B9C6EA] hover:border-white hover:text-[#00B4F0]'
-                  : 'bg-[#132230] border-white/10 text-[#A1ADBD] hover:border-white/60 hover:text-[#00B4F0]'
+                  ? 'bg-[#111214] border-[#111214] text-[#D6FA3B]'
+                  : 'bg-[#F6F7F9] border-[#ECEEF2] text-[#7A7F87] hover:text-[#111214]'
               }`}
             >
-              <Star className={`w-3.5 h-3.5 ${hasAnyStar ? 'fill-[#00B4F0] text-[#00B4F0]' : ''}`} />
+              <Star className={`w-3 h-3 ${hasAnyStar ? 'fill-[#D6FA3B] text-[#D6FA3B]' : ''}`} />
               {matchStarCount > 1 && (
                 <span className="font-mono text-[10px] font-extrabold tabular-nums">
                   {matchStarCount}
@@ -164,177 +145,113 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
             </button>
           )}
 
-          <span
-            className={`px-3 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 tracking-wide ${
-              statusLabel === 'Ongoing'
-                ? 'bg-[#00B4F0] text-[#05080B] shadow-[0_4px_14px_rgba(255,255,255,0.35)]'
-                : isFeatured
-                ? 'bg-[#00B4F0] text-[#05080B] shadow-[0_4px_14px_rgba(255,255,255,0.3)]'
-                : 'bg-[#1A2634] text-[#E2E8F0] border border-white/10'
-            }`}
-          >
-            {statusLabel}
-          </span>
+          {statusLabel === 'Ongoing' && (
+            <span className="px-2 py-0.5 rounded-full bg-[#EF4444] text-white text-[10px] font-bold">
+              Live
+            </span>
+          )}
         </div>
       </div>
 
-      {/* Main 3-Column Row: Large Home Crest — Matchday — Large Away Crest */}
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 my-4 sm:my-5">
-        {/* Left: Home Crest + Team Code Centered Underneath */}
-        <div className="flex flex-col items-center text-center gap-2 min-w-0">
+      {/* Exact Screen 1 3-Column Matchup: Home Crest & Name — Matchday / Time / Status — Away Crest & Name */}
+      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-3 my-3.5">
+        <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
           <ClubCrest
             name={match.homeTeam}
-            size={isStackCard ? '2xl' : 'xl'}
+            size={isStackCard ? 'xl' : 'lg'}
             variant="home"
           />
           <span
             title={match.homeTeam}
-            className="font-sport text-sm sm:text-base font-extrabold tracking-wide uppercase truncate max-w-full text-white"
+            className="font-sport text-xs sm:text-sm font-bold tracking-tight truncate max-w-full text-[#111214]"
           >
-            {getTeamShortCode(match.homeTeam)}
+            {match.homeTeam}
           </span>
         </div>
 
-        {/* Center: Matchday/Round Label & Specific Match Kickoff Time */}
-        <div className="flex flex-col items-center justify-center text-center px-1 sm:px-2 gap-1">
-          <span
-            className={`text-[11px] sm:text-xs font-medium whitespace-nowrap ${
-              isFeatured ? 'text-[#B9C6EA]' : 'text-[#A1ADBD]'
-            }`}
-          >
+        <div className="flex flex-col items-center justify-center text-center px-1 gap-0.5">
+          <span className="text-[11px] font-medium whitespace-nowrap text-[#9CA3AF]">
             {matchdayLabel}
           </span>
-          <span
-            className="font-sport text-sm sm:text-base font-bold tabular-nums tracking-wider text-white"
-          >
+          <span className="font-sport text-xl sm:text-2xl font-extrabold tabular-nums tracking-tight text-[#111214]">
             {getCardKickoffTime(match)}
+          </span>
+          <span className="text-[10px] font-semibold text-[#9CA3AF]">
+            {statusLabel === 'Finished' ? 'FT' : statusLabel}
           </span>
         </div>
 
-        {/* Right: Away Crest + Team Code Centered Underneath */}
-        <div className="flex flex-col items-center text-center gap-2 min-w-0">
+        <div className="flex flex-col items-center text-center gap-1.5 min-w-0">
           <ClubCrest
             name={match.awayTeam}
-            size={isStackCard ? '2xl' : 'xl'}
+            size={isStackCard ? 'xl' : 'lg'}
             variant="away"
           />
           <span
             title={match.awayTeam}
-            className="font-sport text-sm sm:text-base font-extrabold tracking-wide uppercase truncate max-w-full text-white"
+            className="font-sport text-xs sm:text-sm font-bold tracking-tight truncate max-w-full text-[#111214]"
           >
-            {getTeamShortCode(match.awayTeam)}
+            {match.awayTeam}
           </span>
         </div>
       </div>
 
-      {/* Read-Only Market Probabilities Strip (Whole Card Opens Details) */}
-      {showExtendedMarkets ? (
-        <div className="space-y-2 pt-1 pointer-events-none">
-          <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono tabular-nums">
-            {(
-              [
-                { id: 'HOME_WIN', label: '1 · Home', prob: mkts.homeWin },
-                { id: 'DRAW', label: 'X · Draw', prob: mkts.draw },
-                { id: 'AWAY_WIN', label: '2 · Away', prob: mkts.awayWin },
-              ] as const
-            ).map(item => {
-              const isStrongest = item.id === strongest1X2Id;
-              const isStarred = starredPickIds?.has(getStarredPickId(match.id, item.id));
-              return (
-                <div
-                  key={item.id}
-                  className={`min-h-[36px] py-1.5 px-2 rounded-xl border flex items-center justify-between transition-colors ${
-                    isStrongest
-                      ? 'bg-[#132230] text-white border-white/65 shadow-[0_0_12px_rgba(255,255,255,0.12)]'
-                      : isStarred
-                      ? 'bg-[#111E2B] text-white border-white/45'
-                      : 'bg-[#091118]/80 text-[#94A3B8] border-[#1E2D3D]'
-                  }`}
-                >
-                  <span className={`whitespace-nowrap flex items-center gap-1 ${isStrongest ? 'font-bold text-white' : 'font-medium'}`}>
-                    {isStarred && <Star className="w-2.5 h-2.5 fill-[#00B4F0] text-[#00B4F0] shrink-0" />}
-                    <span>{item.label}</span>
-                  </span>
-                  <span className={isStrongest ? 'text-[#00B4F0] font-extrabold' : 'text-[#CBD5E1] font-semibold'}>
-                    {item.prob}%
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="grid grid-cols-3 gap-1.5 text-[11px] font-mono tabular-nums">
-            {(
-              [
-                { id: 'DC_1X', label: 'DC 1X', prob: mkts.dc1X },
-                { id: 'DC_X2', label: 'DC X2', prob: mkts.dcX2 },
-                { id: 'DC_12', label: 'DC 12', prob: mkts.dc12 },
-              ] as const
-            ).map(item => {
-              const isStarred = starredPickIds?.has(getStarredPickId(match.id, item.id));
-              return (
-                <div
-                  key={item.id}
-                  className={`min-h-[36px] py-1.5 px-2 rounded-xl border flex items-center justify-between ${
-                    isStarred
-                      ? 'bg-[#111E2B] text-white border-white/45'
-                      : 'bg-[#091118]/80 text-[#94A3B8] border-[#1E2D3D]'
-                  }`}
-                >
-                  <span className="font-medium whitespace-nowrap flex items-center gap-1">
-                    {isStarred && <Star className="w-2.5 h-2.5 fill-[#00B4F0] text-[#00B4F0] shrink-0" />}
-                    <span>{item.label}</span>
-                  </span>
-                  <span className="text-[#CBD5E1] font-semibold">{item.prob}%</span>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-1.5 pt-1 pointer-events-none">
-          {quickMarketStats.map(qm => {
-            const isStrongest = qm.id === strongest1X2Id;
+      {/* Screen 1 Clean 3-Pill 1 / X / 2 Row (Odds & Model Probability) */}
+      <div className="space-y-2 pt-1 pointer-events-none">
+        <div className="grid grid-cols-3 gap-2 text-xs font-mono tabular-nums">
+          {(
+            [
+              { id: 'HOME_WIN', short: '1', prob: mkts.homeWin, odds: match.odds.home },
+              { id: 'DRAW', short: 'X', prob: mkts.draw, odds: match.odds.draw },
+              { id: 'AWAY_WIN', short: '2', prob: mkts.awayWin, odds: match.odds.away },
+            ] as const
+          ).map(item => {
+            const isStrongest = item.id === strongest1X2Id;
+            const isStarred = starredPickIds?.has(getStarredPickId(match.id, item.id));
             return (
               <div
-                key={qm.id}
-                className={`min-h-[34px] py-1.5 px-2 rounded-full text-center font-mono text-[11px] tabular-nums whitespace-nowrap flex items-center justify-center gap-1 border ${
+                key={item.id}
+                className={`min-h-[38px] py-1.5 px-2.5 rounded-xl border flex items-center justify-between transition-colors ${
                   isStrongest
-                    ? isFeatured
-                      ? 'bg-[#223270] text-white border-white/75 font-bold shadow-[0_0_10px_rgba(255,255,255,0.16)]'
-                      : 'bg-[#132230] text-white border-white/65 font-bold'
-                    : isFeatured
-                    ? 'bg-[#0F1634]/65 text-[#8F9ED1] border-[#3B5BDB]/25 font-semibold'
-                    : 'bg-[#091118] text-[#94A3B8] border-white/5 font-semibold'
+                    ? 'bg-[#D6FA3B] text-[#111214] border-[#C5EB2B] font-extrabold'
+                    : isStarred
+                    ? 'bg-[#111214] text-white border-[#111214]'
+                    : 'bg-[#F6F7F9] text-[#7A7F87] border-[#ECEEF2]'
                 }`}
               >
-                <span
-                  className={
-                    isStrongest
-                      ? 'text-white'
-                      : isFeatured
-                      ? 'text-[#8F9ED1]'
-                      : 'text-[#94A3B8]'
-                  }
-                >
-                  {qm.short}
+                <span className={`flex items-center gap-1 text-[11px] ${isStrongest ? 'font-extrabold text-[#111214]' : isStarred ? 'text-white/80' : 'text-[#9CA3AF]'}`}>
+                  {isStarred && <Star className="w-2.5 h-2.5 fill-[#D6FA3B] text-[#D6FA3B] shrink-0" />}
+                  <span>{item.short}</span>
                 </span>
-                <span
-                  className={
-                    isStrongest
-                      ? 'text-[#00B4F0] font-extrabold'
-                      : isFeatured
-                      ? 'text-[#C5D0F0]'
-                      : 'text-[#CBD5E1]'
-                  }
-                >
-                  {qm.prob}%
+                <span className={`text-xs font-extrabold ${isStrongest ? 'text-[#111214]' : isStarred ? 'text-[#D6FA3B]' : 'text-[#111214]'}`}>
+                  {item.prob}%
                 </span>
               </div>
             );
           })}
         </div>
-      )}
+
+        {/* Unboxed Secondary Metrics Strip (All Key Predictions Visible Without Box Clutter) */}
+        {showExtendedMarkets && (
+          <div className="flex items-center justify-between px-1 text-[11px] font-mono text-[#7A7F87] tabular-nums">
+            <span>
+              1X <strong className="text-[#111214]">{mkts.dc1X}%</strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              X2 <strong className="text-[#111214]">{mkts.dcX2}%</strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              O2.5 <strong className="text-[#111214]">{mkts.over25}%</strong>
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>
+              GG <strong className="text-[#111214]">{mkts.btts}%</strong>
+            </span>
+          </div>
+        )}
+      </div>
     </article>
   );
 };

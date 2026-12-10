@@ -1,5 +1,18 @@
 import React, { useState, useEffect } from 'react';
-import { LogIn, LogOut, User as UserIcon, Star } from 'lucide-react';
+import {
+  LogIn,
+  LogOut,
+  User as UserIcon,
+  Star,
+  Home,
+  Search,
+  Plus,
+  Receipt,
+  Link2,
+  ScanSearch,
+  Wallet,
+  Database,
+} from 'lucide-react';
 import type { User } from 'firebase/auth';
 import { MascotIcon } from './SportsVisuals';
 
@@ -22,9 +35,27 @@ interface HeaderProps {
   isMobile: boolean;
   starredCount?: number;
   onOpenStarred?: () => void;
+  onFocusSearch?: () => void;
 }
 
-
+function readActiveStakingBankroll(): number {
+  try {
+    const rawPlans = localStorage.getItem('soccer_predictor_staking_plans_v1');
+    const activeId = localStorage.getItem('soccer_predictor_active_staking_plan_id_v1');
+    if (rawPlans) {
+      const parsed = JSON.parse(rawPlans) as Array<{ id?: string; startingStake?: number }>;
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        const active = parsed.find(p => p.id === activeId) || parsed[0];
+        if (active && typeof active.startingStake === 'number' && Number.isFinite(active.startingStake)) {
+          return active.startingStake;
+        }
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 50;
+}
 
 export const Header: React.FC<HeaderProps> = ({
   activeTab,
@@ -33,13 +64,17 @@ export const Header: React.FC<HeaderProps> = ({
   isMobile,
   starredCount = 0,
   onOpenStarred,
+  onFocusSearch,
 }) => {
   const [currentUser, setCurrentUser] = useState<User | null>(null);
   const [isLoggingIn, setIsLoggingIn] = useState(false);
+  const [activeStake, setActiveStake] = useState<number>(() => readActiveStakingBankroll());
 
-  // Dynamically load Firebase auth only on desktop after initial paint
   useEffect(() => {
-    if (isMobile) return;
+    setActiveStake(readActiveStakingBankroll());
+  }, [activeTab]);
+
+  useEffect(() => {
     let cancelled = false;
     let unsubscribe: (() => void) | undefined;
 
@@ -61,7 +96,7 @@ export const Header: React.FC<HeaderProps> = ({
       clearTimeout(timer);
       if (unsubscribe) unsubscribe();
     };
-  }, [isMobile]);
+  }, []);
 
   const handleLogin = async () => {
     setIsLoggingIn(true);
@@ -84,144 +119,134 @@ export const Header: React.FC<HeaderProps> = ({
     }
   };
 
-  const navItems: {
+  const dockItems: {
     id: AppTab;
     label: string;
+    mobileLabel: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badge?: number;
   }[] = [
-    { id: 'matches', label: 'Matches' },
-    { id: 'tracker', label: 'Won & Lost' },
-    { id: 'staking', label: 'Staking Plan' },
-    { id: 'analyzer', label: 'Slip Analyzer' },
+    { id: 'matches', label: 'Matches', mobileLabel: 'Home', icon: Home },
+    {
+      id: 'slip',
+      label: 'Builder',
+      mobileLabel: 'Builder',
+      icon: Receipt,
+      badge: slipLegsCount > 0 ? slipLegsCount : undefined,
+    },
+    { id: 'tracker', label: 'Performance', mobileLabel: 'Stats', icon: Link2 },
+    { id: 'analyzer', label: 'Analyzer', mobileLabel: 'Scan', icon: ScanSearch },
+    { id: 'staking', label: 'Staking', mobileLabel: 'Stake', icon: Wallet },
+    { id: 'soccerdata', label: 'Data Hub', mobileLabel: 'Data', icon: Database },
   ];
 
-  const isNavTabActive = (tabId: AppTab) => activeTab === tabId;
-  const isBuilderActive = activeTab === 'slip';
-
-  // Dedicated Mobile View: Top bar + Non-scrolling 4-Tab Smoked-Glass Bar
+  // Mobile Layout: Exact Image Top Bar (Bankroll + Lime '+' on Left, Badge & Search & Account Icons on Right)
+  // + Fixed Floating Obsidian Capsule Bottom Dock with Electric-Lime Active Circle
   if (isMobile) {
     return (
-      <header className="border-b border-[#1E2D3D] bg-[#05080B]/95 sticky top-0 z-40 relative">
-        <div className="px-4 h-14 flex items-center justify-between gap-2">
-          {/* Brand Logo */}
-          <button
-            type="button"
-            onClick={() => setActiveTab('matches')}
-            className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2 focus-visible:outline-2 focus-visible:outline-white"
-          >
-            <MascotIcon size="sm" />
-            <span className="font-sport text-lg font-bold tracking-tight text-white">
-              Soccer Predictor
-            </span>
-          </button>
-
-          {/* Right Controls: Starred Shortcut + Slip Builder Button */}
-          <div className="flex items-center gap-1.5 shrink-0">
-            {onOpenStarred && (
+      <>
+        <header className="sticky top-0 z-40 bg-[#F6F7F9]/95 backdrop-blur-md">
+          <div className="px-4 h-14 flex items-center justify-between gap-2">
+            {/* Left: Brand Tap + Bankroll Pill with Electric-Lime '+' (Matches Screen 1/2/3 Top-Left) */}
+            <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
-                onClick={onOpenStarred}
-                title="View Starred Picks Follow-Up"
-                aria-label={`View ${starredCount} starred predictions`}
-                className={`flat-press flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] border transition-all ${
-                  starredCount > 0
-                    ? 'bg-[#132230] text-[#00B4F0] border-white/70'
-                    : 'bg-[#0E1A24] text-[#A1ADBD] border-[#1E2D3D] hover:text-[#00B4F0]'
-                }`}
+                onClick={() => setActiveTab('matches')}
+                aria-label="Go to Matches Home"
+                className="shrink-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[#111214]"
               >
-                <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-[#00B4F0] text-[#00B4F0]' : ''}`} />
-                <span className="font-mono font-extrabold tabular-nums text-[11px]">
-                  {starredCount}
+                <MascotIcon size="sm" className="border-[#ECEEF2] shadow-xs" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab('staking')}
+                title="Open Staking Plan"
+                className="flat-press inline-flex items-center gap-2 bg-white border border-[#ECEEF2] rounded-full pl-3 pr-1 py-1 shadow-[0_2px_10px_rgba(17,18,20,0.04)] cursor-pointer shrink-0"
+              >
+                <span className="font-mono text-xs font-extrabold text-[#111214] tabular-nums">
+                  K{activeStake}
+                </span>
+                <span className="w-5 h-5 rounded-full bg-[#D6FA3B] text-[#111214] flex items-center justify-center">
+                  <Plus className="w-3 h-3 stroke-[2.75]" />
                 </span>
               </button>
-            )}
+            </div>
 
-            <button
-              type="button"
-              aria-current={isBuilderActive ? 'page' : undefined}
-              onClick={() => setActiveTab('slip')}
-              className={`flat-press flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer min-h-[36px] border transition-all ${
-                isBuilderActive
-                  ? 'bg-[#00B4F0] text-[#05080B] border-white shadow-[0_0_16px_rgba(255,255,255,0.3)]'
-                  : 'bg-[#0E1A24] hover:bg-[#132230] text-white border-[#1E2D3D] hover:border-white/60'
-              }`}
-            >
-              <img
-                src="/assets/aistudio/Star_Project_dc3aaf3a.jpeg"
-                alt=""
-                className="w-4 h-4 rounded-full object-cover shrink-0"
-              />
-              <span>Builder</span>
-              {slipLegsCount > 0 && (
-                <span
-                  className={`font-mono font-extrabold tabular-nums px-1.5 py-0.2 rounded-full text-[11px] ${
-                    isBuilderActive
-                      ? 'bg-[#05080B]/15 text-[#05080B]'
-                      : 'bg-[#00B4F0]/15 text-[#00B4F0]'
-                  }`}
-                >
-                  {slipLegsCount}
-                </span>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Persistent 4-Tab Smoked-Glass Bar (All 4 routes always visible, zero off-screen clipping) */}
-        <div className="px-2.5 py-2 border-t border-white/5 bg-[#0A1118]/95">
-          <nav
-            aria-label="Mobile Primary Navigation Tabs"
-            role="tablist"
-            className="glass-tabs-mobile w-full"
-          >
-            {navItems.map(item => {
-              const isActive = isNavTabActive(item.id);
-              return (
+            {/* Right: Starred Picks Notification Badge + Search + Profile/Sign In */}
+            <div className="flex items-center gap-1.5 shrink-0">
+              {onOpenStarred && (
                 <button
-                  key={item.id}
                   type="button"
-                  role="tab"
-                  aria-selected={isActive}
-                  onClick={() => setActiveTab(item.id)}
-                  className={`glass-tab-mobile font-sport uppercase tracking-wide ${
-                    isActive ? 'is-active' : ''
-                  }`}
+                  onClick={onOpenStarred}
+                  aria-label={`View ${starredCount} starred picks`}
+                  title="Starred Picks"
+                  className="flat-press relative w-9 h-9 rounded-full bg-white border border-[#ECEEF2] text-[#111214] flex items-center justify-center shadow-[0_2px_8px_rgba(17,18,20,0.04)] cursor-pointer"
                 >
-                  <span className="text-[11px] font-extrabold leading-tight whitespace-nowrap">
-                    {item.label}
-                  </span>
+                  <Star className={`w-4 h-4 ${starredCount > 0 ? 'fill-[#111214] text-[#111214]' : ''}`} />
+                  {starredCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#D6FA3B] text-[#111214] border border-white font-mono text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+                      {starredCount}
+                    </span>
+                  )}
                 </button>
-              );
-            })}
-          </nav>
-        </div>
-      </header>
-    );
-  }
+              )}
 
-  // Standard PC / Desktop 3-Zone Header
-  return (
-    <header className="border-b border-[#1E2D3D] bg-[#05080B]/95 sticky top-0 z-40 relative">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 lg:gap-6">
-        {/* Zone 1: Mascot App Icon + Brand Wordmark */}
-        <button
-          type="button"
-          onClick={() => setActiveTab('matches')}
-          className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-3 focus-visible:outline-2 focus-visible:outline-white"
-        >
-          <MascotIcon size="sm" />
-          <span className="font-sport text-xl font-bold tracking-tight text-white">
-            Soccer Predictor
-          </span>
-        </button>
+              {onFocusSearch && (
+                <button
+                  type="button"
+                  onClick={onFocusSearch}
+                  aria-label="Search matches"
+                  title="Search teams or fixtures"
+                  className="flat-press w-9 h-9 rounded-full bg-white border border-[#ECEEF2] text-[#111214] flex items-center justify-center shadow-[0_2px_8px_rgba(17,18,20,0.04)] cursor-pointer"
+                >
+                  <Search className="w-4 h-4" />
+                </button>
+              )}
 
-        {/* Zone 2: Smoked Glass Tab Bar (Stable across all routes) */}
+              {currentUser ? (
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  title="Sign Out"
+                  className="flat-press w-9 h-9 rounded-full bg-white border border-[#ECEEF2] p-0.5 flex items-center justify-center cursor-pointer overflow-hidden shadow-[0_2px_8px_rgba(17,18,20,0.04)]"
+                >
+                  {currentUser.photoURL ? (
+                    <img
+                      src={currentUser.photoURL}
+                      alt={currentUser.displayName || 'Account'}
+                      className="w-full h-full rounded-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <UserIcon className="w-4 h-4 text-[#111214]" />
+                  )}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={handleLogin}
+                  disabled={isLoggingIn}
+                  aria-label="Sign In with Google"
+                  title="Sign In with Google"
+                  className="flat-press w-9 h-9 rounded-full bg-[#111214] text-[#D6FA3B] flex items-center justify-center cursor-pointer shadow-xs"
+                >
+                  <LogIn className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Floating Obsidian Capsule Bottom Dock (Exact Screen 1 & Screen 3 Dock) */}
         <nav
-          aria-label="Primary Navigation"
+          aria-label="Mobile Bottom Navigation"
           role="tablist"
-          className="glass-tabs shrink-0"
+          className="fixed bottom-3 left-3 right-3 z-40 max-w-md mx-auto bottom-dock"
         >
-          {navItems.map(item => {
-            const isActive = isNavTabActive(item.id);
+          {dockItems.map(item => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
             return (
               <button
                 key={item.id}
@@ -229,68 +254,135 @@ export const Header: React.FC<HeaderProps> = ({
                 role="tab"
                 aria-selected={isActive}
                 onClick={() => setActiveTab(item.id)}
-                className={`glass-tab font-sport text-sm font-extrabold uppercase tracking-wider ${
-                  isActive ? 'is-active' : ''
-                }`}
+                className={`bottom-dock-item ${isActive ? 'is-active' : ''}`}
               >
+                <div className="relative flex items-center justify-center">
+                  <Icon className="w-4 h-4" />
+                  {item.badge !== undefined && (
+                    <span
+                      className={`absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full font-mono text-[9px] font-extrabold flex items-center justify-center tabular-nums ${
+                        isActive
+                          ? 'bg-[#111214] text-[#D6FA3B]'
+                          : 'bg-[#D6FA3B] text-[#111214]'
+                      }`}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </div>
+                <span className="text-[9px] font-bold leading-none tracking-tight whitespace-nowrap">
+                  {item.mobileLabel}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+      </>
+    );
+  }
+
+  // Desktop Top Sticky Bar: Brand + Bankroll Pill, Full 6-Tab Obsidian Capsule, Starred + Search + Auth
+  return (
+    <header className="border-b border-[#ECEEF2] bg-[#F6F7F9]/95 backdrop-blur-md sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+        {/* Left: Mascot + Brand Wordmark + Bankroll '+' Pill */}
+        <div className="flex items-center gap-3 shrink-0">
+          <button
+            type="button"
+            onClick={() => setActiveTab('matches')}
+            className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[#111214]"
+          >
+            <MascotIcon size="sm" className="border-[#ECEEF2] shadow-xs" />
+            <span className="font-sport text-lg font-extrabold tracking-tight text-[#111214]">
+              Soccer Predictor
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('staking')}
+            title="Staking Bankroll & Target Plan"
+            className="flat-press hidden xl:inline-flex items-center gap-2 bg-white border border-[#ECEEF2] rounded-full pl-3 pr-1 py-1 shadow-xs cursor-pointer"
+          >
+            <span className="font-mono text-xs font-extrabold text-[#111214] tabular-nums">
+              K{activeStake}
+            </span>
+            <span className="w-5 h-5 rounded-full bg-[#D6FA3B] text-[#111214] flex items-center justify-center">
+              <Plus className="w-3 h-3 stroke-[2.75]" />
+            </span>
+          </button>
+        </div>
+
+        {/* Center: Complete 6-Tab Obsidian Capsule (All Features Visible) */}
+        <nav
+          aria-label="Primary Navigation"
+          role="tablist"
+          className="glass-tabs shrink-0 max-w-full"
+        >
+          {dockItems.map(item => {
+            const Icon = item.icon;
+            const isActive = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => setActiveTab(item.id)}
+                className={`glass-tab font-sport ${isActive ? 'is-active' : ''}`}
+              >
+                <Icon className="w-3.5 h-3.5 shrink-0" />
                 <span>{item.label}</span>
+                {item.badge !== undefined && (
+                  <span
+                    className={`font-mono font-extrabold tabular-nums px-1.5 py-0.5 rounded-full text-[10px] ${
+                      isActive
+                        ? 'bg-[#111214] text-[#D6FA3B]'
+                        : 'bg-[#D6FA3B] text-[#111214]'
+                    }`}
+                  >
+                    {item.badge}
+                  </span>
+                )}
               </button>
             );
           })}
         </nav>
 
-        {/* Zone 3: Starred Shortcut + Slip Builder Action Button + Auth Control */}
-        <div className="flex items-center gap-2.5 shrink-0">
+        {/* Right: Starred Shortcut + Search + Auth Control */}
+        <div className="flex items-center gap-2 shrink-0">
           {onOpenStarred && (
             <button
               type="button"
               onClick={onOpenStarred}
               title="View Starred Picks Follow-Up"
               aria-label={`View ${starredCount} starred predictions`}
-              className={`flat-press flex items-center gap-1.5 py-2 px-3 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer border transition-all ${
-                starredCount > 0
-                  ? 'bg-[#132230] text-[#00B4F0] border-white/70 hover:bg-[#00B4F0] hover:text-[#05080B]'
-                  : 'bg-[#0E1A24] hover:bg-[#132230] text-[#A1ADBD] hover:text-[#00B4F0] border-[#1E2D3D]'
-              }`}
+              className="flat-press relative flex items-center gap-1.5 py-2 px-3 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer bg-white border border-[#ECEEF2] text-[#111214] hover:border-[#111214]/30 transition-all shadow-xs"
             >
-              <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-current' : ''}`} />
+              <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-[#111214] text-[#111214]' : ''}`} />
               <span className="font-mono font-extrabold tabular-nums text-xs">
                 {starredCount}
               </span>
+              {starredCount > 0 && (
+                <span className="w-2 h-2 rounded-full bg-[#D6FA3B] ring-1 ring-[#111214]/20" />
+              )}
             </button>
           )}
 
-          <button
-            type="button"
-            aria-current={isBuilderActive ? 'page' : undefined}
-            onClick={() => setActiveTab('slip')}
-            className={`flat-press flex items-center gap-2 py-2 px-4 text-xs font-bold rounded-full whitespace-nowrap shrink-0 cursor-pointer border transition-all ${
-              isBuilderActive
-                ? 'bg-[#00B4F0] text-[#05080B] border-white shadow-[0_0_20px_rgba(255,255,255,0.28)]'
-                : 'bg-[#0E1A24] hover:bg-[#132230] text-white border-[#1E2D3D] hover:border-white/60'
-            }`}
-          >
-            <img
-              src="/assets/aistudio/Star_Project_dc3aaf3a.jpeg"
-              alt=""
-              className="w-5 h-5 rounded-full object-cover shrink-0"
-            />
-            <span className="font-sport text-sm tracking-wide uppercase">Builder</span>
-            {slipLegsCount > 0 && (
-              <span
-                className={`font-mono font-extrabold tabular-nums px-1.5 py-0.5 rounded-full text-[11px] ${
-                  isBuilderActive
-                    ? 'bg-[#05080B]/15 text-[#05080B]'
-                    : 'bg-[#00B4F0]/15 text-[#00B4F0]'
-                }`}
-              >
-                {slipLegsCount}
-              </span>
-            )}
-          </button>
+          {onFocusSearch && (
+            <button
+              type="button"
+              onClick={onFocusSearch}
+              title="Search matches"
+              aria-label="Search matches"
+              className="flat-press w-9 h-9 rounded-full bg-white border border-[#ECEEF2] text-[#111214] hover:border-[#111214]/30 flex items-center justify-center cursor-pointer shadow-xs"
+            >
+              <Search className="w-4 h-4" />
+            </button>
+          )}
 
           {currentUser ? (
-            <div className="flex items-center gap-2 bg-[#0E1A24] border border-[#1E2D3D] rounded-full pl-1.5 pr-2.5 py-1">
+            <div className="flex items-center gap-2 bg-white border border-[#ECEEF2] rounded-full pl-1.5 pr-2.5 py-1 shadow-xs">
               {currentUser.photoURL ? (
                 <img
                   src={currentUser.photoURL}
@@ -299,17 +391,17 @@ export const Header: React.FC<HeaderProps> = ({
                   referrerPolicy="no-referrer"
                 />
               ) : (
-                <span className="w-6 h-6 rounded-full bg-[#1A2634] flex items-center justify-center">
-                  <UserIcon className="w-3.5 h-3.5 text-[#00B4F0]" />
+                <span className="w-6 h-6 rounded-full bg-[#111214] flex items-center justify-center">
+                  <UserIcon className="w-3.5 h-3.5 text-[#D6FA3B]" />
                 </span>
               )}
-              <span className="text-xs text-white font-semibold hidden sm:inline truncate max-w-[90px]">
+              <span className="text-xs text-[#111214] font-semibold hidden xl:inline truncate max-w-[90px]">
                 {currentUser.displayName?.split(' ')[0] || 'Account'}
               </span>
               <button
                 onClick={handleLogout}
                 title="Sign Out"
-                className="p-1 text-[#A1ADBD] hover:text-rose-400 cursor-pointer"
+                className="p-1 text-[#7A7F87] hover:text-[#EF4444] cursor-pointer"
               >
                 <LogOut className="w-3.5 h-3.5" />
               </button>
@@ -319,10 +411,10 @@ export const Header: React.FC<HeaderProps> = ({
               onClick={handleLogin}
               disabled={isLoggingIn}
               title="Sign In with Google"
-              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#0E1A24] hover:bg-[#132230] text-white border border-[#1E2D3D] rounded-full cursor-pointer whitespace-nowrap"
+              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] rounded-full cursor-pointer whitespace-nowrap transition-colors"
             >
-              <LogIn className="w-3.5 h-3.5 text-[#00B4F0]" />
-              <span className="hidden lg:inline">{isLoggingIn ? 'Signing in...' : 'Sign In'}</span>
+              <LogIn className="w-3.5 h-3.5" />
+              <span className="hidden xl:inline">{isLoggingIn ? 'Signing in...' : 'Sign In'}</span>
             </button>
           )}
         </div>

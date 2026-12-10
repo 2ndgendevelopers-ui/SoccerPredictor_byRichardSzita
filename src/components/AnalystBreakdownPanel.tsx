@@ -34,6 +34,7 @@ interface AnalystBreakdownPanelProps {
   match: Match;
   allMatches: Match[];
   teams: Team[];
+  sectionFocus?: 'MATCH' | 'ODDS' | 'H2H';
 }
 
 const STAKES_OPTIONS: { value: MatchStakes; label: string }[] = [
@@ -45,10 +46,49 @@ const STAKES_OPTIONS: { value: MatchStakes; label: string }[] = [
   { value: 'DEAD_RUBBER', label: 'Dead Rubber / Rotation Risk' },
 ];
 
+// Screen 2 Style Split Horizontal Comparison Stat Row (#111214 black left vs #D6FA3B lime right)
+const ComparisonBarRow: React.FC<{
+  label: string;
+  leftDisplay: string | number;
+  rightDisplay: string | number;
+  leftNumeric: number;
+  rightNumeric: number;
+}> = ({ label, leftDisplay, rightDisplay, leftNumeric, rightNumeric }) => {
+  const total = Math.max(0.01, Math.abs(leftNumeric) + Math.abs(rightNumeric));
+  const leftSharePct = Math.max(8, Math.min(92, Math.round((Math.abs(leftNumeric) / total) * 100)));
+  const rightSharePct = Math.max(8, 100 - leftSharePct);
+
+  return (
+    <div className="grid grid-cols-[minmax(88px,1.1fr)_auto_minmax(80px,1.6fr)_auto] items-center gap-2.5 text-xs">
+      <span className="text-[11px] font-medium text-[#7A7F87] truncate">{label}</span>
+
+      <span className="font-mono text-xs font-extrabold text-[#111214] tabular-nums text-right min-w-[36px]">
+        {leftDisplay}
+      </span>
+
+      <div className="h-1.5 rounded-full bg-[#ECEEF2] overflow-hidden flex items-center gap-0.5">
+        <div
+          className="h-full rounded-l-full bg-[#111214] transition-all duration-300"
+          style={{ width: `${leftSharePct}%` }}
+        />
+        <div
+          className="h-full rounded-r-full bg-[#D6FA3B] transition-all duration-300"
+          style={{ width: `${rightSharePct}%` }}
+        />
+      </div>
+
+      <span className="font-mono text-xs font-extrabold text-[#111214] tabular-nums text-left min-w-[36px]">
+        {rightDisplay}
+      </span>
+    </div>
+  );
+};
+
 export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
   match,
   allMatches,
   teams,
+  sectionFocus = 'MATCH',
 }) => {
   const [override, setOverride] = useState<AnalystContextOverride>(() =>
     createDefaultContextOverride(match)
@@ -86,7 +126,6 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
       const effective = saved || baseOverride;
       setOverride(effective);
 
-      // Instant local calculation while querying server/FastAPI gateway
       setAnalysis(analyzeMatchThreePillars(match, allMatches, teams, effective));
 
       try {
@@ -204,164 +243,156 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
   const pC = displayed.pillarC;
 
   return (
-    <div className="space-y-5">
-      {/* Top Engine & Value Summary Bar */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
-        <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-3.5">
-          <span className="text-[#A1ADBD] block">Dixon-Coles xG</span>
-          <span className="font-sport text-lg font-extrabold text-white tabular-nums">
+    <div className="flex flex-col gap-4">
+      {/* Screen 2 Comparison Statistics Card (Shown immediately at top in Match view) */}
+      <section className={`bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-3.5 shadow-[0_6px_20px_rgba(17,18,20,0.03)] ${sectionFocus === 'ODDS' ? 'order-3' : 'order-1'}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+          <div className="flex items-center gap-2">
+            <Activity className="w-4 h-4 text-[#111214]" />
+            <h3 className="font-sport text-base font-extrabold text-[#111214]">
+              Statistics
+            </h3>
+          </div>
+          <span className="text-[11px] font-mono text-[#9CA3AF] tabular-nums">
+            {pA.matchesSampled} prior matches
+          </span>
+        </div>
+
+        <div className="space-y-3">
+          <ComparisonBarRow
+            label="Win Share"
+            leftDisplay={`${pC.homeWinProb}%`}
+            rightDisplay={`${pC.awayWinProb}%`}
+            leftNumeric={pC.homeWinProb}
+            rightNumeric={pC.awayWinProb}
+          />
+          <ComparisonBarRow
+            label="ELO Rating"
+            leftDisplay={pA.homeElo}
+            rightDisplay={pA.awayElo}
+            leftNumeric={pA.homeElo}
+            rightNumeric={pA.awayElo}
+          />
+          <ComparisonBarRow
+            label="Attack Strength"
+            leftDisplay={pA.homeAttack}
+            rightDisplay={pA.awayAttack}
+            leftNumeric={pA.homeAttack}
+            rightNumeric={pA.awayAttack}
+          />
+          <ComparisonBarRow
+            label="Defense Rating"
+            leftDisplay={pA.homeDefense}
+            rightDisplay={pA.awayDefense}
+            leftNumeric={pA.homeDefense}
+            rightNumeric={pA.awayDefense}
+          />
+          <ComparisonBarRow
+            label="Rolling 5 xG"
+            leftDisplay={pA.homeRollingXG5}
+            rightDisplay={pA.awayRollingXG5}
+            leftNumeric={pA.homeRollingXG5}
+            rightNumeric={pA.awayRollingXG5}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs pt-2">
+          <div className="bg-[#F6F7F9] border border-[#ECEEF2] rounded-xl p-3 flex items-center justify-between">
+            <span className="font-semibold text-[#111214]">{match.homeTeam} G - xG (5gm)</span>
+            <span
+              className={`font-mono font-bold tabular-nums ${
+                pA.homeGoalsDelta5 >= 0.35
+                  ? 'text-[#D97706]'
+                  : pA.homeGoalsDelta5 <= -0.35
+                  ? 'text-[#16A34A]'
+                  : 'text-[#111214]'
+              }`}
+            >
+              {pA.homeGoalsDelta5 > 0 ? `+${pA.homeGoalsDelta5}` : pA.homeGoalsDelta5}
+            </span>
+          </div>
+
+          <div className="bg-[#F6F7F9] border border-[#ECEEF2] rounded-xl p-3 flex items-center justify-between">
+            <span className="font-semibold text-[#111214]">{match.awayTeam} G - xG (5gm)</span>
+            <span
+              className={`font-mono font-bold tabular-nums ${
+                pA.awayGoalsDelta5 >= 0.35
+                  ? 'text-[#D97706]'
+                  : pA.awayGoalsDelta5 <= -0.35
+                  ? 'text-[#16A34A]'
+                  : 'text-[#111214]'
+              }`}
+            >
+              {pA.awayGoalsDelta5 > 0 ? `+${pA.awayGoalsDelta5}` : pA.awayGoalsDelta5}
+            </span>
+          </div>
+        </div>
+      </section>
+
+      {/* Engine & Value Summary Strip */}
+      <div className={`grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs ${sectionFocus === 'ODDS' ? 'order-2' : 'order-2'}`}>
+        <div className="bg-white border border-[#ECEEF2] rounded-2xl p-3.5 shadow-xs">
+          <span className="text-[#7A7F87] block">Dixon-Coles xG</span>
+          <span className="font-sport text-lg font-extrabold text-[#111214] tabular-nums">
             {pC.expectedHomeGoals} – {pC.expectedAwayGoals}
           </span>
-          <span className="text-[11px] font-mono text-[#64748B] block tabular-nums">
+          <span className="text-[11px] font-mono text-[#9CA3AF] block tabular-nums">
             ρ = {displayed.rho}
           </span>
         </div>
 
-        <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-3.5">
-          <span className="text-[#A1ADBD] block">Best Market Edge</span>
+        <div className="bg-white border border-[#ECEEF2] rounded-2xl p-3.5 shadow-xs">
+          <span className="text-[#7A7F87] block">Best Market Edge</span>
           <span
             className={`font-sport text-lg font-extrabold tabular-nums ${
               pB.bestValueEdgePct >= 3
-                ? 'text-[#00B4F0]'
+                ? 'text-[#16A34A]'
                 : pB.bestValueEdgePct >= 0
-                ? 'text-white'
-                : 'text-rose-400'
+                ? 'text-[#111214]'
+                : 'text-[#EF4444]'
             }`}
           >
             {pB.bestValueEdgePct > 0 ? `+${pB.bestValueEdgePct}%` : `${pB.bestValueEdgePct}%`}
           </span>
-          <span className="text-[11px] font-mono text-[#A1ADBD] block">
+          <span className="text-[11px] font-mono text-[#9CA3AF] block">
             {pB.bestValueMarket.replace('_', ' ')}
           </span>
         </div>
 
-        <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-3.5">
-          <span className="text-[#A1ADBD] block">Confidence Tier</span>
-          <span className="font-sport text-sm font-extrabold text-[#00B4F0] block mt-0.5">
+        <div className="bg-white border border-[#ECEEF2] rounded-2xl p-3.5 shadow-xs">
+          <span className="text-[#7A7F87] block">Confidence Tier</span>
+          <span className="font-sport text-xs font-extrabold text-[#111214] bg-[#D6FA3B] inline-block px-2.5 py-0.5 rounded-full mt-1">
             {displayed.confidenceTier.replace('_', ' ')}
           </span>
-          <span className="text-[11px] font-mono text-[#A1ADBD] block">
+          <span className="text-[11px] font-mono text-[#9CA3AF] block mt-0.5">
             {analysis.engineSource === 'python-fastapi' ? 'FastAPI ML' : 'TS Parity Engine'}
           </span>
         </div>
 
-        <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-3.5">
-          <span className="text-[#A1ADBD] block">Rest Differential</span>
-          <span className="font-sport text-lg font-extrabold text-white tabular-nums">
+        <div className="bg-white border border-[#ECEEF2] rounded-2xl p-3.5 shadow-xs">
+          <span className="text-[#7A7F87] block">Rest Differential</span>
+          <span className="font-sport text-lg font-extrabold text-[#111214] tabular-nums">
             {pB.homeRestDays}d vs {pB.awayRestDays}d
           </span>
-          <span className="text-[11px] font-mono text-[#A1ADBD] block">
+          <span className="text-[11px] font-mono text-[#9CA3AF] block">
             {pB.stakes.replace('_', ' ')}
           </span>
         </div>
       </div>
 
-      {/* PILLAR A: Historical Underlying Quality & xG Regression */}
-      <section className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-4 sm:p-5 space-y-3.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D3D] pb-2.5">
-          <div className="flex items-center gap-2">
-            <Activity className="w-4 h-4 text-[#00B4F0]" />
-            <h3 className="font-sport text-sm font-bold text-white">
-              Pillar A · Underlying Quality, Home/Away Splits &amp; xG Regression
-            </h3>
-          </div>
-          <span className="text-[11px] font-mono text-[#A1ADBD] tabular-nums">
-            {pA.matchesSampled} prior matches sampled
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          {/* Home Team Split */}
-          <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-xl p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-sport font-bold text-white">{match.homeTeam} (Home)</span>
-              <span className="font-mono text-[#00B4F0] font-bold tabular-nums">
-                Elo {pA.homeElo}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 font-mono tabular-nums text-[11px]">
-              <div>
-                <span className="text-[#64748B] block">Home Att/Def</span>
-                <span className="text-white font-bold">
-                  {pA.homeAttack} / {pA.homeDefense}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#64748B] block">Rolling 5 xG</span>
-                <span className="text-white font-bold">
-                  {pA.homeRollingXG5} / {pA.homeRollingXGA5}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#64748B] block">G - xG (5gm)</span>
-                <span
-                  className={`font-bold ${
-                    pA.homeGoalsDelta5 >= 0.35
-                      ? 'text-amber-300'
-                      : pA.homeGoalsDelta5 <= -0.35
-                      ? 'text-[#00B4F0]'
-                      : 'text-white'
-                  }`}
-                >
-                  {pA.homeGoalsDelta5 > 0 ? `+${pA.homeGoalsDelta5}` : pA.homeGoalsDelta5}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Away Team Split */}
-          <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-xl p-3.5 space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="font-sport font-bold text-white">{match.awayTeam} (Away)</span>
-              <span className="font-mono text-[#00B4F0] font-bold tabular-nums">
-                Elo {pA.awayElo}
-              </span>
-            </div>
-            <div className="grid grid-cols-3 gap-2 font-mono tabular-nums text-[11px]">
-              <div>
-                <span className="text-[#64748B] block">Away Att/Def</span>
-                <span className="text-white font-bold">
-                  {pA.awayAttack} / {pA.awayDefense}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#64748B] block">Rolling 5 xG</span>
-                <span className="text-white font-bold">
-                  {pA.awayRollingXG5} / {pA.awayRollingXGA5}
-                </span>
-              </div>
-              <div>
-                <span className="text-[#64748B] block">G - xG (5gm)</span>
-                <span
-                  className={`font-bold ${
-                    pA.awayGoalsDelta5 >= 0.35
-                      ? 'text-amber-300'
-                      : pA.awayGoalsDelta5 <= -0.35
-                      ? 'text-[#00B4F0]'
-                      : 'text-white'
-                  }`}
-                >
-                  {pA.awayGoalsDelta5 > 0 ? `+${pA.awayGoalsDelta5}` : pA.awayGoalsDelta5}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
       {/* PILLAR B: Pre-Match Context Editor & Market Value Edge */}
-      <section className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#1E2D3D] pb-2.5">
+      <section className={`bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-4 shadow-[0_6px_20px_rgba(17,18,20,0.03)] ${sectionFocus === 'ODDS' ? 'order-1' : 'order-3'}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#F0F1F4] pb-2.5">
           <div className="flex items-center gap-2">
-            <Sliders className="w-4 h-4 text-[#00B4F0]" />
-            <h3 className="font-sport text-sm font-bold text-white">
+            <Sliders className="w-4 h-4 text-[#111214]" />
+            <h3 className="font-sport text-base font-extrabold text-[#111214]">
               Pillar B · Pre-Match Context Overrides &amp; Market Value Edge
             </h3>
           </div>
           <button
             type="button"
             onClick={handleResetContext}
-            className="text-[11px] font-semibold text-[#A1ADBD] hover:text-white flex items-center gap-1 cursor-pointer"
+            className="text-[11px] font-semibold text-[#7A7F87] hover:text-[#111214] flex items-center gap-1 cursor-pointer"
           >
             <RotateCcw className="w-3 h-3" />
             <span>Reset Defaults</span>
@@ -395,27 +426,27 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
           ].map(row => (
             <div
               key={row.label}
-              className="bg-[#0E1A24] border border-[#1E2D3D] rounded-xl p-3 space-y-1"
+              className="bg-[#F7F8FA] border border-[#EAECEF] rounded-xl p-3 space-y-1"
             >
-              <div className="flex items-center justify-between text-[#A1ADBD] text-[11px]">
+              <div className="flex items-center justify-between text-[#7A7F87] text-[11px]">
                 <span>{row.label}</span>
                 <span>@{(Number.isFinite(row.odds) ? row.odds : 1.9).toFixed(2)}</span>
               </div>
               <div className="flex items-baseline justify-between">
-                <span className="text-white font-bold">{row.model}%</span>
+                <span className="text-[#111214] font-extrabold">{row.model}%</span>
                 <span
                   className={`text-[11px] font-extrabold ${
                     row.edge >= 3
-                      ? 'text-[#00B4F0]'
+                      ? 'text-[#16A34A]'
                       : row.edge <= -3
-                      ? 'text-rose-400'
-                      : 'text-[#A1ADBD]'
+                      ? 'text-[#EF4444]'
+                      : 'text-[#7A7F87]'
                   }`}
                 >
                   {row.edge > 0 ? `+${row.edge}%` : `${row.edge}%`} EV
                 </span>
               </div>
-              <div className="text-[10px] text-[#64748B]">Market implied {row.implied}%</div>
+              <div className="text-[10px] text-[#9CA3AF]">Market implied {row.implied}%</div>
             </div>
           ))}
         </div>
@@ -423,7 +454,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
         {/* Interactive Rest, Travel, Stakes & Opening Line Controls */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="space-y-1">
-            <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+            <label className="text-[11px] text-[#7A7F87] font-semibold block">
               Home Rest Days
             </label>
             <input
@@ -437,12 +468,12 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                   homeRestDays: e.target.value ? parseInt(e.target.value, 10) : null,
                 }))
               }
-              className="w-full px-3 py-2 rounded-xl bg-[#0E1A24] border border-[#1E2D3D] text-white font-mono text-xs focus:outline-none focus:border-white"
+              className="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] font-mono text-xs focus:outline-none focus:border-[#111214]"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+            <label className="text-[11px] text-[#7A7F87] font-semibold block">
               Away Rest Days
             </label>
             <input
@@ -456,12 +487,12 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                   awayRestDays: e.target.value ? parseInt(e.target.value, 10) : null,
                 }))
               }
-              className="w-full px-3 py-2 rounded-xl bg-[#0E1A24] border border-[#1E2D3D] text-white font-mono text-xs focus:outline-none focus:border-white"
+              className="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] font-mono text-xs focus:outline-none focus:border-[#111214]"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+            <label className="text-[11px] text-[#7A7F87] font-semibold block">
               Match Stakes
             </label>
             <select
@@ -472,7 +503,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                   stakes: e.target.value as MatchStakes,
                 }))
               }
-              className="w-full px-3 py-2 rounded-xl bg-[#0E1A24] border border-[#1E2D3D] text-white text-xs focus:outline-none focus:border-white"
+              className="w-full px-3 py-2 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] text-xs focus:outline-none focus:border-[#111214]"
             >
               {STAKES_OPTIONS.map(opt => (
                 <option key={opt.value} value={opt.value}>
@@ -485,8 +516,8 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
 
         {/* Positional Key Lineup / Injury Toggles */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-          <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-xl p-3 space-y-2">
-            <span className="text-[11px] font-bold text-white block">
+          <div className="bg-[#F7F8FA] border border-[#EAECEF] rounded-xl p-3 space-y-2">
+            <span className="text-[11px] font-bold text-[#111214] block">
               {match.homeTeam} Key Absences
             </span>
             <div className="grid grid-cols-2 gap-1.5">
@@ -508,8 +539,8 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                     }
                     className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold text-left cursor-pointer transition-colors ${
                       active
-                        ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                        : 'bg-[#0E1A24] border-[#1E2D3D] text-[#A1ADBD] hover:text-white'
+                        ? 'bg-[#EF4444] border-[#EF4444] text-white'
+                        : 'bg-white border-[#EAECEF] text-[#7A7F87] hover:text-[#111214]'
                     }`}
                   >
                     {active ? 'OUT · ' : ''}
@@ -520,8 +551,8 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
             </div>
           </div>
 
-          <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-xl p-3 space-y-2">
-            <span className="text-[11px] font-bold text-white block">
+          <div className="bg-[#F7F8FA] border border-[#EAECEF] rounded-xl p-3 space-y-2">
+            <span className="text-[11px] font-bold text-[#111214] block">
               {match.awayTeam} Key Absences
             </span>
             <div className="grid grid-cols-2 gap-1.5">
@@ -543,8 +574,8 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                     }
                     className={`px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold text-left cursor-pointer transition-colors ${
                       active
-                        ? 'bg-amber-400/20 border-amber-400 text-amber-200'
-                        : 'bg-[#0E1A24] border-[#1E2D3D] text-[#A1ADBD] hover:text-white'
+                        ? 'bg-[#EF4444] border-[#EF4444] text-white'
+                        : 'bg-white border-[#EAECEF] text-[#7A7F87] hover:text-[#111214]'
                     }`}
                   >
                     {active ? 'OUT · ' : ''}
@@ -559,9 +590,9 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
         {/* Travel Fatigue & Opening Line Movement */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div className="space-y-1">
-            <div className="flex justify-between text-[11px] text-[#A1ADBD]">
+            <div className="flex justify-between text-[11px] text-[#7A7F87]">
               <span>Away Travel Fatigue</span>
-              <span className="font-mono text-[#00B4F0] font-bold tabular-nums">
+              <span className="font-mono text-[#111214] font-bold tabular-nums">
                 {Math.round(override.awayTravelFatigue * 100)}%
               </span>
             </div>
@@ -577,12 +608,12 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                   awayTravelFatigue: parseFloat(e.target.value),
                 }))
               }
-              className="w-full accent-[#00B4F0] cursor-pointer"
+              className="w-full accent-[#111214] cursor-pointer"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+            <label className="text-[11px] text-[#7A7F87] font-semibold block">
               Opening Home Odds (Line Move)
             </label>
             <input
@@ -597,12 +628,12 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                 }))
               }
               placeholder={`Current @${(Number.isFinite(match.odds?.home) ? match.odds.home : 2.1).toFixed(2)}`}
-              className="w-full px-3 py-1.5 rounded-xl bg-[#0E1A24] border border-[#1E2D3D] text-white font-mono text-xs focus:outline-none focus:border-white"
+              className="w-full px-3 py-1.5 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] font-mono text-xs focus:outline-none focus:border-[#111214]"
             />
           </div>
 
           <div className="space-y-1">
-            <label className="text-[11px] text-[#A1ADBD] font-semibold block">
+            <label className="text-[11px] text-[#7A7F87] font-semibold block">
               Analyst Note
             </label>
             <input
@@ -613,14 +644,14 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
                 updateOverride(prev => ({ ...prev, analystNote: e.target.value }))
               }
               placeholder="e.g. Heavy rain or confirmed rotation..."
-              className="w-full px-3 py-1.5 rounded-xl bg-[#0E1A24] border border-[#1E2D3D] text-white text-xs focus:outline-none focus:border-white"
+              className="w-full px-3 py-1.5 rounded-xl bg-[#F4F5F7] border border-[#EAECEF] text-[#111214] text-xs focus:outline-none focus:border-[#111214]"
             />
           </div>
         </div>
 
         {/* Active Context Signals + Save Action */}
-        <div className="flex flex-wrap items-center justify-between gap-3 pt-1 border-t border-[#1E2D3D]">
-          <div className="text-[11px] text-[#E2E8F0] flex-1 min-w-[200px]">
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-[#F0F1F4]">
+          <div className="text-[11px] text-[#7A7F87] flex-1 min-w-[200px]">
             {pB.keyFactors.length > 0
               ? pB.keyFactors.join(' · ')
               : 'Standard baseline context active.'}
@@ -628,7 +659,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
 
           <div className="flex items-center gap-2.5 shrink-0">
             {saveNotice && (
-              <span className="text-[11px] text-[#00B4F0] font-semibold flex items-center gap-1">
+              <span className="text-[11px] text-[#16A34A] font-semibold flex items-center gap-1">
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 {saveNotice}
               </span>
@@ -637,7 +668,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               type="button"
               disabled={isRecalculating}
               onClick={handleRecalculateAndSave}
-              className="flat-press px-4 py-2 rounded-full bg-[#00B4F0] hover:bg-[#00B4F0] text-[#05080B] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              className="flat-press px-4 py-2 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] text-xs font-extrabold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
             >
               <Save className="w-3.5 h-3.5" />
               <span>{isRecalculating ? 'Saving...' : 'Recalculate & Save Context'}</span>
@@ -647,11 +678,11 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
       </section>
 
       {/* PILLAR C: Dixon-Coles Scorelines + Server-Side Gemini Analyst Brief */}
-      <section className="bg-[#0E1A24] border border-[#1E2D3D] rounded-2xl p-4 sm:p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#1E2D3D] pb-2.5">
+      <section className="bg-white border border-[#EAECEF] rounded-[24px] p-4 sm:p-5 space-y-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0F1F4] pb-2.5">
           <div className="flex items-center gap-2">
-            <TrendingUp className="w-4 h-4 text-[#00B4F0]" />
-            <h3 className="font-sport text-sm font-bold text-white">
+            <TrendingUp className="w-4 h-4 text-[#111214]" />
+            <h3 className="font-sport text-base font-extrabold text-[#111214]">
               Pillar C · Dixon-Coles Scorelines &amp; Gemini Analyst Brief
             </h3>
           </div>
@@ -660,7 +691,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
             type="button"
             disabled={isGeneratingBrief}
             onClick={handleGenerateBrief}
-            className="flat-press px-4 py-2 rounded-full bg-[#0E1A24] hover:bg-[#00B4F0] hover:text-[#05080B] text-[#00B4F0] border border-white/50 text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
+            className="flat-press px-4 py-2 rounded-full bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60 transition-colors"
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>
@@ -669,25 +700,27 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
           </button>
         </div>
 
-        {/* Top Dixon-Coles Exact Scorelines & Goal Lines */}
+        {/* Top Dixon-Coles Exact Scorelines */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-mono tabular-nums">
           {pC.topScores.map((sc, idx) => (
             <div
               key={sc.score}
               className={`rounded-xl p-2.5 border text-center ${
                 idx === 0
-                  ? 'bg-[#00B4F0]/15 border-white text-white'
-                  : 'bg-[#0E1A24] border-[#1E2D3D] text-[#E2E8F0]'
+                  ? 'bg-[#D6FA3B] border-[#111214] text-[#111214]'
+                  : 'bg-[#F7F8FA] border-[#EAECEF] text-[#111214]'
               }`}
             >
               <span className="font-sport text-base font-extrabold block">{sc.score}</span>
-              <span className="text-[11px] text-[#00B4F0] font-bold">{sc.prob}%</span>
+              <span className={`text-[11px] font-bold ${idx === 0 ? 'text-[#111214]' : 'text-[#7A7F87]'}`}>
+                {sc.prob}%
+              </span>
             </div>
           ))}
         </div>
 
         {isGeneratingBrief && (
-          <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-xl p-4 space-y-2.5">
+          <div className="bg-[#F7F8FA] border border-[#EAECEF] rounded-xl p-4 space-y-2.5">
             <SkeletonBlock className="w-64 h-4 rounded-full" />
             <SkeletonBlock className="w-full h-3.5 rounded-full" />
             <SkeletonBlock className="w-5/6 h-3.5 rounded-full" />
@@ -695,28 +728,28 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
         )}
 
         {briefError && (
-          <div className="bg-rose-950/40 border border-rose-500/40 rounded-xl p-3 text-xs text-rose-300 flex items-center gap-2">
+          <div className="bg-rose-50 border border-[#EF4444]/30 rounded-xl p-3 text-xs text-[#EF4444] flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
             <span>{briefError}</span>
           </div>
         )}
 
         {brief && !isGeneratingBrief && (
-          <div className="bg-[#0E1A24] border border-[#1E2D3D] rounded-xl p-4 space-y-3">
+          <div className="bg-[#F7F8FA] border border-[#EAECEF] rounded-xl p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="font-sport text-base font-bold text-white">{brief.headline}</h4>
-              <span className="px-3 py-1 rounded-full bg-[#00B4F0] text-[#05080B] font-mono text-[11px] font-extrabold">
+              <h4 className="font-sport text-base font-extrabold text-[#111214]">{brief.headline}</h4>
+              <span className="px-3 py-1 rounded-full bg-[#D6FA3B] text-[#111214] font-mono text-[11px] font-extrabold">
                 {brief.verdict.replace('_', ' ')} · {brief.recommendedMarket}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-[#00B4F0] block">Key Drivers</span>
-                <ul className="space-y-1 text-[#E2E8F0]">
+                <span className="text-[11px] font-bold text-[#16A34A] block">Key Drivers</span>
+                <ul className="space-y-1 text-[#111214]">
                   {brief.keyDrivers.map((d, i) => (
                     <li key={i} className="flex items-start gap-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-[#00B4F0] shrink-0 mt-0.5" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-[#16A34A] shrink-0 mt-0.5" />
                       <span>{d}</span>
                     </li>
                   ))}
@@ -724,11 +757,11 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-amber-300 block">Risk Warnings</span>
-                <ul className="space-y-1 text-[#E2E8F0]">
+                <span className="text-[11px] font-bold text-[#D97706] block">Risk Warnings</span>
+                <ul className="space-y-1 text-[#111214]">
                   {brief.riskWarnings.map((w, i) => (
                     <li key={i} className="flex items-start gap-1.5">
-                      <ShieldAlert className="w-3.5 h-3.5 text-amber-300 shrink-0 mt-0.5" />
+                      <ShieldAlert className="w-3.5 h-3.5 text-[#D97706] shrink-0 mt-0.5" />
                       <span>{w}</span>
                     </li>
                   ))}
@@ -737,22 +770,22 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
             </div>
 
             {brief.groundingSummary && (
-              <div className="pt-2.5 border-t border-[#1E2D3D] space-y-1.5 text-xs">
-                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#00B4F0]">
+              <div className="pt-2.5 border-t border-[#EAECEF] space-y-1.5 text-xs">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#111214]">
                   <Globe className="w-3.5 h-3.5" />
                   <span>Live Search Grounding</span>
                 </div>
-                <p className="text-[#E2E8F0] leading-relaxed">{brief.groundingSummary}</p>
+                <p className="text-[#4B5563] leading-relaxed">{brief.groundingSummary}</p>
                 {brief.sources && brief.sources.length > 0 && (
                   <div className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-1 text-[10px]">
-                    <span className="text-[#64748B] font-mono uppercase">Sources:</span>
+                    <span className="text-[#7A7F87] font-mono uppercase">Sources:</span>
                     {brief.sources.slice(0, 4).map((src, idx) => (
                       <a
                         key={idx}
                         href={src.uri}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[#00B4F0] hover:underline truncate max-w-[200px]"
+                        className="inline-flex items-center gap-1 text-[#111214] font-semibold hover:underline truncate max-w-[200px]"
                       >
                         <span className="truncate">{src.title}</span>
                         <ExternalLink className="w-2.5 h-2.5 shrink-0" />
