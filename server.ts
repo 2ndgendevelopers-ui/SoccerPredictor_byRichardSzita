@@ -5,8 +5,8 @@ import fs from 'fs';
 import os from 'os';
 import { fileURLToPath } from 'url';
 import serverless from 'serverless-http';
-import matchesStatic from './src/data/matches.json';
-import teamsStatic from './src/data/teams.json';
+import matchesStatic from './src/data/matches.json' with { type: 'json' };
+import teamsStatic from './src/data/teams.json' with { type: 'json' };
 import { simulateMatch, runBacktest } from './src/utils/predictionEngine.ts';
 import {
   analyzeMatchThreePillars,
