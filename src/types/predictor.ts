@@ -56,6 +56,19 @@ export interface Match {
     awayDefense?: number;
     stakes?: MatchStakes;
   };
+  previousMeetings?: PreviousMeeting[];
+}
+
+export interface PreviousMeeting {
+  id: string;
+  date: string;
+  league: string;
+  homeTeam: string;
+  awayTeam: string;
+  homeGoals: number;
+  awayGoals: number;
+  score: string;
+  season?: string;
 }
 
 export type MatchStakes =
@@ -616,4 +629,23 @@ export interface StakingDay {
   rolloverBalance: number;
   linkedMatchId?: string;
   note?: string;
+}
+
+export type SlipAdvisorRiskStyle = 'SAFE' | 'BALANCED' | 'VALUE';
+
+export interface SlipAdvisorSuggestion {
+  matchId: string;
+  market: SlipMarket;
+  role: 'Anchor Lock' | 'Smart Pair' | 'Value Boost' | 'Safer Alternative';
+  why: string;
+  caution?: string;
+  leg: SlipLeg;
+  lastMeeting?: PreviousMeeting | null;
+}
+
+export interface SlipAdvisorResponse {
+  headline: string;
+  advisorNotes: string[];
+  teamTypesTip: string;
+  suggestions: SlipAdvisorSuggestion[];
 }

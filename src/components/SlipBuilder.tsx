@@ -15,8 +15,22 @@ import {
   Check,
   BookmarkPlus,
   ScanSearch,
+  Wand2,
+  Lightbulb,
+  History,
+  AlertCircle,
+  Loader2,
+  Plus,
 } from 'lucide-react';
-import type { Match, SlipLeg, SlipMarket, SavedSlip, StarredPickInput } from '../types/predictor';
+import type {
+  Match,
+  SlipLeg,
+  SlipMarket,
+  SavedSlip,
+  StarredPickInput,
+  SlipAdvisorResponse,
+  SlipAdvisorRiskStyle,
+} from '../types/predictor';
 import {
   computeMatchMarkets,
   buildLegFromMatch,
@@ -29,6 +43,7 @@ import {
   getForwardDateWindow,
   getTodayIsoDate,
 } from '../utils/trackerEngine';
+import { formatShortMatchDate } from '../utils/h2hUtils';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 
 interface SlipBuilderProps {
@@ -106,6 +121,14 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
 
   const [copiedList, setCopiedList] = useState<boolean>(false);
   const [saveNotice, setSaveNotice] = useState<string | null>(null);
+
+  // Gemini Slip Suggestions & Team Advisor state
+  const [advisorPrompt, setAdvisorPrompt] = useState<string>('');
+  const [selectedAdvisorTeams, setSelectedAdvisorTeams] = useState<string[]>([]);
+  const [advisorRiskStyle, setAdvisorRiskStyle] = useState<SlipAdvisorRiskStyle>('SAFE');
+  const [isSuggesting, setIsSuggesting] = useState<boolean>(false);
+  const [advisorError, setAdvisorError] = useState<string | null>(null);
+  const [advisorResult, setAdvisorResult] = useState<SlipAdvisorResponse | null>(null);
 
   const [savedSlips, setSavedSlips] = useState<SavedSlip[]>(() => {
     try {
@@ -297,6 +320,89 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
     [matches]
   );
 
+  const quickPickTeams = useMemo(() => {
+    const upcoming = matches.filter(m => m.status === 'UPCOMING');
+    const pool = upcoming.length > 0 ? upcoming : matches;
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const m of pool) {
+      for (const team of [m.homeTeam, m.awayTeam]) {
+        if (!seen.has(team)) {
+          seen.add(team);
+          list.push(team);
+          if (list.length >= 16) return list;
+        }
+      }
+    }
+    return list;
+  }, [matches]);
+
+  const toggleAdvisorTeam = (team: string) => {
+    setSelectedAdvisorTeams(prev =>
+      prev.includes(team) ? prev.filter(t => t !== team) : [...prev, team].slice(0, 6)
+    );
+  };
+
+  const handleRequestSuggestions = async (overrideGoal?: string) => {
+    const goalText = (overrideGoal ?? advisorPrompt).trim() ||
+      (selectedAdvisorTeams.length > 0
+        ? `Advise which legs to play for ${selectedAdvisorTeams.join(', ')} and what safe teams pair well on a single slip.`
+        : 'Suggest the best teams and safest market legs to combine on a single bet slip.');
+
+    setIsSuggesting(true);
+    setAdvisorError(null);
+    try {
+      const res = await fetch('/api/bet-slip/suggest', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          goal: goalText,
+          preferredTeams: selectedAdvisorTeams,
+          riskStyle: advisorRiskStyle,
+          desiredCount: Math.max(3, Math.min(6, legCount)),
+          currentLegMatchIds: slipLegs.map(l => l.matchId),
+          currentLegsSummary: slipLegs.map(l => ({
+            matchId: l.matchId,
+            homeTeam: l.homeTeam,
+            awayTeam: l.awayTeam,
+            market: l.market,
+            label: l.label,
+            odds: l.odds,
+            modelProb: l.modelProb,
+          })),
+        }),
+      });
+      const raw = await res.text();
+      let data: unknown = null;
+      try {
+        data = raw ? JSON.parse(raw) : null;
+      } catch {
+        data = null;
+      }
+      if (!res.ok || !data || typeof data !== 'object') {
+        const errMsg = (data as { error?: string } | null)?.error || `Unable to get suggestions (HTTP ${res.status}).`;
+        throw new Error(errMsg);
+      }
+      setAdvisorResult(data as SlipAdvisorResponse);
+    } catch (err: unknown) {
+      setAdvisorError(
+        err instanceof Error ? err.message : 'Unable to reach AI suggestion advisor.'
+      );
+    } finally {
+      setIsSuggesting(false);
+    }
+  };
+
+  const handleAddAllSuggestions = () => {
+    if (!advisorResult || advisorResult.suggestions.length === 0) return;
+    const byMatch = new Map<string, SlipLeg>();
+    slipLegs.forEach(l => byMatch.set(l.matchId, l));
+    advisorResult.suggestions.forEach(s => byMatch.set(s.matchId, s.leg));
+    onReplaceSlip(Array.from(byMatch.values()));
+    setSaveNotice(`Added ${advisorResult.suggestions.length} suggested picks to your list!`);
+    setTimeout(() => setSaveNotice(null), 3000);
+  };
+
   const filteredMatches = useMemo(() => {
     return matches.filter(m => {
       if (selectedLeague !== 'ALL' && m.league !== selectedLeague) return false;
@@ -357,6 +463,286 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
 
   return (
     <div className="space-y-6 animate-flat-reveal">
+      {/* Gemini AI Slip Suggestions & Team Advisor */}
+      <section className="rounded-[28px] bg-[#111214] text-white border border-[#23252A] p-5 sm:p-6 space-y-4 shadow-[0_12px_32px_rgba(17,18,20,0.12)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D6FA3B] text-[#111214] text-[11px] font-extrabold uppercase tracking-wider">
+              <Wand2 className="w-3.5 h-3.5" />
+              AI Slip Suggestions &amp; Team Advisor
+            </div>
+            <h2 className="font-sport text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+              Ask Which Teams &amp; Legs Fit One Bet Slip
+            </h2>
+            <p className="text-xs text-[#A1A7B3] max-w-2xl">
+              Pick teams you want to include or describe your goal — Gemini advises which markets (1X, Over 1.5, BTTS, or Win) pair safely together on a single slip.
+            </p>
+          </div>
+
+          <div className="bg-[#1C1E22] p-1 rounded-full inline-flex items-center gap-1 self-start lg:self-auto shrink-0 border border-white/10">
+            {(
+              [
+                { id: 'SAFE', label: 'Safe Locks' },
+                { id: 'BALANCED', label: 'Balanced' },
+                { id: 'VALUE', label: 'Value Boost' },
+              ] as const
+            ).map(mode => (
+              <button
+                key={mode.id}
+                type="button"
+                onClick={() => setAdvisorRiskStyle(mode.id)}
+                className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-all ${
+                  advisorRiskStyle === mode.id
+                    ? 'bg-[#D6FA3B] text-[#111214]'
+                    : 'text-[#A1A7B3] hover:text-white'
+                }`}
+              >
+                {mode.label}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Prompt Input + Suggest Button */}
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          <input
+            type="text"
+            value={advisorPrompt}
+            onChange={e => setAdvisorPrompt(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !isSuggesting) {
+                void handleRequestSuggestions();
+              }
+            }}
+            placeholder="e.g. I want Arsenal and Liverpool on one slip — what legs are safest to add?"
+            className="flex-1 bg-[#1C1E22] border border-white/15 focus:border-[#D6FA3B] rounded-2xl px-4 py-3 text-xs sm:text-sm text-white placeholder-[#7A7F87] focus:outline-none"
+          />
+          <button
+            type="button"
+            disabled={isSuggesting}
+            onClick={() => void handleRequestSuggestions()}
+            className="flat-press min-h-[44px] px-5 py-3 rounded-2xl bg-[#D6FA3B] hover:bg-[#C8EE2B] disabled:opacity-60 text-[#111214] font-sport text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
+          >
+            {isSuggesting ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>Advising...</span>
+              </>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4" />
+                <span>Suggest Slip Legs</span>
+              </>
+            )}
+          </button>
+        </div>
+
+        {/* Quick Preset Goals + Tap-to-Select Upcoming Teams */}
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {[
+              { label: 'Safe 4-Leg Slip', goal: 'Build me a safe 4-leg slip with the highest floor.' },
+              { label: 'Best Goal Picks', goal: 'Suggest the best Over 1.5 and Over 2.5 goal legs to combine.' },
+              {
+                label: slipLegs.length > 0 ? 'Add To My Current Slip' : 'Home Banker Pairs',
+                goal:
+                  slipLegs.length > 0
+                    ? 'Review my current slip legs and suggest complementary safe legs to add next.'
+                    : 'Advise which strong home teams make reliable Double Chance 1X or Home Win legs together.',
+              },
+              { label: 'Teams to Avoid Today', goal: 'Warn me which upcoming favorites look risky and suggest safer alternatives instead.' },
+            ].map(preset => (
+              <button
+                key={preset.label}
+                type="button"
+                disabled={isSuggesting}
+                onClick={() => {
+                  setAdvisorPrompt(preset.goal);
+                  void handleRequestSuggestions(preset.goal);
+                }}
+                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer transition-colors"
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+
+          {quickPickTeams.length > 0 && (
+            <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1">
+              <span className="text-[11px] font-bold text-[#9CA3AF] shrink-0 mr-1">
+                Include teams:
+              </span>
+              {quickPickTeams.map(team => {
+                const picked = selectedAdvisorTeams.includes(team);
+                return (
+                  <button
+                    key={team}
+                    type="button"
+                    onClick={() => toggleAdvisorTeam(team)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
+                      picked
+                        ? 'bg-[#D6FA3B] text-[#111214] border-[#D6FA3B]'
+                        : 'bg-[#1C1E22] text-[#D1D5DB] border-white/10 hover:border-white/30'
+                    }`}
+                  >
+                    {picked ? '✓ ' : '+ '}
+                    {team}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {advisorError && (
+          <div className="rounded-2xl bg-rose-500/15 border border-rose-400/30 px-4 py-3 text-xs text-rose-200 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-300" />
+            <span>{advisorError}</span>
+          </div>
+        )}
+
+        {advisorResult && (
+          <div className="bg-[#181A1F] border border-white/10 rounded-[22px] p-4 sm:p-5 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+              <div className="space-y-1.5">
+                <div className="text-sm sm:text-base font-sport font-extrabold text-[#D6FA3B]">
+                  {advisorResult.headline}
+                </div>
+                <div className="flex items-start gap-2 text-xs text-[#E5E7EB] leading-relaxed bg-white/5 border border-white/10 rounded-xl p-3">
+                  <Lightbulb className="w-4 h-4 text-[#D6FA3B] shrink-0 mt-0.5" />
+                  <span>{advisorResult.teamTypesTip}</span>
+                </div>
+              </div>
+
+              {advisorResult.suggestions.length > 0 && (
+                <button
+                  type="button"
+                  onClick={handleAddAllSuggestions}
+                  className="flat-press px-4 py-2 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add All ({advisorResult.suggestions.length})</span>
+                </button>
+              )}
+            </div>
+
+            {advisorResult.advisorNotes.length > 0 && (
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-[#CBD5E1]">
+                {advisorResult.advisorNotes.map((note, idx) => (
+                  <li key={idx} className="flex items-start gap-2 bg-white/[0.03] rounded-xl px-3 py-2 border border-white/5">
+                    <span className="text-[#D6FA3B] font-mono font-bold">•</span>
+                    <span>{note}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+
+            {advisorResult.suggestions.length > 0 && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                {advisorResult.suggestions.map(item => {
+                  const isInSlip = slipLegs.some(
+                    l => l.matchId === item.leg.matchId && l.market === item.leg.market
+                  );
+                  const isStarred = Boolean(
+                    starredPickIds?.has(getStarredPickId(item.leg.matchId, item.leg.market))
+                  );
+                  const matchedFix = matches.find(m => m.id === item.leg.matchId);
+                  const h2h = item.lastMeeting || matchedFix?.previousMeetings?.[0];
+
+                  return (
+                    <div
+                      key={`${item.matchId}_${item.market}`}
+                      className={`rounded-2xl p-3.5 border space-y-2.5 transition-all ${
+                        isInSlip
+                          ? 'bg-[#D6FA3B]/10 border-[#D6FA3B]'
+                          : 'bg-[#111214] border-white/10'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-2 py-0.5 rounded-full bg-white/10 text-[#D6FA3B] text-[10px] font-bold uppercase tracking-wider">
+                          {item.role}
+                        </span>
+                        <span className="text-[11px] font-mono text-[#9CA3AF]">
+                          {item.leg.league} · {item.leg.date}
+                        </span>
+                      </div>
+
+                      <div className="space-y-1">
+                        <div className="font-sport text-sm font-extrabold text-white">
+                          {item.leg.homeTeam} vs {item.leg.awayTeam}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#D6FA3B] text-[#111214] font-extrabold">
+                            {item.leg.label}
+                          </span>
+                          <span className="text-emerald-400 font-bold tabular-nums">
+                            {item.leg.modelProb}% · @{item.leg.odds.toFixed(2)}
+                          </span>
+                          {h2h && (
+                            <span className="text-[11px] text-[#9CA3AF] inline-flex items-center gap-1">
+                              <History className="w-3 h-3" />
+                              Last: {h2h.homeTeam} {h2h.homeGoals}-{h2h.awayGoals} {h2h.awayTeam}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <p className="text-xs text-[#D1D5DB] leading-relaxed">{item.why}</p>
+                      {item.caution && (
+                        <p className="text-[11px] text-amber-300/90 leading-snug">
+                          Note: {item.caution}
+                        </p>
+                      )}
+
+                      <div className="flex items-center justify-end gap-2 pt-1">
+                        {onToggleStarPick && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onToggleStarPick({
+                                ...item.leg,
+                                kickoffIso: matchedFix?.kickoffIso,
+                              })
+                            }
+                            aria-pressed={isStarred}
+                            title={isStarred ? 'Unstar prediction' : 'Star prediction'}
+                            className={`p-2 rounded-xl border cursor-pointer transition-colors ${
+                              isStarred
+                                ? 'bg-[#D6FA3B] border-[#D6FA3B] text-[#111214]'
+                                : 'bg-white/5 border-white/15 text-[#D1D5DB] hover:text-white'
+                            }`}
+                          >
+                            <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-[#111214]' : ''}`} />
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => onToggleLeg(item.leg)}
+                          className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition-colors inline-flex items-center gap-1 ${
+                            isInSlip
+                              ? 'bg-[#D6FA3B] text-[#111214]'
+                              : 'bg-white text-[#111214] hover:bg-[#D6FA3B]'
+                          }`}
+                        >
+                          {isInSlip ? (
+                            <>
+                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <span>In Slip</span>
+                            </>
+                          ) : (
+                            <span>+ Add Leg</span>
+                          )}
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
       {/* Lock Slip Engine Control Panel */}
       <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 sm:p-6 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -711,8 +1097,23 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                             </div>
                           </div>
 
-                          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F4F5F7] border border-[#EAECEF] text-xs font-bold text-[#111214] font-mono">
-                            <span>Pick: {leg.label}</span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F4F5F7] border border-[#EAECEF] text-xs font-bold text-[#111214] font-mono">
+                              <span>Pick: {leg.label}</span>
+                            </div>
+                            {(() => {
+                              const matchedFix = matches.find(m => m.id === leg.matchId);
+                              const lastH2H = matchedFix?.previousMeetings?.[0];
+                              if (!lastH2H) return null;
+                              return (
+                                <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white border border-[#EAECEF] text-[11px] font-mono text-[#7A7F87]">
+                                  <History className="w-3 h-3 text-[#111214]" />
+                                  <span>
+                                    Last: {lastH2H.homeTeam} <strong className="text-[#111214]">{lastH2H.homeGoals}-{lastH2H.awayGoals}</strong> {lastH2H.awayTeam} ({formatShortMatchDate(lastH2H.date)})
+                                  </span>
+                                </div>
+                              );
+                            })()}
                           </div>
 
                           {leg.reason && (

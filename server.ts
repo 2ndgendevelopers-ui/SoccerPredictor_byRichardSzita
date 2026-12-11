@@ -18,6 +18,11 @@ import { LEAGUE_DICT, getTeamMappings, addTeamMapping } from './src/services/soc
 import { soccerDataCache } from './src/services/soccerdata/cache.ts';
 import { syncSoccerData } from './src/services/soccerdata/pipeline.ts';
 import {
+  getH2HMapForMatches,
+  getMatchH2HAndRecent,
+} from './src/services/soccerdata/h2hService.ts';
+import { generateSlipSuggestionsWithGemini } from './src/services/slipSuggestionService.ts';
+import {
   TRACKER_MIN_DATE,
   createEmptyLedger,
   reconcileTrackerLedger,
@@ -187,6 +192,65 @@ app.post('/api/bet-slip/ground-context', async (req, res) => {
       return res.status(429).json({ error: 'Search grounding rate limit reached. Please wait a moment and try again.' });
     }
     return res.status(500).json({ error: 'Failed to fetch live search context for bet slip legs.' });
+  }
+});
+
+// Gemini AI Slip Advisor & Team/Leg Suggestions
+app.post('/api/bet-slip/suggest', async (req, res) => {
+  try {
+    const body = req.body as Record<string, unknown> | undefined;
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      return res.status(400).json({ error: 'Invalid request payload.' });
+    }
+    const h2hMap = await getH2HMapForMatches(activeMatches, activeMatches).catch(() => ({}));
+    const result = await generateSlipSuggestionsWithGemini(
+      {
+        goal: typeof body.goal === 'string' ? body.goal : undefined,
+        preferredTeams: Array.isArray(body.preferredTeams)
+          ? (body.preferredTeams as string[])
+          : undefined,
+        riskStyle:
+          body.riskStyle === 'SAFE' || body.riskStyle === 'BALANCED' || body.riskStyle === 'VALUE'
+            ? body.riskStyle
+            : 'SAFE',
+        currentLegMatchIds: Array.isArray(body.currentLegMatchIds)
+          ? (body.currentLegMatchIds as string[])
+          : undefined,
+        currentLegsSummary: Array.isArray(body.currentLegsSummary)
+          ? (body.currentLegsSummary as Array<{
+              matchId: string;
+              homeTeam: string;
+              awayTeam: string;
+              market: string;
+              label: string;
+              odds: number;
+              modelProb: number;
+            }>)
+          : undefined,
+        desiredCount: typeof body.desiredCount === 'number' ? body.desiredCount : undefined,
+      },
+      activeMatches,
+      h2hMap
+    );
+    return res.json(result);
+  } catch (error: unknown) {
+    const errObj = error as { statusCode?: number; status?: number; message?: string };
+    const status = getGeminiErrorStatus(error) ?? 500;
+    const safeStatus = status >= 400 && status < 600 ? status : 500;
+    const logFn = safeStatus === 429 || safeStatus === 503 ? console.warn : console.error;
+    logFn('Gemini slip suggestion failed:', errObj?.message || error);
+
+    if (safeStatus === 400 || safeStatus === 503) {
+      return res.status(safeStatus).json({
+        error: extractReadableGeminiError(error, 'Unable to generate slip suggestions right now.'),
+      });
+    }
+    if (safeStatus === 429) {
+      return res.status(429).json({
+        error: 'AI suggestion service is busy right now. Please wait a moment and try again.',
+      });
+    }
+    return res.status(500).json({ error: 'Failed to generate AI slip suggestions.' });
   }
 });
 
@@ -381,6 +445,40 @@ app.get('/api/matches', (req, res) => {
     offset: start,
     matches: filtered.slice(start, start + count),
   });
+});
+
+// Previous H2H scores map for active/upcoming fixtures across 24/25, 25/26, 26/27 seasons
+app.get('/api/matches/previous-scores', async (_req, res) => {
+  try {
+    const byMatchId = await getH2HMapForMatches(activeMatches, activeMatches);
+    if (Object.keys(byMatchId).length > 0) {
+      res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    } else {
+      res.setHeader('Cache-Control', 'no-store');
+    }
+    return res.json({ byMatchId });
+  } catch (error) {
+    console.warn('Failed to build previous scores map:', error);
+    return res.json({ byMatchId: {} });
+  }
+});
+
+// Detailed Head-to-Head + recent 5 form results for any fixture
+app.get('/api/matches/h2h', async (req, res) => {
+  try {
+    const home = typeof req.query.home === 'string' ? req.query.home.trim() : '';
+    const away = typeof req.query.away === 'string' ? req.query.away.trim() : '';
+    const league = typeof req.query.league === 'string' ? req.query.league.trim() : undefined;
+    if (!home || !away) {
+      return res.status(400).json({ error: 'Both home and away team names are required.' });
+    }
+    const result = await getMatchH2HAndRecent(home, away, league, activeMatches);
+    res.setHeader('Cache-Control', 'public, max-age=120, s-maxage=300, stale-while-revalidate=600');
+    return res.json(result);
+  } catch (error) {
+    console.warn('Failed to lookup match H2H:', error);
+    return res.json({ h2h: [], homeRecent: [], awayRecent: [] });
+  }
 });
 
 // Get active teams

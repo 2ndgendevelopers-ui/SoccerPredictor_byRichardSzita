@@ -1,9 +1,10 @@
 import React from 'react';
-import { Star } from 'lucide-react';
+import { Star, History } from 'lucide-react';
 import type { Match, StarredPickInput } from '../types/predictor';
 import { computeMatchMarkets } from '../utils/predictionEngine';
 import { buildPrimaryStarInputFromMatch, getStarredPickId } from '../utils/trackerEngine';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
+import { formatShortMatchDate } from '../utils/h2hUtils';
 import { ClubCrest } from './SportsVisuals';
 
 export function getCardStatusLabel(match: Match): 'Ongoing' | 'Finished' | 'Upcoming' {
@@ -251,6 +252,29 @@ export const EventMatchCard: React.FC<EventMatchCardProps> = ({
             </span>
           </div>
         )}
+
+        {/* Last Time They Met Score Line */}
+        {match.previousMeetings && match.previousMeetings.length > 0 && (() => {
+          const last = match.previousMeetings[0];
+          return (
+            <div className="pt-2 mt-1 border-t border-[#F0F1F4] flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px] text-[#7A7F87]">
+              <span className="inline-flex items-center gap-1 font-semibold text-[#7A7F87] shrink-0">
+                <History className="w-3 h-3 text-[#111214]" />
+                <span>Last time</span>
+              </span>
+              <span className="inline-flex flex-wrap items-center gap-1.5 font-medium text-[#111214]">
+                <span>{last.homeTeam}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-[#F6F7F9] border border-[#ECEEF2] font-mono font-extrabold tabular-nums text-[#111214]">
+                  {last.homeGoals} - {last.awayGoals}
+                </span>
+                <span>{last.awayTeam}</span>
+                <span className="text-[10px] font-mono text-[#9CA3AF]">
+                  · {formatShortMatchDate(last.date)}
+                </span>
+              </span>
+            </div>
+          );
+        })()}
       </div>
     </article>
   );

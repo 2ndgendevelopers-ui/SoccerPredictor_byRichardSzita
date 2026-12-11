@@ -12,6 +12,7 @@ import type {
   SlipLeg,
   TrackerLedger,
   PosterFixture,
+  PreviousMeeting,
   StarredPick,
   StarredPickInput,
 } from './types/predictor';
@@ -82,6 +83,7 @@ export default function App() {
   }, []);
 
   const [matches, setMatches] = useState<Match[]>([]);
+  const [previousScoresMap, setPreviousScoresMap] = useState<Record<string, PreviousMeeting[]>>({});
   const [teams, setTeams] = useState<Team[]>([]);
   const [posterFixtures, setPosterFixtures] = useState<PosterFixture[]>([]);
   const [lastSync, setLastSync] = useState<SoccerDataSyncResult | null>(null);
@@ -216,10 +218,19 @@ export default function App() {
     }
   }, [starredPicks]);
 
+  const matchesWithHistory = useMemo(() => {
+    const hasMap = Object.keys(previousScoresMap).length > 0;
+    if (!hasMap) return matches;
+    return matches.map(m => {
+      const prev = previousScoresMap[m.id];
+      return prev && prev.length > 0 ? { ...m, previousMeetings: prev } : m;
+    });
+  }, [matches, previousScoresMap]);
+
   // Exclude 2024 historical matches from frontend UI views while keeping full matches for ML engine
   const frontendMatches = useMemo(() => {
-    return matches.filter(m => !m.date || m.date >= '2025-01-01');
-  }, [matches]);
+    return matchesWithHistory.filter(m => !m.date || m.date >= '2025-01-01');
+  }, [matchesWithHistory]);
 
   const frontendMatchesRef = useRef<Match[]>(frontendMatches);
   useEffect(() => {
@@ -458,12 +469,26 @@ export default function App() {
     []
   );
 
+  const refreshPreviousScores = useCallback(async () => {
+    try {
+      const res = await fetchWithTimeout('/api/matches/previous-scores', { cache: 'no-store' }, 8000);
+      if (res.ok) {
+        const data = (await res.json()) as { byMatchId?: Record<string, PreviousMeeting[]> };
+        if (data?.byMatchId && typeof data.byMatchId === 'object') {
+          setPreviousScoresMap(data.byMatchId);
+        }
+      }
+    } catch {
+      // Non-fatal: modal still performs direct H2H lookup on demand
+    }
+  }, [fetchWithTimeout]);
+
   const refreshFromServer = useCallback(async (onlyActive = false) => {
     try {
       const todayStr = getTodayIsoDate();
       const matchesUrl = onlyActive
         ? '/api/matches?excludeFinished=true&limit=300'
-        : '/api/matches?limit=2500';
+        : '/api/matches?limit=3500';
 
       const [mRes, tRes, trkRes] = await Promise.all([
         fetchWithTimeout(matchesUrl, undefined, 7000),
@@ -491,11 +516,12 @@ export default function App() {
           mergeServerTrackerLedger(trkData, loadedMatches);
         }
       }
+      void refreshPreviousScores();
       return loadedMatches;
     } catch {
       return [];
     }
-  }, [fetchWithTimeout, mergeServerTrackerLedger]);
+  }, [fetchWithTimeout, mergeServerTrackerLedger, refreshPreviousScores]);
 
   const hasHydratedFullArchiveRef = useRef(false);
   const inFlightSyncRef = useRef<{ promise: Promise<void>; includeHistory: boolean } | null>(null);
@@ -550,6 +576,7 @@ export default function App() {
             } else if (nextMatches.length > 0) {
               setTrackerLedger(prev => reconcileTrackerLedger(prev, nextMatches));
             }
+            void refreshPreviousScores();
           }
         } catch {
           // Non-fatal: app stays functional with bundled archive & cached fixtures
@@ -848,7 +875,7 @@ export default function App() {
             (isMobile ? (
               <MobileMatchDashboard
                 matches={dashboardMatches}
-                allMatches={matches}
+                allMatches={matchesWithHistory}
                 teams={teams}
                 leagues={leagues}
                 posterFixtures={posterFixtures}
@@ -866,7 +893,7 @@ export default function App() {
             ) : (
               <MatchExplorer
                 matches={dashboardMatches}
-                allMatches={matches}
+                allMatches={matchesWithHistory}
                 teams={teams}
                 leagues={leagues}
                 posterFixtures={posterFixtures}
@@ -972,7 +999,7 @@ export default function App() {
         <Suspense fallback={null}>
           <MatchMarketsModal
             match={globalExpandedMatch}
-            allMatches={matches}
+            allMatches={matchesWithHistory}
             teams={teams}
             slipLegs={slipLegs}
             onToggleLeg={handleToggleLeg}

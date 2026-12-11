@@ -14,6 +14,7 @@ import {
 import type {
   Match,
   MarketCategory,
+  PreviousMeeting,
   SlipLeg,
   StarredPickInput,
   Team,
@@ -25,6 +26,12 @@ import {
 } from '../utils/predictionEngine';
 import { buildPrimaryStarInputFromMatch, getStarredPickId } from '../utils/trackerEngine';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
+import {
+  extractPreviousMeetings,
+  extractRecentTeamGames,
+  formatShortMatchDate,
+  normalizeTeamCompareKey,
+} from '../utils/h2hUtils';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 
 const AnalystBreakdownPanel = lazy(() =>
@@ -67,13 +74,45 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
   const [modalTab, setModalTab] = useState<ModalTab>('MATCH');
   const [category, setCategory] = useState<'ALL' | MarketCategory>('ALL');
   const [marketSearch, setMarketSearch] = useState<string>('');
+  const [serverH2H, setServerH2H] = useState<{
+    h2h: PreviousMeeting[];
+    homeRecent: PreviousMeeting[];
+    awayRecent: PreviousMeeting[];
+  } | null>(null);
+  const [isLoadingH2H, setIsLoadingH2H] = useState<boolean>(false);
 
   useEffect(() => {
     if (!match) return;
     setModalTab('MATCH');
     setCategory('ALL');
     setMarketSearch('');
+    setServerH2H(null);
   }, [match?.id]);
+
+  useEffect(() => {
+    if (!match) return;
+    let cancelled = false;
+    setIsLoadingH2H(true);
+    const url = `/api/matches/h2h?home=${encodeURIComponent(match.homeTeam)}&away=${encodeURIComponent(match.awayTeam)}&league=${encodeURIComponent(match.league)}`;
+    fetch(url)
+      .then(r => (r.ok ? r.json() : null))
+      .then(data => {
+        if (!cancelled && data && typeof data === 'object') {
+          setServerH2H({
+            h2h: Array.isArray(data.h2h) ? data.h2h : [],
+            homeRecent: Array.isArray(data.homeRecent) ? data.homeRecent : [],
+            awayRecent: Array.isArray(data.awayRecent) ? data.awayRecent : [],
+          });
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setIsLoadingH2H(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [match?.id, match?.homeTeam, match?.awayTeam, match?.league]);
 
   useEffect(() => {
     if (!match) return;
@@ -100,29 +139,44 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
   }, [match]);
 
   const recentTeamMatches = useMemo(() => {
-    if (!match) return { home: [] as Match[], away: [] as Match[], h2h: [] as Match[] };
-    const pool = allMatches.filter(m => m.id !== match.id && m.status === 'FINISHED');
-    const homeLower = match.homeTeam.toLowerCase();
-    const awayLower = match.awayTeam.toLowerCase();
+    if (!match) {
+      return {
+        home: [] as PreviousMeeting[],
+        away: [] as PreviousMeeting[],
+        h2h: [] as PreviousMeeting[],
+      };
+    }
 
-    const h2h = pool
-      .filter(m => {
-        const h = m.homeTeam.toLowerCase();
-        const a = m.awayTeam.toLowerCase();
-        return (h === homeLower && a === awayLower) || (h === awayLower && a === homeLower);
-      })
-      .slice(0, 5);
+    const extraH2H = [
+      ...(match.previousMeetings || []),
+      ...(serverH2H?.h2h || []),
+    ];
+    const h2h = extractPreviousMeetings(
+      match.homeTeam,
+      match.awayTeam,
+      allMatches,
+      extraH2H,
+      match.id,
+      match.status === 'FINISHED' ? match.date : undefined
+    ).slice(0, 8);
 
-    const home = pool
-      .filter(m => m.homeTeam.toLowerCase() === homeLower || m.awayTeam.toLowerCase() === homeLower)
-      .slice(0, 5);
-
-    const away = pool
-      .filter(m => m.homeTeam.toLowerCase() === awayLower || m.awayTeam.toLowerCase() === awayLower)
-      .slice(0, 5);
+    const home = extractRecentTeamGames(
+      match.homeTeam,
+      allMatches,
+      serverH2H?.homeRecent || [],
+      match.id,
+      6
+    );
+    const away = extractRecentTeamGames(
+      match.awayTeam,
+      allMatches,
+      serverH2H?.awayRecent || [],
+      match.id,
+      6
+    );
 
     return { home, away, h2h };
-  }, [match, allMatches]);
+  }, [match, allMatches, serverH2H]);
 
   const filteredGroups = useMemo(() => {
     const q = marketSearch.trim().toLowerCase();
@@ -363,72 +417,301 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
         {/* Scrollable Body */}
         <div className="flex-1 overflow-y-auto px-4 sm:px-6 pb-6 pt-2 space-y-4">
           {modalTab === 'MATCH' || modalTab === 'ODDS' ? (
-            <Suspense fallback={<div className="py-8 text-center text-xs text-[#7A7F87]">Loading statistics & 3-pillar breakdown...</div>}>
-              <AnalystBreakdownPanel
-                match={match}
-                allMatches={allMatches.length > 0 ? allMatches : [match]}
-                teams={teams}
-                sectionFocus={modalTab === 'ODDS' ? 'ODDS' : 'MATCH'}
-              />
-            </Suspense>
-          ) : modalTab === 'H2H' ? (
-            <div className="space-y-4">
-              <div className="bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-3 shadow-[0_6px_20px_rgba(17,18,20,0.03)]">
-                <h3 className="font-sport text-base font-extrabold text-[#111214]">
-                  Head-to-Head Archive ({recentTeamMatches.h2h.length})
-                </h3>
-                {recentTeamMatches.h2h.length === 0 ? (
-                  <p className="text-xs text-[#7A7F87]">
-                    No recent head-to-head fixtures found in the loaded archive.
-                  </p>
-                ) : (
-                  <div className="divide-y divide-[#F0F1F4]">
-                    {recentTeamMatches.h2h.map(item => (
-                      <div key={item.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                        <span className="font-mono text-[#7A7F87] shrink-0">{item.date}</span>
-                        <span className="font-semibold text-[#111214] truncate">
-                          {item.homeTeam} vs {item.awayTeam}
+            <>
+              {modalTab === 'MATCH' && recentTeamMatches.h2h.length > 0 && (() => {
+                const last = recentTeamMatches.h2h[0];
+                const winnerText =
+                  last.homeGoals === last.awayGoals
+                    ? 'Draw'
+                    : last.homeGoals > last.awayGoals
+                    ? `${last.homeTeam} Won`
+                    : `${last.awayTeam} Won`;
+
+                return (
+                  <section className="bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-3 shadow-[0_6px_20px_rgba(17,18,20,0.03)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="w-7 h-7 rounded-full bg-[#111214] text-[#D6FA3B] flex items-center justify-center shrink-0">
+                          <History className="w-3.5 h-3.5" />
                         </span>
-                        <span className="font-mono font-extrabold text-[#111214] bg-[#F6F7F9] px-2.5 py-1 rounded-full shrink-0">
-                          {item.realScore || '—'}
+                        <div>
+                          <h3 className="font-sport text-sm sm:text-base font-extrabold text-[#111214] leading-tight">
+                            Last Time They Met
+                          </h3>
+                          <p className="text-[11px] font-mono text-[#7A7F87]">
+                            {formatShortMatchDate(last.date)}
+                            {last.season ? ` · ${last.season} Season` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-2">
+                        <span className="px-2.5 py-1 rounded-full bg-[#F6F7F9] border border-[#ECEEF2] text-[11px] font-bold text-[#111214]">
+                          {winnerText}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => setModalTab('H2H')}
+                          className="px-3 py-1 rounded-full bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] text-[11px] font-bold cursor-pointer transition-colors"
+                        >
+                          All Previous ({recentTeamMatches.h2h.length})
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 sm:gap-4 bg-[#F6F7F9] border border-[#ECEEF2] rounded-2xl px-3 sm:px-5 py-3">
+                      <div className="flex items-center justify-end gap-2 min-w-0 text-right">
+                        <span className="font-sport text-xs sm:text-sm font-extrabold text-[#111214]">
+                          {last.homeTeam}
+                        </span>
+                        <ClubCrest name={last.homeTeam} size="xs" variant="home" />
+                      </div>
+
+                      <div className="flex flex-col items-center px-2">
+                        <span className="font-mono text-lg sm:text-xl font-black text-[#111214] bg-white border border-[#ECEEF2] px-3 py-1 rounded-xl tabular-nums shadow-2xs">
+                          {last.homeGoals} : {last.awayGoals}
+                        </span>
+                        <span className="text-[9px] font-mono font-bold uppercase text-[#9CA3AF] mt-0.5">
+                          Final Score
                         </span>
                       </div>
-                    ))}
-                  </div>
-                )}
-              </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {[
-                  { title: `${match.homeTeam} Recent Form`, list: recentTeamMatches.home },
-                  { title: `${match.awayTeam} Recent Form`, list: recentTeamMatches.away },
-                ].map(section => (
-                  <div
-                    key={section.title}
-                    className="bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-3 shadow-[0_6px_20px_rgba(17,18,20,0.03)]"
-                  >
-                    <h4 className="font-sport text-sm font-extrabold text-[#111214]">
-                      {section.title}
-                    </h4>
-                    {section.list.length === 0 ? (
-                      <p className="text-xs text-[#7A7F87]">No recent completed fixtures found.</p>
+                      <div className="flex items-center justify-start gap-2 min-w-0 text-left">
+                        <ClubCrest name={last.awayTeam} size="xs" variant="away" />
+                        <span className="font-sport text-xs sm:text-sm font-extrabold text-[#111214]">
+                          {last.awayTeam}
+                        </span>
+                      </div>
+                    </div>
+                  </section>
+                );
+              })()}
+
+              <Suspense fallback={<div className="py-8 text-center text-xs text-[#7A7F87]">Loading statistics & 3-pillar breakdown...</div>}>
+                <AnalystBreakdownPanel
+                  match={match}
+                  allMatches={allMatches.length > 0 ? allMatches : [match]}
+                  teams={teams}
+                  sectionFocus={modalTab === 'ODDS' ? 'ODDS' : 'MATCH'}
+                />
+              </Suspense>
+            </>
+          ) : modalTab === 'H2H' ? (
+            <div className="space-y-4">
+              {(() => {
+                const homeKey = normalizeTeamCompareKey(match.homeTeam);
+                const awayKey = normalizeTeamCompareKey(match.awayTeam);
+                let homeWins = 0;
+                let draws = 0;
+                let awayWins = 0;
+                let totalGoals = 0;
+
+                recentTeamMatches.h2h.forEach(item => {
+                  totalGoals += item.homeGoals + item.awayGoals;
+                  if (item.homeGoals === item.awayGoals) {
+                    draws += 1;
+                    return;
+                  }
+                  const hKey = normalizeTeamCompareKey(item.homeTeam);
+                  const winnerIsHomeTeamInCurrent =
+                    (hKey === homeKey && item.homeGoals > item.awayGoals) ||
+                    (hKey === awayKey && item.awayGoals > item.homeGoals);
+                  if (winnerIsHomeTeamInCurrent) homeWins += 1;
+                  else awayWins += 1;
+                });
+
+                const avgGoals =
+                  recentTeamMatches.h2h.length > 0
+                    ? (totalGoals / recentTeamMatches.h2h.length).toFixed(1)
+                    : '—';
+
+                return (
+                  <div className="bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-4 shadow-[0_6px_20px_rgba(17,18,20,0.03)]">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-sport text-base font-extrabold text-[#111214]">
+                          Previous Meetings &amp; Final Scores ({recentTeamMatches.h2h.length})
+                        </h3>
+                        <p className="text-[11px] text-[#7A7F87]">
+                          Official finished scores from recent seasons
+                        </p>
+                      </div>
+                      {isLoadingH2H && (
+                        <span className="text-[11px] font-mono text-[#7A7F87]">
+                          Checking multi-season history...
+                        </span>
+                      )}
+                    </div>
+
+                    {recentTeamMatches.h2h.length > 0 && (
+                      <div className="grid grid-cols-4 gap-2 text-center bg-[#F6F7F9] border border-[#ECEEF2] rounded-2xl p-3">
+                        <div>
+                          <div className="text-[10px] font-bold text-[#7A7F87] truncate">
+                            {match.homeTeam}
+                          </div>
+                          <div className="font-mono text-base font-black text-[#111214] tabular-nums">
+                            {homeWins}W
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold text-[#7A7F87]">Draws</div>
+                          <div className="font-mono text-base font-black text-[#4B5563] tabular-nums">
+                            {draws}D
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold text-[#7A7F87] truncate">
+                            {match.awayTeam}
+                          </div>
+                          <div className="font-mono text-base font-black text-[#111214] tabular-nums">
+                            {awayWins}W
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-[10px] font-bold text-[#7A7F87]">Avg Goals</div>
+                          <div className="font-mono text-base font-black text-emerald-600 tabular-nums">
+                            {avgGoals}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {recentTeamMatches.h2h.length === 0 ? (
+                      <p className="text-xs text-[#7A7F87]">
+                        {isLoadingH2H
+                          ? 'Loading head-to-head results...'
+                          : 'These clubs have no recorded league meetings in the 2024/25–2026/27 seasons.'}
+                      </p>
                     ) : (
                       <div className="divide-y divide-[#F0F1F4]">
-                        {section.list.map(item => (
-                          <div key={item.id} className="py-2 flex items-center justify-between gap-2 text-xs">
-                            <span className="text-[#7A7F87] font-mono shrink-0">{item.date}</span>
-                            <span className="font-semibold text-[#111214] truncate">
-                              {item.homeTeam} vs {item.awayTeam}
-                            </span>
-                            <span className="font-mono font-bold text-[#111214] shrink-0">
-                              {item.realScore || '—'}
-                            </span>
+                        {recentTeamMatches.h2h.map((item, idx) => (
+                          <div
+                            key={`${item.id}_${idx}`}
+                            className={`py-3 flex flex-wrap items-center justify-between gap-2 text-xs ${
+                              idx === 0 ? 'bg-[#D6FA3B]/15 -mx-2 px-2 rounded-xl' : ''
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 shrink-0">
+                              <span className="font-mono text-[#7A7F87]">{formatShortMatchDate(item.date)}</span>
+                              {item.season && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-[#F6F7F9] border border-[#ECEEF2] text-[10px] font-mono font-bold text-[#7A7F87]">
+                                  {item.season}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 min-w-0 flex-1 justify-end sm:justify-center">
+                              <span
+                                className={`font-semibold text-right ${
+                                  item.homeGoals > item.awayGoals
+                                    ? 'text-[#111214] font-extrabold'
+                                    : 'text-[#4B5563]'
+                                }`}
+                              >
+                                {item.homeTeam}
+                              </span>
+                              <span className="font-mono font-black text-sm text-[#111214] bg-white border border-[#ECEEF2] px-2.5 py-1 rounded-full shrink-0 tabular-nums">
+                                {item.homeGoals} - {item.awayGoals}
+                              </span>
+                              <span
+                                className={`font-semibold text-left ${
+                                  item.awayGoals > item.homeGoals
+                                    ? 'text-[#111214] font-extrabold'
+                                    : 'text-[#4B5563]'
+                                }`}
+                              >
+                                {item.awayTeam}
+                              </span>
+                            </div>
                           </div>
                         ))}
                       </div>
                     )}
                   </div>
-                ))}
+                );
+              })()}
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {[
+                  { title: `${match.homeTeam} Last Games`, team: match.homeTeam, list: recentTeamMatches.home },
+                  { title: `${match.awayTeam} Last Games`, team: match.awayTeam, list: recentTeamMatches.away },
+                ].map(section => {
+                  const targetKey = normalizeTeamCompareKey(section.team);
+                  return (
+                    <div
+                      key={section.title}
+                      className="bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-3 shadow-[0_6px_20px_rgba(17,18,20,0.03)]"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="font-sport text-sm font-extrabold text-[#111214]">
+                          {section.title}
+                        </h4>
+                        {section.list.length > 0 && (
+                          <div className="flex items-center gap-1">
+                            {section.list.slice(0, 5).map((item, idx) => {
+                              const isHome = normalizeTeamCompareKey(item.homeTeam) === targetKey;
+                              const gf = isHome ? item.homeGoals : item.awayGoals;
+                              const ga = isHome ? item.awayGoals : item.homeGoals;
+                              const resChar = gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+                              return (
+                                <span
+                                  key={`${item.id}_dot_${idx}`}
+                                  title={`${item.homeTeam} ${item.homeGoals}-${item.awayGoals} ${item.awayTeam} (${item.date})`}
+                                  className={`w-5 h-5 rounded-full text-[10px] font-mono font-extrabold flex items-center justify-center ${
+                                    resChar === 'W'
+                                      ? 'bg-[#22C55E] text-white'
+                                      : resChar === 'L'
+                                      ? 'bg-[#EF4444] text-white'
+                                      : 'bg-[#E5E7EB] text-[#111214]'
+                                  }`}
+                                >
+                                  {resChar}
+                                </span>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {section.list.length === 0 ? (
+                        <p className="text-xs text-[#7A7F87]">No recent completed fixtures found.</p>
+                      ) : (
+                        <div className="divide-y divide-[#F0F1F4]">
+                          {section.list.map(item => {
+                            const isHome = normalizeTeamCompareKey(item.homeTeam) === targetKey;
+                            const gf = isHome ? item.homeGoals : item.awayGoals;
+                            const ga = isHome ? item.awayGoals : item.homeGoals;
+                            const resChar = gf > ga ? 'W' : gf < ga ? 'L' : 'D';
+                            return (
+                              <div key={item.id} className="py-2 flex items-center justify-between gap-2 text-xs">
+                                <span className="text-[#7A7F87] font-mono shrink-0">{item.date}</span>
+                                <span className="font-semibold text-[#111214] min-w-0 truncate">
+                                  {item.homeTeam} vs {item.awayTeam}
+                                </span>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                  <span className="font-mono font-extrabold text-[#111214] tabular-nums">
+                                    {item.homeGoals}-{item.awayGoals}
+                                  </span>
+                                  <span
+                                    className={`w-4 h-4 rounded-full text-[9px] font-mono font-extrabold flex items-center justify-center ${
+                                      resChar === 'W'
+                                        ? 'bg-emerald-100 text-emerald-700'
+                                        : resChar === 'L'
+                                        ? 'bg-rose-100 text-rose-700'
+                                        : 'bg-[#F3F4F6] text-[#4B5563]'
+                                    }`}
+                                  >
+                                    {resChar}
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           ) : (
