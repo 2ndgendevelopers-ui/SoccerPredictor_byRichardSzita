@@ -11,7 +11,8 @@ import {
   ScanSearch,
   Wallet,
 } from 'lucide-react';
-import type { User } from 'firebase/auth';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { auth, loginWithGoogle, logoutUser } from '../services/firebase';
 import { MascotIcon } from './SportsVisuals';
 
 export type AppTab =
@@ -49,45 +50,34 @@ export const Header: React.FC<HeaderProps> = ({
   const [authError, setAuthError] = useState<string | null>(null);
 
   useEffect(() => {
-    let cancelled = false;
-    let unsubscribe: (() => void) | undefined;
-
-    const timer = setTimeout(() => {
-      void Promise.all([import('../services/firebase'), import('firebase/auth')])
-        .then(([fbMod, authMod]) => {
-          if (cancelled) return;
-          unsubscribe = authMod.onAuthStateChanged(fbMod.auth, user => {
-            setCurrentUser(user);
-          });
-        })
-        .catch(() => {
-          // Ignore auth initialization errors in restricted environments
-        });
-    }, 300);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-      if (unsubscribe) unsubscribe();
-    };
+    const unsubscribe = onAuthStateChanged(auth, user => {
+      setCurrentUser(user);
+    });
+    return () => unsubscribe();
   }, []);
 
   const handleLogin = async () => {
     setIsLoggingIn(true);
     setAuthError(null);
     try {
-      const { loginWithGoogle } = await import('../services/firebase');
       await loginWithGoogle();
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code || '';
       if (code === 'auth/unauthorized-domain') {
         setAuthError('Add this domain in Firebase Auth → Authorized Domains.');
+        console.error('Google login error:', err);
       } else if (code === 'auth/popup-blocked') {
-        setAuthError('Allow popups in your browser to sign in with Google.');
-      } else if (code !== 'auth/popup-closed-by-user') {
+        setAuthError('Pop-up blocked by browser. Allow pop-ups for this site and try again.');
+        console.warn('Google sign-in popup was blocked by the browser.');
+      } else if (
+        code === 'auth/popup-closed-by-user' ||
+        code === 'auth/cancelled-popup-request'
+      ) {
+        // User dismissed or superseded the sign-in popup
+      } else {
         setAuthError('Google sign-in unavailable right now.');
+        console.error('Google login error:', err);
       }
-      console.error('Google login error:', err);
     } finally {
       setIsLoggingIn(false);
     }
@@ -95,7 +85,6 @@ export const Header: React.FC<HeaderProps> = ({
 
   const handleLogout = async () => {
     try {
-      const { logoutUser } = await import('../services/firebase');
       await logoutUser();
     } catch (err) {
       console.error('Logout error:', err);

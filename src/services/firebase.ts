@@ -52,6 +52,7 @@ try {
 export const db = firestoreInstance;
 export const auth = getAuth(app);
 const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 const LOCAL_ANALYST_CTX_KEY = 'soccer_predictor_analyst_context_v1';
 const LOCAL_CALIBRATION_KEY = 'soccer_predictor_calibration_runs_v1';
@@ -144,10 +145,11 @@ function sanitizeDocId(raw: string): string {
 
 // Auth helpers
 export async function loginWithGoogle(): Promise<User> {
-  try {
-    const result = await signInWithPopup(auth, googleProvider);
-    const user = result.user;
+  // Execute signInWithPopup immediately without prior awaits so browser user-gesture activation stays intact
+  const result = await signInWithPopup(auth, googleProvider);
+  const user = result.user;
 
+  try {
     const userDocRef = doc(db, 'users', user.uid);
     const existingSnap = await getDoc(userDocRef).catch(() => null);
     const createdAt =
@@ -166,25 +168,15 @@ export async function loginWithGoogle(): Promise<User> {
       },
       { merge: true }
     );
-
-    return user;
   } catch (error) {
-    handleFirestoreError(
-      error,
-      OperationType.WRITE,
-      `users/${auth.currentUser?.uid || 'unknown'}`
-    );
-    throw error;
+    handleFirestoreError(error, OperationType.WRITE, `users/${user.uid}`);
   }
+
+  return user;
 }
 
 export async function logoutUser(): Promise<void> {
-  try {
-    await signOut(auth);
-  } catch (error) {
-    handleFirestoreError(error, OperationType.WRITE, 'auth/logout');
-    throw error;
-  }
+  await signOut(auth);
 }
 
 // Saved Bet Slips Firestore helpers
