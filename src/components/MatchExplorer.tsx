@@ -1,5 +1,5 @@
 import React, { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
-import { Search, SlidersHorizontal, ChevronLeft, ChevronRight, Star } from 'lucide-react';
+import { Search, SlidersHorizontal, ChevronLeft, ChevronRight, Star, X } from 'lucide-react';
 import type { Match, PosterFixture, SlipLeg, StarredPickInput, Team } from '../types/predictor';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
 import { LeagueEmblem } from './SportsVisuals';
@@ -7,6 +7,7 @@ import { EventMatchCard } from './EventMatchCard';
 import { PreMatchPosterHero, resolveMatchFromPosterFixture } from './PreMatchPosterHero';
 import { MatchCardsSkeleton } from './SkeletonLoaders';
 import { getForwardDateWindow, getTodayIsoDate } from '../utils/trackerEngine';
+import { computeMatchMarkets } from '../utils/predictionEngine';
 
 const MatchMarketsModal = lazy(() =>
   import('./MatchMarketsModal').then(m => ({ default: m.MatchMarketsModal }))
@@ -26,6 +27,25 @@ interface MatchExplorerProps {
   onToggleStarPick?: (input: StarredPickInput) => void;
   onOpenStarredTracker?: () => void;
   searchTriggerNonce?: number;
+  targetOddsFilter?: { odds: number; nonce: number } | null;
+  onClearTargetOddsFilter?: () => void;
+}
+
+function getClosestOddsDiff(m: Match, targetOdds: number): number {
+  const mkts = computeMatchMarkets(m);
+  const candidateOdds = [
+    m.odds?.home,
+    m.odds?.draw,
+    m.odds?.away,
+    ...Object.values(mkts.odds),
+  ].filter((v): v is number => typeof v === 'number' && Number.isFinite(v) && v > 1);
+  if (candidateOdds.length === 0) return Number.POSITIVE_INFINITY;
+  let best = Number.POSITIVE_INFINITY;
+  for (const o of candidateOdds) {
+    const diff = Math.abs(o - targetOdds);
+    if (diff < best) best = diff;
+  }
+  return best;
 }
 
 function formatDayPill(isoDate: string): { dayName: string; dayNum: string } {
@@ -53,6 +73,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
   onToggleStarPick,
   onOpenStarredTracker,
   searchTriggerNonce = 0,
+  targetOddsFilter = null,
+  onClearTargetOddsFilter,
 }) => {
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
   const [selectedDate, setSelectedDate] = useState<string>('ALL');
@@ -73,6 +95,17 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
     }
   }, [searchTriggerNonce]);
 
+  useEffect(() => {
+    if (targetOddsFilter?.nonce) {
+      setSelectedLeague('ALL');
+      setSelectedDate('ALL');
+      setOutcomeFilter('UPCOMING');
+      setTimeout(() => {
+        predictionsSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 120);
+    }
+  }, [targetOddsFilter?.nonce]);
+
   const upcomingCount = useMemo(
     () => matches.filter(m => m.status === 'UPCOMING').length,
     [matches]
@@ -82,7 +115,7 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
   const availableDates = useMemo(() => getForwardDateWindow(7), [todayKey]);
 
   const filteredMatches = useMemo(() => {
-    return matches.filter(m => {
+    const base = matches.filter(m => {
       if (selectedLeague !== 'ALL' && m.league !== selectedLeague) return false;
       if (selectedDate !== 'ALL' && m.date !== selectedDate) return false;
 
@@ -92,8 +125,8 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
         if (!matchText.includes(q)) return false;
       }
 
-      if (outcomeFilter === 'UPCOMING') {
-        return m.status === 'UPCOMING';
+      if (outcomeFilter === 'UPCOMING' || targetOddsFilter) {
+        if (m.status !== 'UPCOMING') return false;
       }
 
       if (outcomeFilter === 'VALUE') {
@@ -105,7 +138,15 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
 
       return true;
     });
-  }, [matches, selectedLeague, selectedDate, searchQuery, outcomeFilter]);
+
+    if (!targetOddsFilter) return base;
+
+    const scored = base
+      .map(m => ({ match: m, diff: getClosestOddsDiff(m, targetOddsFilter.odds) }))
+      .sort((a, b) => a.diff - b.diff);
+    const closeOnes = scored.filter(item => item.diff <= 0.35).map(item => item.match);
+    return closeOnes.length > 0 ? closeOnes : scored.slice(0, 12).map(item => item.match);
+  }, [matches, selectedLeague, selectedDate, searchQuery, outcomeFilter, targetOddsFilter]);
 
   useEffect(() => {
     if (!spotlightId && filteredMatches.length > 0) {
@@ -273,9 +314,29 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
       {/* Match Predictions Grid */}
       <section ref={predictionsSectionRef} className="space-y-4 pt-1">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <h2 className="font-sport text-2xl font-extrabold text-[#111214]">
-            Match Predictions
-          </h2>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <h2 className="font-sport text-2xl font-extrabold text-[#111214]">
+              Match Predictions
+            </h2>
+            {targetOddsFilter && (
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#111214] text-[#D6FA3B] text-xs font-mono font-bold">
+                <span>Target Odds ~@{targetOddsFilter.odds.toFixed(2)}</span>
+                {onClearTargetOddsFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onClearTargetOddsFilter();
+                      setOutcomeFilter('ALL');
+                    }}
+                    aria-label="Clear target odds filter"
+                    className="ml-0.5 text-white/80 hover:text-white cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                )}
+              </span>
+            )}
+          </div>
 
           <div className="flex items-center gap-2.5 flex-1 sm:max-w-md">
             <div className="relative flex-1">

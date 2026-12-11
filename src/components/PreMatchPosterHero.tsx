@@ -227,12 +227,15 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     prev: null,
   });
 
-  if (morphState.current.url !== currentDuelPhoto.url) {
-    setMorphState({
-      current: currentDuelPhoto,
-      prev: morphState.current,
+  useEffect(() => {
+    setMorphState(prevState => {
+      if (prevState.current.url === currentDuelPhoto.url) return prevState;
+      return {
+        current: currentDuelPhoto,
+        prev: prevState.current,
+      };
     });
-  }
+  }, [currentDuelPhoto]);
 
   useEffect(() => {
     if (!morphState.prev) return;

@@ -159,6 +159,7 @@ interface PlatformTrackerProps {
   starredPickIds?: Set<string>;
   onToggleStarPick?: (input: StarredPickInput) => void;
   onRemoveStarredPick?: (pickId: string) => void;
+  onClearStarredPicks?: () => void;
   focusMarketRequest?: { market: TrackerMarketId; nonce: number } | null;
 }
 
@@ -237,6 +238,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   starredPickIds,
   onToggleStarPick,
   onRemoveStarredPick,
+  onClearStarredPicks,
   focusMarketRequest,
 }) => {
   const [selectedMarket, setSelectedMarket] = useState<TrackerMarketId>(
@@ -250,10 +252,12 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [collapsedWeeks, setCollapsedWeeks] = useState<Record<string, boolean>>({});
   const [visibleWeeksCount, setVisibleWeeksCount] = useState<number>(6);
+  const [confirmClearStarred, setConfirmClearStarred] = useState<boolean>(false);
 
   useEffect(() => {
     if (!focusMarketRequest) return;
     setSelectedMarket(focusMarketRequest.market);
+    setConfirmClearStarred(false);
     if (focusMarketRequest.market === 'STARRED') {
       setResultFilter('ALL');
     }
@@ -261,6 +265,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
   const handleSelectMarket = (marketId: TrackerMarketId) => {
     setSelectedMarket(marketId);
+    setConfirmClearStarred(false);
     if (marketId === 'STARRED') {
       setResultFilter('ALL');
     } else if (resultFilter === 'ALL') {
@@ -720,7 +725,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                   }`}
                 >
                   {stats.isCurrency
-                    ? `${stats.netUnits >= 0 ? '+' : ''}K${stats.netUnits}`
+                    ? `${stats.netUnits >= 0 ? '+' : '-'}K${Math.abs(stats.netUnits).toFixed(2)}`
                     : `${stats.netUnits >= 0 ? '+' : ''}${stats.netUnits}u`}
                 </span>
               </div>
@@ -932,6 +937,41 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                         className="w-full pl-9 pr-3 py-2 text-xs bg-[#F6F7F9] border border-[#ECEEF2] rounded-full text-[#111214] placeholder-[#9CA3AF] focus:outline-none focus:border-[#111214]"
                       />
                     </div>
+
+                    {selectedMarket === 'STARRED' &&
+                      reconciledStarred.length > 0 &&
+                      onClearStarredPicks && (
+                        confirmClearStarred ? (
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                onClearStarredPicks();
+                                setConfirmClearStarred(false);
+                              }}
+                              className="px-3 py-2 text-xs font-extrabold rounded-full bg-[#EF4444] text-white cursor-pointer hover:bg-[#DC2626] transition-colors"
+                            >
+                              Yes, Clear All
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClearStarred(false)}
+                              className="px-3 py-2 text-xs font-bold rounded-full bg-[#F4F5F7] text-[#111214] border border-[#EAECEF] cursor-pointer hover:bg-[#EAECEF] transition-colors"
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearStarred(true)}
+                            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-bold rounded-full bg-rose-50 text-[#EF4444] border border-rose-200 hover:bg-rose-100 cursor-pointer shrink-0 transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Clear Starred ({reconciledStarred.length})</span>
+                          </button>
+                        )
+                      )}
                   </div>
                 </div>
               </div>
@@ -941,16 +981,16 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                 weeklySlipGroups.length === 0 ? (
                   <div className="bg-white border border-dashed border-[#D0D5DD] rounded-[24px] p-10 text-center space-y-3">
                     <Receipt className="w-8 h-8 text-[#7A7F87] mx-auto" />
-                    <p className="text-sm font-bold text-[#111214]">No slip history matches this filter</p>
+                    <p className="text-sm font-bold text-[#111214]">No saved slips match this filter</p>
                     <p className="text-xs text-[#7A7F87] max-w-md mx-auto">
-                      Build a slip and tap &ldquo;Track Won &amp; Lost&rdquo; in the Slip Builder to save its settled win/loss outcome here.
+                      Build a multi-leg list in the Builder and star the predictions you want to follow for next-day final score checks.
                     </p>
                     <button
                       type="button"
                       onClick={onGoToSlipBuilder}
                       className="flat-press px-5 py-2.5 text-xs font-extrabold bg-[#D6FA3B] text-[#111214] rounded-full cursor-pointer shadow-xs"
                     >
-                      Open Slip Builder
+                      Open Builder
                     </button>
                   </div>
                 ) : (

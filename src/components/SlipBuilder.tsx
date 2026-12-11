@@ -11,6 +11,10 @@ import {
   SlidersHorizontal,
   Calendar,
   Star,
+  Copy,
+  Check,
+  BookmarkPlus,
+  ScanSearch,
 } from 'lucide-react';
 import type { Match, SlipLeg, SlipMarket, SavedSlip, StarredPickInput } from '../types/predictor';
 import {
@@ -100,9 +104,8 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'UPCOMING' | 'SAFE_ONLY'>('ALL');
   const [visibleCount, setVisibleCount] = useState<number>(24);
 
-  const [stake, setStake] = useState<number>(50);
-  const [trackStatus, setTrackStatus] = useState<string | null>(null);
-  const [isSubmittingTrack, setIsSubmittingTrack] = useState<boolean>(false);
+  const [copiedList, setCopiedList] = useState<boolean>(false);
+  const [saveNotice, setSaveNotice] = useState<string | null>(null);
 
   const [savedSlips, setSavedSlips] = useState<SavedSlip[]>(() => {
     try {
@@ -212,15 +215,58 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
     );
   }, [slipLegs]);
 
-  const potentialPayout = useMemo(() => {
-    return Math.round(stake * totalOdds * 100) / 100;
-  }, [stake, totalOdds]);
-
   const combinedProb = useMemo(() => {
     if (slipLegs.length === 0) return 0;
     const p = slipLegs.reduce((acc, l) => acc * (l.modelProb / 100), 1.0);
     return Math.round(p * 1000) / 10;
   }, [slipLegs]);
+
+  const unstarredSelectedCount = useMemo(() => {
+    if (!starredPickIds) return slipLegs.length;
+    return slipLegs.filter(
+      l => !starredPickIds.has(getStarredPickId(l.matchId, l.market))
+    ).length;
+  }, [slipLegs, starredPickIds]);
+
+  const handleStarAllSelected = () => {
+    if (!onToggleStarPick || slipLegs.length === 0) return;
+    let addedCount = 0;
+    for (const leg of slipLegs) {
+      const id = getStarredPickId(leg.matchId, leg.market);
+      if (!starredPickIds?.has(id)) {
+        const matchedFix = matches.find(m => m.id === leg.matchId);
+        onToggleStarPick({
+          ...leg,
+          kickoffIso: matchedFix?.kickoffIso,
+        });
+        addedCount += 1;
+      }
+    }
+    setSaveNotice(
+      addedCount > 0
+        ? `Starred ${addedCount} ${addedCount === 1 ? 'prediction' : 'predictions'} for reference!`
+        : 'All selected predictions are already starred.'
+    );
+    setTimeout(() => setSaveNotice(null), 3000);
+  };
+
+  const handleCopyPredictions = async () => {
+    if (slipLegs.length === 0) return;
+    const lines = [
+      `kickedge Predictions (${slipLegs.length} picks · ${totalOdds.toFixed(2)}x combined)`,
+      ...slipLegs.map(
+        (l, idx) =>
+          `${idx + 1}. ${l.homeTeam} vs ${l.awayTeam} — ${l.label} (${l.modelProb}% · @${l.odds.toFixed(2)})`
+      ),
+    ];
+    try {
+      await navigator.clipboard.writeText(lines.join('\n'));
+      setCopiedList(true);
+      setTimeout(() => setCopiedList(false), 2500);
+    } catch {
+      // Clipboard blocked
+    }
+  };
 
   const handleSaveCurrentSlip = () => {
     if (slipLegs.length === 0) return;
@@ -235,37 +281,15 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
         minute: '2-digit',
       }),
       mode: slipLegs.length > 1 ? 'PARLAY' : 'SINGLES',
-      stake,
+      stake: 0,
       totalOdds,
-      potentialPayout,
+      potentialPayout: 0,
       expectedValuePct,
       legs: [...slipLegs],
     };
     setSavedSlips(prev => [newSaved, ...prev.slice(0, 19)]);
-    setTrackStatus('Slip saved successfully!');
-    setTimeout(() => setTrackStatus(null), 3000);
-  };
-
-  const handleTrackCurrentSlip = async () => {
-    if (!onTrackSlip || slipLegs.length === 0) return;
-    setIsSubmittingTrack(true);
-    try {
-      const res = await onTrackSlip({
-        mode: slipLegs.length > 1 ? 'PARLAY' : 'SINGLES',
-        stake,
-        totalOdds,
-        potentialPayout,
-        legs: slipLegs,
-      });
-      if (res.added) {
-        setTrackStatus('Successfully synced to Won & Lost Platform!');
-      } else {
-        setTrackStatus(res.error || 'Failed to track slip.');
-      }
-    } finally {
-      setIsSubmittingTrack(false);
-      setTimeout(() => setTrackStatus(null), 4000);
-    }
+    setSaveNotice('Saved to reference list!');
+    setTimeout(() => setSaveNotice(null), 3000);
   };
 
   const upcomingCount = useMemo(
@@ -329,7 +353,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
     return <span className="text-[11px] font-semibold text-[#7A7F87]">Solid</span>;
   };
 
-  const hasSideColumn = savedSlips.length > 0;
+  const hasSideColumn = slipLegs.length > 0 || savedSlips.length > 0;
 
   return (
     <div className="space-y-6 animate-flat-reveal">
@@ -341,19 +365,29 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
               Lock Slip Builder
             </h2>
             <p className="text-xs text-[#7A7F87] mt-0.5">
-              Scans Poisson λ xG, ELO ratings, and Double Chance / O/U markets to construct the highest-certainty parlays.
+              Scans Poisson λ xG, ELO ratings, and Double Chance / O/U markets to surface the highest-certainty predictions to star for your betting app.
             </p>
           </div>
 
           {/* Action Buttons */}
           <div className="grid grid-cols-1 sm:flex sm:flex-wrap items-center gap-2.5 shrink-0">
+            {onOpenAnalyzer && (
+              <button
+                type="button"
+                onClick={onOpenAnalyzer}
+                className="min-h-[44px] px-4 py-2.5 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] border border-[#EAECEF] text-[#111214] text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors"
+              >
+                <ScanSearch className="w-4 h-4" />
+                <span>Scan Screenshot</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={handleGenerateLockSlip}
               className="flat-press min-h-[44px] px-5 py-2.5 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-sport text-sm font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
             >
               <Sparkles className="w-4 h-4" />
-              <span>Generate Slip ({legCount} Legs)</span>
+              <span>Generate Picks ({legCount} Legs)</span>
             </button>
           </div>
         </div>
@@ -1002,15 +1036,156 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
           )}
         </div>
 
-        {/* Right Column: Saved Slips Panel */}
+        {/* Right Column: Selected Predictions & Saved Reference Lists (No Stake / No Checkout) */}
         {hasSideColumn && (
           <div className="lg:col-span-5 space-y-5 lg:sticky lg:top-20">
-            {/* Saved Slips History */}
+            {slipLegs.length > 0 && (
+              <div className="bg-white border border-[#EAECEF] rounded-[28px] p-5 space-y-4 shadow-[0_6px_24px_rgba(17,18,20,0.04)]">
+                <div className="flex items-center justify-between gap-2 pb-3 border-b border-[#F0F1F4]">
+                  <div>
+                    <h3 className="font-sport text-lg font-extrabold text-[#111214]">
+                      Selected Predictions ({slipLegs.length})
+                    </h3>
+                    <p className="text-[11px] text-[#7A7F87] font-mono tabular-nums mt-0.5">
+                      Combined Odds {totalOdds.toFixed(2)}x · Hit Chance {combinedProb}%
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={onClearSlip}
+                    className="text-xs font-bold text-[#7A7F87] hover:text-rose-600 cursor-pointer transition-colors px-2.5 py-1 rounded-full hover:bg-rose-50"
+                  >
+                    Clear All
+                  </button>
+                </div>
+
+                <div className="space-y-2.5 max-h-[360px] overflow-y-auto pr-1">
+                  {slipLegs.map(leg => {
+                    const isStarred = Boolean(
+                      starredPickIds?.has(getStarredPickId(leg.matchId, leg.market))
+                    );
+                    const matchedFix = matches.find(m => m.id === leg.matchId);
+
+                    return (
+                      <div
+                        key={`${leg.matchId}_${leg.market}`}
+                        className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-3 flex items-center justify-between gap-2.5"
+                      >
+                        <div className="min-w-0 flex-1 space-y-0.5">
+                          <div className="font-sport text-sm font-extrabold text-[#111214] truncate">
+                            {leg.homeTeam} vs {leg.awayTeam}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums">
+                            <span className="px-2 py-0.5 rounded-full bg-white border border-[#EAECEF] font-bold text-[#111214]">
+                              {leg.label}
+                            </span>
+                            <span className="text-[#4B5563] font-bold">{leg.modelProb}%</span>
+                            <span className="text-emerald-600 font-bold">
+                              @{leg.odds.toFixed(2)}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
+                          {onToggleStarPick && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                onToggleStarPick({
+                                  ...leg,
+                                  kickoffIso: matchedFix?.kickoffIso,
+                                })
+                              }
+                              aria-pressed={isStarred}
+                              title={isStarred ? 'Remove star' : 'Star prediction for reference'}
+                              className={`p-1.5 rounded-xl border cursor-pointer transition-colors ${
+                                isStarred
+                                  ? 'bg-[#111214] border-[#111214] text-[#D6FA3B]'
+                                  : 'bg-white border-[#EAECEF] text-[#7A7F87] hover:text-[#111214]'
+                              }`}
+                            >
+                              <Star
+                                className={`w-3.5 h-3.5 ${
+                                  isStarred ? 'fill-[#D6FA3B] text-[#D6FA3B]' : ''
+                                }`}
+                              />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onRemoveLeg(leg.matchId)}
+                            aria-label={`Remove ${leg.homeTeam} vs ${leg.awayTeam}`}
+                            title="Remove pick"
+                            className="p-1.5 rounded-xl bg-white border border-[#EAECEF] text-[#9CA3AF] hover:text-rose-600 hover:border-rose-200 cursor-pointer transition-colors"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {saveNotice && (
+                  <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800">
+                    {saveNotice}
+                  </div>
+                )}
+
+                <div className="space-y-2 pt-1">
+                  {onToggleStarPick && (
+                    <button
+                      type="button"
+                      onClick={handleStarAllSelected}
+                      className="w-full flat-press min-h-[44px] px-4 py-2.5 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] font-sport text-xs font-black uppercase tracking-wider flex items-center justify-center gap-2 cursor-pointer"
+                    >
+                      <Star className="w-4 h-4 fill-[#111214] text-[#111214]" />
+                      <span>
+                        {unstarredSelectedCount > 0
+                          ? `Star All (${unstarredSelectedCount}) for Reference`
+                          : 'All Picks Starred'}
+                      </span>
+                    </button>
+                  )}
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      onClick={handleCopyPredictions}
+                      className="min-h-[40px] px-3.5 py-2 rounded-full bg-[#111214] hover:bg-[#232529] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      {copiedList ? (
+                        <>
+                          <Check className="w-3.5 h-3.5 text-[#D6FA3B]" />
+                          <span>Copied!</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>Copy Picks</span>
+                        </>
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleSaveCurrentSlip}
+                      className="min-h-[40px] px-3.5 py-2 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] border border-[#EAECEF] text-[#111214] text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer transition-colors"
+                    >
+                      <BookmarkPlus className="w-3.5 h-3.5" />
+                      <span>Save List</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Saved Reference Lists */}
             {savedSlips.length > 0 && (
               <div className="bg-white border border-[#EAECEF] rounded-3xl p-4 space-y-3 shadow-[0_4px_16px_rgba(17,18,20,0.03)]">
                 <div className="flex items-center justify-between border-b border-[#F0F1F4] pb-2">
                   <span className="font-sport text-sm font-extrabold uppercase tracking-wider text-[#111214]">
-                    Saved Slips ({savedSlips.length})
+                    Saved Lists ({savedSlips.length})
                   </span>
                   <button
                     onClick={() => setSavedSlips([])}
@@ -1028,14 +1203,17 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                     >
                       <div className="min-w-0">
                         <div className="flex items-center gap-2 font-bold text-[#111214]">
-                          <span>{s.mode}</span>
+                          <span>{s.legs.length} picks</span>
                           <span className="text-emerald-600 font-mono tabular-nums">
                             {s.totalOdds.toFixed(2)}x
                           </span>
                           <span className="text-[11px] text-[#9CA3AF] font-mono">{s.createdAt}</span>
                         </div>
-                        <div className="text-[11px] text-[#7A7F87] truncate font-mono tabular-nums">
-                          {s.legs.length} legs · K{s.stake} → K{s.potentialPayout}
+                        <div className="text-[11px] text-[#7A7F87] truncate">
+                          {s.legs
+                            .slice(0, 2)
+                            .map(l => `${l.homeTeam} vs ${l.awayTeam}`)
+                            .join(' · ')}
                         </div>
                       </div>
 

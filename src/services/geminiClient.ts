@@ -82,12 +82,13 @@ function isInvalidApiKeyError(err: unknown): boolean {
     msg.includes('API_KEY_INVALID') ||
     msg.includes('API KEY NOT VALID') ||
     msg.includes('API KEY EXPIRED') ||
-    msg.includes('PERMISSION_DENIED') ||
+    msg.includes('API_KEY_SERVICE_BLOCKED') ||
+    msg.includes('API KEY MUST BE SET') ||
     (msg.includes('INVALID_ARGUMENT') && msg.includes('API KEY'))
   ) {
     return true;
   }
-  return status === 401 || status === 403;
+  return status === 401;
 }
 
 export function isTransientGeminiError(err: unknown): boolean {
@@ -114,7 +115,12 @@ export function isTransientGeminiError(err: unknown): boolean {
 }
 
 function isRetryableWithAlternateKey(err: unknown): boolean {
-  return isInvalidApiKeyError(err) || isTransientGeminiError(err) || getGeminiErrorStatus(err) === 400;
+  return (
+    isInvalidApiKeyError(err) ||
+    isTransientGeminiError(err) ||
+    getGeminiErrorStatus(err) === 403 ||
+    getGeminiErrorStatus(err) === 400
+  );
 }
 
 export function extractReadableGeminiError(err: unknown, fallback = 'AI analysis failed. Please try again.'): string {
@@ -154,7 +160,7 @@ function parseRetryDelayMs(err: unknown): number | null {
   if (secMatch) {
     const secs = parseFloat(secMatch[1]);
     if (Number.isFinite(secs) && secs > 0) {
-      return Math.min(3500, Math.max(800, Math.round(secs * 1000)));
+      return Math.min(3000, Math.max(600, Math.round(secs * 1000)));
     }
   }
   return null;
@@ -178,30 +184,22 @@ export async function runWithGeminiFallback<T>(
     throw err;
   }
 
-  // Prefer keys that haven't been flagged invalid; if all were flagged (e.g. key rotated), try all
-  const healthyKeys = allKeys.filter(k => !invalidKeys.has(k));
-  const candidatePool = healthyKeys.length > 0 ? healthyKeys : allKeys;
-
-  const startIdx = roundRobinIndex % candidatePool.length;
+  const startIdx = roundRobinIndex % allKeys.length;
   roundRobinIndex++;
 
   const orderedKeys = [
-    ...candidatePool.slice(startIdx),
-    ...candidatePool.slice(0, startIdx),
-    ...allKeys.filter(k => !candidatePool.includes(k)),
+    ...allKeys.slice(startIdx),
+    ...allKeys.slice(0, startIdx),
   ];
 
   const models =
     options?.models && options.models.length > 0
       ? [...options.models]
       : [...DEFAULT_GEMINI_MODEL_CHAIN];
-  const isServerless = Boolean(
-    process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME
-  );
-  const defaultAttempts = isServerless ? 2 : 3;
-  const maxAttemptsPerModel = Math.max(1, Math.min(3, options?.maxAttemptsPerModel ?? defaultAttempts));
+  const maxAttemptsPerModel = Math.max(1, Math.min(3, options?.maxAttemptsPerModel ?? 2));
 
   let lastError: unknown;
+  let sawAnyError = false;
   let allInvalidKeyErrors = true;
 
   for (let mIdx = 0; mIdx < models.length; mIdx++) {
@@ -211,8 +209,8 @@ export async function runWithGeminiFallback<T>(
     for (let attempt = 0; attempt < maxAttemptsPerModel; attempt++) {
       if (attempt > 0) {
         const hintedDelay = parseRetryDelayMs(lastError);
-        const baseDelay = hintedDelay ?? (attempt === 1 ? 1100 : 2200);
-        const jitter = Math.floor(Math.random() * 350);
+        const baseDelay = hintedDelay ?? 900;
+        const jitter = Math.floor(Math.random() * 250);
         await sleep(baseDelay + jitter);
       }
 
@@ -230,14 +228,11 @@ export async function runWithGeminiFallback<T>(
         });
 
         try {
-          const result = await operation(ai, model);
-          invalidKeys.delete(apiKey);
-          return result;
+          return await operation(ai, model);
         } catch (err: unknown) {
           lastError = err;
-          if (isInvalidApiKeyError(err)) {
-            invalidKeys.add(apiKey);
-          } else {
+          sawAnyError = true;
+          if (!isInvalidApiKeyError(err)) {
             allInvalidKeyErrors = false;
           }
 
@@ -278,9 +273,9 @@ export async function runWithGeminiFallback<T>(
     }
   }
 
-  if (allInvalidKeyErrors || isInvalidApiKeyError(lastError)) {
+  if (sawAnyError && (allInvalidKeyErrors || isInvalidApiKeyError(lastError))) {
     const err = new Error(
-      'Configured Gemini API key is invalid or unauthorized. Please check GEMINI_API_KEY in your server environment variables.'
+      'Configured Gemini API key is invalid or unauthorized. Please check GEMINI_API_KEY in your environment variables.'
     ) as Error & { statusCode?: number };
     err.statusCode = 503;
     throw err;

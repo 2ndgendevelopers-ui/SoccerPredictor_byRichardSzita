@@ -22,6 +22,8 @@ import {
   Edit3,
   LayoutList,
   LayoutGrid,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import type { Match, StakingPlan, StakingDay } from '../types/predictor';
 import {
@@ -137,24 +139,35 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
 
   useEffect(() => {
     let cancelled = false;
-    void import('../services/firebase')
-      .then(async fb => {
-        if (!fb.auth.currentUser || cancelled) return;
-        const remote = await fb.fetchUserStakingPlans();
-        if (remote.length > 0 && !cancelled) {
+    let unsubscribe: (() => void) | undefined;
+
+    void Promise.all([import('../services/firebase'), import('firebase/auth')])
+      .then(([fbMod, authMod]) => {
+        if (cancelled) return;
+        unsubscribe = authMod.onAuthStateChanged(fbMod.auth, async user => {
+          if (!user || cancelled) return;
+          const remote = await fbMod.fetchUserStakingPlans();
+          if (cancelled) return;
+
           setPlans(prev => {
             const map = new Map<string, StakingPlan>();
             remote.forEach(p => map.set(p.id, p));
             prev.forEach(p => {
-              if (!map.has(p.id)) map.set(p.id, p);
+              if (!map.has(p.id)) {
+                map.set(p.id, p);
+                void fbMod.saveStakingPlanToFirestore(p);
+              }
             });
-            return Array.from(map.values());
+            const merged = Array.from(map.values());
+            return merged.length > 0 ? merged : prev;
           });
-        }
+        });
       })
       .catch(() => {});
+
     return () => {
       cancelled = true;
+      if (unsubscribe) unsubscribe();
     };
   }, []);
 
@@ -289,6 +302,46 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
     }));
   };
 
+  const handleCreatePlan = () => {
+    const defaultPreset = STAKING_PRESETS[1];
+    const nowIso = new Date().toISOString();
+    const newPlan: StakingPlan = {
+      id: `plan_${Date.now()}`,
+      name: `Plan ${plans.length + 1}`,
+      startingStake: defaultPreset.startingStake,
+      targetOdds: defaultPreset.targetOdds,
+      durationDays: defaultPreset.durationDays,
+      skimPercent: defaultPreset.skimPercent,
+      skimStartDay: defaultPreset.skimStartDay,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    setPlans(prev => [...prev, newPlan]);
+    setActivePlanId(newPlan.id);
+    syncPlanToCloud(newPlan);
+  };
+
+  const handleDeletePlan = (planId: string) => {
+    if (plans.length <= 1) return;
+    const remaining = plans.filter(p => p.id !== planId);
+    setPlans(remaining);
+    if (activePlanId === planId && remaining[0]) {
+      setActivePlanId(remaining[0].id);
+    }
+    setDayOverridesMap(prev => {
+      const next = { ...prev };
+      delete next[planId];
+      return next;
+    });
+    void import('../services/firebase')
+      .then(fb => {
+        if (fb.auth.currentUser) {
+          void fb.deleteStakingPlanFromFirestore(planId);
+        }
+      })
+      .catch(() => {});
+  };
+
   const completedDaysCount = progression.days.filter(d => d.status === 'WON').length;
   const progressPercent = Math.round((completedDaysCount / activePlan.durationDays) * 100);
 
@@ -319,6 +372,58 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                 <Award className="w-3.5 h-3.5" />
                 {progressPercent}% Complete
               </div>
+            </div>
+
+            {/* Saved Plans Switcher Bar */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {plans.map(plan => {
+                const isCurrent = plan.id === activePlan.id;
+                return (
+                  <div
+                    key={plan.id}
+                    className={`inline-flex items-center rounded-full border text-xs font-bold transition-all ${
+                      isCurrent
+                        ? 'bg-[#111214] text-white border-[#111214]'
+                        : 'bg-[#F4F5F7] text-[#4B5563] border-[#EAECEF] hover:border-[#111214]/40'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActivePlanId(plan.id);
+                        setIsEditingName(false);
+                      }}
+                      className="px-3 py-1 cursor-pointer truncate max-w-[150px]"
+                    >
+                      {plan.name}
+                    </button>
+                    {plans.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeletePlan(plan.id)}
+                        title={`Delete ${plan.name}`}
+                        aria-label={`Delete ${plan.name}`}
+                        className={`pr-2 pl-0.5 py-1 cursor-pointer transition-colors ${
+                          isCurrent
+                            ? 'text-white/60 hover:text-rose-300'
+                            : 'text-[#9CA3AF] hover:text-rose-500'
+                        }`}
+                      >
+                        <Trash2 className="w-3 h-3" />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+
+              <button
+                type="button"
+                onClick={handleCreatePlan}
+                className="inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#F4F5F7] hover:bg-[#D6FA3B] text-[#111214] border border-dashed border-[#D0D5DD] text-xs font-bold transition-all cursor-pointer"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>New Plan</span>
+              </button>
             </div>
 
             {/* Plan Title & Edit */}
@@ -846,8 +951,9 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                             </button>
                           )}
 
-                          {matchingMatchesForOdds.length > 0 ? (
+                          {onFindPicksNearOdds || matchingMatchesForOdds.length > 0 ? (
                             <button
+                              type="button"
                               onClick={() => {
                                 if (onFindPicksNearOdds) {
                                   onFindPicksNearOdds(day.targetOdds);
@@ -862,10 +968,11 @@ export const StakingPlannerTab: React.FC<StakingPlannerTabProps> = ({
                             </button>
                           ) : (
                             <button
+                              type="button"
                               onClick={onOpenMatchesTab}
                               className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full bg-[#F4F5F7] hover:bg-[#EAECEF] text-[#7A7F87] hover:text-[#111214] border border-[#EAECEF] text-xs font-sans font-semibold transition-all cursor-pointer"
                             >
-                              <span>Archive</span>
+                              <span>Matches</span>
                               <ExternalLink className="w-3 h-3" />
                             </button>
                           )}

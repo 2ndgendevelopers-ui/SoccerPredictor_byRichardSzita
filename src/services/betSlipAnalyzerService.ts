@@ -1,10 +1,10 @@
-import { Type, type GenerateContentResponse } from '@google/genai';
+import { ThinkingLevel, Type, type GenerateContentResponse } from '@google/genai';
 import type {
   GeminiMissingLegAssessment,
   GroundingSource,
   LiveLegGroundingAssessment,
 } from '../types/predictor.ts';
-import { runWithGeminiFallback } from './geminiClient.ts';
+import { getGeminiErrorStatus, runWithGeminiFallback } from './geminiClient.ts';
 
 export interface MissingLegInput {
   legIndex: number;
@@ -203,17 +203,84 @@ Return ONLY raw valid JSON (no markdown fences, no commentary) matching this exa
 Note: If verdict is "RISKY" or "CONTRADICTS", set "better_alternative" to:
 {"action": "SWAP" | "REMOVE", "market": "...", "selection": "...", "estimated_prob": 72.0, "estimated_odds": 1.35, "rationale": "..."}`;
 
-  const response: GenerateContentResponse = await runWithGeminiFallback((ai, model) =>
-    ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'You are a Bet Slip Analyser with Google Search Grounding. Always verify live team news, player news, weather, and H2H via Google Search. Never invent lineups, injuries, suspensions, or weather. Output ONLY valid JSON.',
-        tools: [{ googleSearch: {} }],
-      },
-    })
-  );
+  let response: GenerateContentResponse;
+  try {
+    response = await runWithGeminiFallback(
+      (ai, model) =>
+        ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are a Bet Slip Analyser with Google Search Grounding. Always verify live team news, player news, weather, and H2H via Google Search. Never invent lineups, injuries, suspensions, or weather. Output ONLY valid JSON.',
+            tools: [{ googleSearch: {} }],
+            ...(model.startsWith('gemini-4')
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
+          },
+        }),
+      { maxAttemptsPerModel: 1 }
+    );
+  } catch (err: unknown) {
+    const status = getGeminiErrorStatus(err);
+    // Search Grounding has tighter quota than plain text; fall back cleanly without search
+    if (status === 429 || status === 503 || status === 403 || status === 404) {
+      const noSearchPrompt = `Today's date: ${todayStr}
+You are collaborating with a quantitative ML football predictor to analyze an off-archive bet slip leg NOT covered in the ML database.
+Live web search is temporarily unavailable, so evaluate purely from realistic team strength, market risk, and implied decimal odds.
+
+LEG TO ANALYZE:
+${JSON.stringify(inputLeg, null, 2)}
+
+MANDATORY RULES:
+- NEVER invent lineups, injuries, suspensions, weather, or recent match scores.
+- Set "grounding_summary", "team_news", "player_news", "match_conditions", and "h2h_analysis" strictly to "No live info found".
+- Assess whether the chosen market & selection is high probability ("PASS") or high variance ("RISKY" / "CONTRADICTS"), and propose a safer "better_alternative" if risky.
+
+Return ONLY raw valid JSON matching this exact structure:
+{
+  "legIndex": ${inputLeg.legIndex},
+  "home_team": ${JSON.stringify(inputLeg.home_team)},
+  "away_team": ${JSON.stringify(inputLeg.away_team)},
+  "estimated_win_prob": 62.5,
+  "is_high_chance": false,
+  "verdict": "PASS | RISKY | CONTRADICTS",
+  "grounding_verdict": "value | risky | avoid",
+  "confidence": "low | medium",
+  "grounding_summary": "No live info found",
+  "team_news": "No live info found",
+  "player_news": "No live info found",
+  "match_conditions": "No live info found",
+  "h2h_analysis": "No live info found",
+  "risk_factors": ["concise market or odds variance risk factor"],
+  "reasoning": "1-2 concise sentences explaining verdict from team strength and market probability.",
+  "model_top_pick": {
+    "market": "1X2",
+    "selection": "Most likely outcome",
+    "estimated_prob": 58.0
+  },
+  "better_alternative": null
+}`;
+      response = await runWithGeminiFallback(
+        (ai, model) =>
+          ai.models.generateContent({
+            model,
+            contents: noSearchPrompt,
+            config: {
+              systemInstruction:
+                'You are a Bet Slip Analyser. Live web search is offline, so never invent lineups, injuries, weather, or H2H scores; set all live info fields strictly to "No live info found". Output ONLY valid JSON.',
+              responseMimeType: 'application/json',
+              ...(model.startsWith('gemini-4')
+                ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+                : {}),
+            },
+          }),
+        { maxAttemptsPerModel: 1 }
+      );
+    } else {
+      throw err;
+    }
+  }
 
   const raw = parseJsonFromResponseText<Record<string, unknown>>(response.text ?? '{}', {});
   const sources = extractGroundingSources(response);
@@ -428,17 +495,59 @@ Return ONLY valid raw JSON (no markdown fences, no extra prose):
   "risk_factors": ["..."]
 }`;
 
-  const response: GenerateContentResponse = await runWithGeminiFallback((ai, model) =>
-    ai.models.generateContent({
-      model,
-      contents: prompt,
-      config: {
-        systemInstruction:
-          'You are a Bet Slip Analyser. Never invent lineups, injuries, suspensions, weather, or team news. Always combine ML data (70% base) + verified Google Search results (30% live context). Return ONLY valid JSON.',
-        tools: [{ googleSearch: {} }],
-      },
-    })
-  );
+  let response: GenerateContentResponse;
+  try {
+    response = await runWithGeminiFallback(
+      (ai, model) =>
+        ai.models.generateContent({
+          model,
+          contents: prompt,
+          config: {
+            systemInstruction:
+              'You are a Bet Slip Analyser. Never invent lineups, injuries, suspensions, weather, or team news. Always combine ML data (70% base) + verified Google Search results (30% live context). Return ONLY valid JSON.',
+            tools: [{ googleSearch: {} }],
+            ...(model.startsWith('gemini-4')
+              ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+              : {}),
+          },
+        }),
+      { maxAttemptsPerModel: 1 }
+    );
+  } catch (err: unknown) {
+    const status = getGeminiErrorStatus(err);
+    // If Search Grounding is temporarily quota-limited/unavailable, gracefully retain 100% Predictor ML baseline without fabricating live context
+    if (status === 429 || status === 503 || status === 403 || status === 404) {
+      const impliedPct =
+        inputLeg.odds && inputLeg.odds > 1.01 ? (1 / inputLeg.odds) * 100 : null;
+      const verdict: 'value' | 'risky' | 'avoid' =
+        mlProbPct < 48
+          ? 'avoid'
+          : mlProbPct < 60 || (impliedPct !== null && mlProbPct < impliedPct - 2)
+          ? 'risky'
+          : 'value';
+
+      return {
+        legIndex: inputLeg.legIndex,
+        home_team: inputLeg.home_team,
+        away_team: inputLeg.away_team,
+        verdict,
+        ml_probability: mlProbPct,
+        adjusted_probability: mlProbPct,
+        confidence: 'medium',
+        grounding_summary:
+          'Live web search is temporarily busy; verdict retains Predictor ML model probability.',
+        team_news: 'No live info found',
+        player_news: 'No live info found',
+        match_conditions: 'No live info found',
+        h2h_analysis: 'No live info found',
+        reason: `Predictor ML base evaluation (${mlProbPct}% win probability) retained while live search capacity recovers.`,
+        risk_factors: [],
+        sources: [],
+        hasLiveInfo: false,
+      };
+    }
+    throw err;
+  }
 
   const raw = parseJsonFromResponseText<Record<string, unknown>>(response.text ?? '{}', {});
   const sources = extractGroundingSources(response);
@@ -642,7 +751,7 @@ export function validateAndDecodeBase64Image(input: {
   let raw = input.imageBase64.trim();
   let detectedMime = typeof input.mimeType === 'string' ? normalizeMimeType(input.mimeType) : '';
 
-  const dataUriMatch = raw.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,(.+)$/s);
+  const dataUriMatch = raw.match(/^data:(image\/[a-zA-Z0-9+.-]+)(?:;[^,]+)*;base64,(.+)$/s);
   if (dataUriMatch) {
     detectedMime = normalizeMimeType(dataUriMatch[1]);
     raw = dataUriMatch[2].trim();
@@ -656,11 +765,16 @@ export function validateAndDecodeBase64Image(input: {
     throw err;
   }
 
-  const cleanBase64 = raw.replace(/\s+/g, '');
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 !== 0) {
+  // Normalize whitespace, URL-safe base64 characters, and optional missing padding
+  let cleanBase64 = raw.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(cleanBase64) || cleanBase64.length % 4 === 1) {
     const err = new Error('Invalid base64 image encoding.') as Error & { statusCode?: number };
     err.statusCode = 400;
     throw err;
+  }
+  const padNeeded = (4 - (cleanBase64.length % 4)) % 4;
+  if (padNeeded > 0) {
+    cleanBase64 += '='.repeat(padNeeded);
   }
 
   // Quick pre-check before Buffer allocation
@@ -790,6 +904,9 @@ export async function analyzeBetSlipImage(input: {
       contents: { parts: [imagePart, textPart] },
       config: {
         responseMimeType: 'application/json',
+        ...(model.startsWith('gemini-4')
+          ? { thinkingConfig: { thinkingLevel: ThinkingLevel.LOW } }
+          : {}),
         responseSchema: {
           type: Type.OBJECT,
           properties: {

@@ -90,6 +90,11 @@ export default function App() {
   const [isSyncingLive, setIsSyncingLive] = useState<boolean>(false);
   const [globalExpandedMatch, setGlobalExpandedMatch] = useState<Match | null>(null);
   const [searchTriggerNonce, setSearchTriggerNonce] = useState(0);
+  const [targetOddsFilter, setTargetOddsFilter] = useState<{
+    odds: number;
+    nonce: number;
+  } | null>(null);
+
   const handleFocusSearch = useCallback(() => {
     setActiveTab('matches');
     setSearchTriggerNonce(n => n + 1);
@@ -369,6 +374,26 @@ export default function App() {
     if (found) {
       void import('./services/firebase')
         .then(fb => fb.deleteStarredPickFromFirestore(found.matchId, found.market))
+        .catch(() => {});
+    }
+  }, []);
+
+  const handleClearAllStarredPicks = useCallback(() => {
+    const previous = starredPicksRef.current;
+    setStarredPicks([]);
+    try {
+      localStorage.removeItem(LOCAL_STARRED_PICKS_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+    if (previous.length > 0) {
+      void import('./services/firebase')
+        .then(fb => {
+          if (!fb.auth.currentUser) return;
+          void Promise.all(
+            previous.map(p => fb.deleteStarredPickFromFirestore(p.matchId, p.market))
+          );
+        })
         .catch(() => {});
     }
   }, []);
@@ -835,6 +860,8 @@ export default function App() {
                 onToggleStarPick={handleToggleStarPick}
                 onOpenStarredTracker={handleOpenStarredTracker}
                 searchTriggerNonce={searchTriggerNonce}
+                targetOddsFilter={targetOddsFilter}
+                onClearTargetOddsFilter={() => setTargetOddsFilter(null)}
               />
             ) : (
               <MatchExplorer
@@ -851,6 +878,8 @@ export default function App() {
                 onToggleStarPick={handleToggleStarPick}
                 onOpenStarredTracker={handleOpenStarredTracker}
                 searchTriggerNonce={searchTriggerNonce}
+                targetOddsFilter={targetOddsFilter}
+                onClearTargetOddsFilter={() => setTargetOddsFilter(null)}
               />
             ))}
 
@@ -895,6 +924,7 @@ export default function App() {
               starredPickIds={starredPickIds}
               onToggleStarPick={handleToggleStarPick}
               onRemoveStarredPick={handleRemoveStarredPick}
+              onClearStarredPicks={handleClearAllStarredPicks}
               focusMarketRequest={trackerFocusRequest}
             />
           )}
@@ -902,6 +932,10 @@ export default function App() {
           {activeTab === 'staking' && (
             <StakingPlannerTab
               matches={frontendMatches}
+              onFindPicksNearOdds={targetOdds => {
+                setTargetOddsFilter({ odds: targetOdds, nonce: Date.now() });
+                setActiveTab('matches');
+              }}
               onOpenMatchesTab={() => setActiveTab('matches')}
             />
           )}

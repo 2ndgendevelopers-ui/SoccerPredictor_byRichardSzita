@@ -186,7 +186,16 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
   const readImageFile = (file: File) => {
     setErrorMsg(null);
 
-    const normalizedType = file.type === 'image/jpg' ? 'image/jpeg' : file.type;
+    let normalizedType = (file.type || '').trim().toLowerCase();
+    if (normalizedType === 'image/jpg' || normalizedType === 'image/pjpeg') {
+      normalizedType = 'image/jpeg';
+    }
+    if (!normalizedType) {
+      const ext = file.name.split('.').pop()?.toLowerCase();
+      if (ext === 'png') normalizedType = 'image/png';
+      else if (ext === 'jpg' || ext === 'jpeg') normalizedType = 'image/jpeg';
+      else if (ext === 'webp') normalizedType = 'image/webp';
+    }
     if (!ALLOWED_TYPES.has(normalizedType)) {
       setErrorMsg('Please upload a PNG, JPG/JPEG, or WEBP image of your bet slip.');
       return;
@@ -941,7 +950,7 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                     Upload or Drag Your Bet Slip Screenshot
                   </h2>
                   <p className="text-xs text-[#7A7F87] leading-relaxed">
-                    Drop an image here, paste with Ctrl+V, or tap the upload button below. Supports PNG, JPG, and WEBP up to 5MB.
+                    Drop an image here, paste with Ctrl+V, or tap the upload button below. Supports PNG, JPG, and WEBP up to 10MB (auto-optimized).
                   </p>
                 </div>
 
