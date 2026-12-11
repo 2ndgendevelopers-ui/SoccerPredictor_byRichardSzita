@@ -175,7 +175,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     if (fixtures.length <= 1 || isPaused) return;
     const autoRotate = setInterval(() => {
       setSelectedIdx(prev => (prev + 1) % fixtures.length);
-    }, 4000);
+    }, 3000);
     return () => clearInterval(autoRotate);
   }, [fixtures.length, isPaused]);
 
