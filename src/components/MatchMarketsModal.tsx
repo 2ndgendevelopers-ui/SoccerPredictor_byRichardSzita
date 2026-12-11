@@ -176,7 +176,7 @@ export const MatchMarketsModal: React.FC<MatchMarketsModalProps> = ({
       aria-label={`${match.homeTeam} vs ${match.awayTeam} Details`}
     >
       <div
-        className="w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] bg-[#F6F7F9] border border-[#ECEEF2] rounded-t-[28px] sm:rounded-[28px] shadow-[0_24px_60px_rgba(17,18,20,0.24)] flex flex-col overflow-hidden text-[#111214]"
+        className="w-full max-w-4xl max-h-[94vh] sm:max-h-[90vh] bg-[#E8ECF1] border border-[#DCE1EA] rounded-t-[28px] sm:rounded-[28px] shadow-[0_24px_60px_rgba(17,18,20,0.24)] flex flex-col overflow-hidden text-[#111214]"
         onClick={e => e.stopPropagation()}
       >
         {/* Clean White Top Header (Exact Screen 2 Match Details Layout) */}

@@ -98,7 +98,7 @@ export const Header: React.FC<HeaderProps> = ({
     icon: React.ComponentType<{ className?: string }>;
     badge?: number;
   }[] = [
-    { id: 'matches', label: 'Matches', mobileLabel: 'Home', icon: Home },
+    { id: 'matches', label: 'Matches', mobileLabel: 'Matches', icon: Home },
     {
       id: 'slip',
       label: 'Builder',
@@ -111,90 +111,133 @@ export const Header: React.FC<HeaderProps> = ({
     { id: 'staking', label: 'Staking', mobileLabel: 'Stake', icon: Wallet },
   ];
 
-  // Mobile Layout: Exact Image Top Bar (Bankroll + Lime '+' on Left, Badge & Search & Account Icons on Right)
-  // + Fixed Floating Obsidian Capsule Bottom Dock with Electric-Lime Active Circle
+  const activeDockIndex = Math.max(
+    0,
+    dockItems.findIndex(item => item.id === activeTab)
+  );
+
+  // Mobile Layout: Clean Top Sticky Header (Row 1: Brand + Starred/Auth; Row 2: Top Navigation Capsule with Sliding Active Pill)
   if (isMobile) {
     return (
-      <>
-        <header className="sticky top-0 z-40 bg-[#F6F7F9]/95 backdrop-blur-md">
-          <div className="px-4 h-14 flex items-center justify-between gap-2">
-            {/* Left: Brand Tap */}
-            <div className="flex items-center gap-2 min-w-0">
+      <header className="sticky top-0 z-40 bg-[#E8ECF1]/95 backdrop-blur-md border-b border-[#DCE1EA]">
+        <div className="px-3.5 h-12 flex items-center justify-between gap-2">
+          {/* Left: Mascot + Brand Wordmark */}
+          <button
+            type="button"
+            onClick={() => setActiveTab('matches')}
+            aria-label="Go to Matches Home"
+            className="flex items-center gap-2 min-w-0 shrink-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[#111214]"
+          >
+            <MascotIcon size="sm" className="border-[#DCE1EA] shadow-xs" />
+            <span className="font-sport text-base font-extrabold tracking-tight text-[#111214] whitespace-nowrap">
+              kickedge
+            </span>
+          </button>
+
+          {/* Right: Starred Shortcut + Profile/Sign In */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onOpenStarred && (
               <button
                 type="button"
-                onClick={() => setActiveTab('matches')}
-                aria-label="Go to Matches Home"
-                className="shrink-0 cursor-pointer rounded-xl focus-visible:outline-2 focus-visible:outline-[#111214]"
+                onClick={onOpenStarred}
+                aria-label={`View ${starredCount} starred picks`}
+                title="Starred Picks"
+                className="flat-press relative w-9 h-9 rounded-full bg-white border border-[#DCE1EA] text-[#111214] flex items-center justify-center shadow-[0_2px_8px_rgba(17,18,20,0.05)] cursor-pointer"
               >
-                <MascotIcon size="sm" className="border-[#ECEEF2] shadow-xs" />
+                <Star className={`w-4 h-4 ${starredCount > 0 ? 'fill-[#111214] text-[#111214]' : ''}`} />
+                {starredCount > 0 && (
+                  <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#D6FA3B] text-[#111214] border border-white font-mono text-[9px] font-extrabold flex items-center justify-center tabular-nums">
+                    {starredCount}
+                  </span>
+                )}
               </button>
-            </div>
+            )}
 
-            {/* Right: Starred Picks Notification Badge + Search + Profile/Sign In */}
-            <div className="flex items-center gap-1.5 shrink-0">
-              {onOpenStarred && (
-                <button
-                  type="button"
-                  onClick={onOpenStarred}
-                  aria-label={`View ${starredCount} starred picks`}
-                  title="Starred Picks"
-                  className="flat-press relative w-9 h-9 rounded-full bg-white border border-[#ECEEF2] text-[#111214] flex items-center justify-center shadow-[0_2px_8px_rgba(17,18,20,0.04)] cursor-pointer"
-                >
-                  <Star className={`w-4 h-4 ${starredCount > 0 ? 'fill-[#111214] text-[#111214]' : ''}`} />
-                  {starredCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#D6FA3B] text-[#111214] border border-white font-mono text-[9px] font-extrabold flex items-center justify-center tabular-nums">
-                      {starredCount}
-                    </span>
-                  )}
-                </button>
-              )}
-
-              {onFocusSearch && (
-                <button
-                  type="button"
-                  onClick={onFocusSearch}
-                  aria-label="Search matches"
-                  title="Search teams or fixtures"
-                  className="flat-press w-9 h-9 rounded-full bg-white border border-[#ECEEF2] text-[#111214] flex items-center justify-center shadow-[0_2px_8px_rgba(17,18,20,0.04)] cursor-pointer"
-                >
-                  <Search className="w-4 h-4" />
-                </button>
-              )}
-
-              {currentUser ? (
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  title="Sign Out"
-                  className="flat-press w-9 h-9 rounded-full bg-white border border-[#ECEEF2] p-0.5 flex items-center justify-center cursor-pointer overflow-hidden shadow-[0_2px_8px_rgba(17,18,20,0.04)]"
-                >
-                  {currentUser.photoURL ? (
-                    <img
-                      src={currentUser.photoURL}
-                      alt={currentUser.displayName || 'Account'}
-                      className="w-full h-full rounded-full object-cover"
-                      referrerPolicy="no-referrer"
-                    />
-                  ) : (
-                    <UserIcon className="w-4 h-4 text-[#111214]" />
-                  )}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleLogin}
-                  disabled={isLoggingIn}
-                  aria-label="Sign In with Google"
-                  title="Sign In with Google"
-                  className="flat-press w-9 h-9 rounded-full bg-[#111214] text-[#D6FA3B] flex items-center justify-center cursor-pointer shadow-xs"
-                >
-                  <LogIn className="w-4 h-4" />
-                </button>
-              )}
-            </div>
+            {currentUser ? (
+              <button
+                type="button"
+                onClick={handleLogout}
+                title="Sign Out"
+                className="flat-press w-9 h-9 rounded-full bg-white border border-[#DCE1EA] p-0.5 flex items-center justify-center cursor-pointer overflow-hidden shadow-[0_2px_8px_rgba(17,18,20,0.05)]"
+              >
+                {currentUser.photoURL ? (
+                  <img
+                    src={currentUser.photoURL}
+                    alt={currentUser.displayName || 'Account'}
+                    className="w-full h-full rounded-full object-cover"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <UserIcon className="w-4 h-4 text-[#111214]" />
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={handleLogin}
+                disabled={isLoggingIn}
+                aria-label="Sign In with Google"
+                title="Sign In with Google"
+                className="flat-press w-9 h-9 rounded-full bg-[#111214] text-[#D6FA3B] flex items-center justify-center cursor-pointer shadow-xs"
+              >
+                <LogIn className="w-4 h-4" />
+              </button>
+            )}
           </div>
-          {authError && (
-            <div className="max-w-md mx-auto mt-1.5 flex items-center justify-between gap-2 bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[11px] font-medium px-3 py-1.5 rounded-xl">
+        </div>
+
+        {/* Row 2: Top Navigation Bar with Smooth Sliding Lime Pill */}
+        <div className="px-3 pb-2.5">
+          <nav
+            aria-label="Mobile Navigation"
+            role="tablist"
+            className="mobile-top-nav max-w-lg mx-auto"
+          >
+            <div className="mobile-top-nav-track">
+              <div
+                aria-hidden="true"
+                className="mobile-top-nav-pill"
+                style={{ transform: `translate3d(${activeDockIndex * 100}%, 0, 0)` }}
+              />
+              {dockItems.map(item => {
+                const Icon = item.icon;
+                const isActive = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setActiveTab(item.id)}
+                    className={`mobile-top-nav-item ${isActive ? 'is-active' : ''}`}
+                  >
+                    <div className="relative flex items-center justify-center">
+                      <Icon className="w-3.5 h-3.5" />
+                      {item.badge !== undefined && (
+                        <span
+                          className={`absolute -top-1.5 -right-2.5 min-w-[14px] h-[14px] px-1 rounded-full font-mono text-[8px] font-extrabold flex items-center justify-center tabular-nums transition-colors duration-200 ${
+                            isActive
+                              ? 'bg-[#111214] text-[#D6FA3B]'
+                              : 'bg-[#D6FA3B] text-[#111214]'
+                          }`}
+                        >
+                          {item.badge}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[10px] font-bold leading-none tracking-tight whitespace-nowrap">
+                      {item.mobileLabel}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </nav>
+        </div>
+
+        {authError && (
+          <div className="px-3 pb-2">
+            <div className="max-w-md mx-auto flex items-center justify-between gap-2 bg-[#FEF2F2] border border-[#FECACA] text-[#B91C1C] text-[11px] font-medium px-3 py-1.5 rounded-xl">
               <span>{authError}</span>
               <button
                 type="button"
@@ -204,55 +247,15 @@ export const Header: React.FC<HeaderProps> = ({
                 Dismiss
               </button>
             </div>
-          )}
-        </header>
-
-        {/* Floating Obsidian Capsule Bottom Dock (Exact Screen 1 & Screen 3 Dock) */}
-        <nav
-          aria-label="Mobile Bottom Navigation"
-          role="tablist"
-          className="fixed bottom-3 left-3 right-3 z-40 max-w-md mx-auto bottom-dock"
-        >
-          {dockItems.map(item => {
-            const Icon = item.icon;
-            const isActive = activeTab === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                onClick={() => setActiveTab(item.id)}
-                className={`bottom-dock-item ${isActive ? 'is-active' : ''}`}
-              >
-                <div className="relative flex items-center justify-center">
-                  <Icon className="w-4 h-4" />
-                  {item.badge !== undefined && (
-                    <span
-                      className={`absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-1 rounded-full font-mono text-[9px] font-extrabold flex items-center justify-center tabular-nums ${
-                        isActive
-                          ? 'bg-[#111214] text-[#D6FA3B]'
-                          : 'bg-[#D6FA3B] text-[#111214]'
-                      }`}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-                <span className="text-[9px] font-bold leading-none tracking-tight whitespace-nowrap">
-                  {item.mobileLabel}
-                </span>
-              </button>
-            );
-          })}
-        </nav>
-      </>
+          </div>
+        )}
+      </header>
     );
   }
 
-  // Desktop Top Sticky Bar: Brand + Bankroll Pill, Full 6-Tab Obsidian Capsule, Starred + Search + Auth
+  // Desktop Top Sticky Bar
   return (
-    <header className="border-b border-[#ECEEF2] bg-[#F6F7F9]/95 backdrop-blur-md sticky top-0 z-40">
+    <header className="border-b border-[#DCE1EA] bg-[#E8ECF1]/95 backdrop-blur-md sticky top-0 z-40">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
         {/* Left: Mascot + Brand Wordmark */}
         <div className="flex items-center gap-3 shrink-0">
@@ -261,7 +264,7 @@ export const Header: React.FC<HeaderProps> = ({
             onClick={() => setActiveTab('matches')}
             className="whitespace-nowrap shrink-0 cursor-pointer flex items-center gap-2.5 focus-visible:outline-2 focus-visible:outline-[#111214]"
           >
-            <MascotIcon size="sm" className="border-[#ECEEF2] shadow-xs" />
+            <MascotIcon size="sm" className="border-[#DCE1EA] shadow-xs" />
             <span className="font-sport text-lg font-extrabold tracking-tight text-[#111214]">
               kickedge
             </span>

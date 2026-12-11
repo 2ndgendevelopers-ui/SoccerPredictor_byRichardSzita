@@ -677,13 +677,13 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
         </div>
       </section>
 
-      {/* PILLAR C: Dixon-Coles Scorelines + Server-Side Gemini Analyst Brief */}
+      {/* PILLAR C: Likely Scorelines + Simple Gemini Match Summary */}
       <section className="bg-white border border-[#EAECEF] rounded-[24px] p-4 sm:p-5 space-y-4 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F0F1F4] pb-2.5">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 text-[#111214]" />
             <h3 className="font-sport text-base font-extrabold text-[#111214]">
-              Pillar C · Dixon-Coles Scorelines &amp; Gemini Analyst Brief
+              Likely Scorelines &amp; Gemini Summary
             </h3>
           </div>
 
@@ -695,12 +695,12 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
           >
             <Sparkles className="w-3.5 h-3.5" />
             <span>
-              {isGeneratingBrief ? 'Synthesizing 3 Pillars...' : 'Generate Gemini Analyst Brief'}
+              {isGeneratingBrief ? 'Writing summary...' : 'Get Gemini Summary'}
             </span>
           </button>
         </div>
 
-        {/* Top Dixon-Coles Exact Scorelines */}
+        {/* Top Likely Scorelines */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-xs font-mono tabular-nums">
           {pC.topScores.map((sc, idx) => (
             <div
@@ -749,13 +749,20 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h4 className="font-sport text-base font-extrabold text-[#111214]">{brief.headline}</h4>
               <span className="px-3 py-1 rounded-full bg-[#D6FA3B] text-[#111214] font-mono text-[11px] font-extrabold">
-                {brief.verdict.replace('_', ' ')} · {brief.recommendedMarket}
+                {brief.verdict === 'STRONG_VALUE'
+                  ? 'Strong Value'
+                  : brief.verdict === 'PLAYABLE_EDGE'
+                  ? 'Good Pick'
+                  : brief.verdict === 'PASS_RISK'
+                  ? 'Risky Match'
+                  : 'Fair Odds'}{' '}
+                · {brief.recommendedMarket}
               </span>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-[#16A34A] block">Key Drivers</span>
+                <span className="text-[11px] font-bold text-[#16A34A] block">Why This Makes Sense</span>
                 <ul className="space-y-1 text-[#111214]">
                   {brief.keyDrivers.map((d, i) => (
                     <li key={i} className="flex items-start gap-1.5">
@@ -767,7 +774,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               </div>
 
               <div className="space-y-1.5">
-                <span className="text-[11px] font-bold text-[#D97706] block">Risk Warnings</span>
+                <span className="text-[11px] font-bold text-[#D97706] block">Watch Out For</span>
                 <ul className="space-y-1 text-[#111214]">
                   {brief.riskWarnings.map((w, i) => (
                     <li key={i} className="flex items-start gap-1.5">
@@ -783,7 +790,7 @@ export const AnalystBreakdownPanel: React.FC<AnalystBreakdownPanelProps> = ({
               <div className="pt-2.5 border-t border-[#EAECEF] space-y-1.5 text-xs">
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#111214]">
                   <Globe className="w-3.5 h-3.5" />
-                  <span>Live Search Grounding</span>
+                  <span>Latest Team News</span>
                 </div>
                 <p className="text-[#4B5563] leading-relaxed">{brief.groundingSummary}</p>
                 {brief.sources && brief.sources.length > 0 && (

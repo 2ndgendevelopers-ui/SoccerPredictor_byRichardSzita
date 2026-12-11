@@ -57,9 +57,26 @@ const TabFallback: React.FC = () => (
   </div>
 );
 
+const TAB_ORDER: AppTab[] = ['matches', 'slip', 'tracker', 'analyzer', 'staking'];
+
 export default function App() {
   const { isMobile } = useDeviceDetection();
-  const [activeTab, setActiveTab] = useState<AppTab>('matches');
+  const [activeTab, setActiveTabState] = useState<AppTab>('matches');
+  const [tabDirection, setTabDirection] = useState<'forward' | 'backward' | 'none'>('none');
+
+  const setActiveTab = useCallback((nextTab: AppTab) => {
+    setActiveTabState(prevTab => {
+      if (prevTab === nextTab) return prevTab;
+      const prevIdx = TAB_ORDER.indexOf(prevTab);
+      const nextIdx = TAB_ORDER.indexOf(nextTab);
+      setTabDirection(nextIdx >= prevIdx ? 'forward' : 'backward');
+      return nextTab;
+    });
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
+
   const [matches, setMatches] = useState<Match[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
   const [posterFixtures, setPosterFixtures] = useState<PosterFixture[]>([]);
@@ -72,7 +89,7 @@ export default function App() {
   const handleFocusSearch = useCallback(() => {
     setActiveTab('matches');
     setSearchTriggerNonce(n => n + 1);
-  }, []);
+  }, [setActiveTab]);
 
   const [trackerLedger, setTrackerLedger] = useState<TrackerLedger>(() => {
     try {
@@ -726,7 +743,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-[#F6F7F9] text-[#111214] flex flex-col font-sans">
+    <div className="min-h-screen bg-[#E8ECF1] text-[#111214] flex flex-col font-sans">
       <Header
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -744,7 +761,17 @@ export default function App() {
         onFocusSearch={handleFocusSearch}
       />
 
-      <main className={`flex-1 max-w-7xl w-full mx-auto ${isMobile ? 'px-4 pt-3 pb-24' : 'px-4 sm:px-6 lg:px-8 py-6'}`}>
+      <main className={`flex-1 max-w-7xl w-full mx-auto ${isMobile ? 'px-3.5 pt-3.5 pb-8' : 'px-4 sm:px-6 lg:px-8 py-6'}`}>
+        <div
+          key={activeTab}
+          className={
+            tabDirection === 'forward'
+              ? 'animate-tab-forward'
+              : tabDirection === 'backward'
+              ? 'animate-tab-backward'
+              : ''
+          }
+        >
         <Suspense fallback={<TabFallback />}>
           {activeTab === 'matches' &&
             (isMobile ? (
@@ -833,6 +860,7 @@ export default function App() {
             />
           )}
         </Suspense>
+        </div>
       </main>
 
       {!isMobile && (

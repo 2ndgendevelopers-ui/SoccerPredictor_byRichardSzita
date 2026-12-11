@@ -3,7 +3,6 @@ import {
   Search,
   SlidersHorizontal,
   Calendar,
-  Star,
 } from 'lucide-react';
 import type { Match, PosterFixture, SlipLeg, StarredPickInput, Team } from '../types/predictor';
 import { formatLeagueDisplayName } from '../utils/teamMedia';
@@ -54,9 +53,7 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
   onToggleLeg,
   isSyncing = false,
   starredPickIds,
-  starredCount = 0,
   onToggleStarPick,
-  onOpenStarredTracker,
   searchTriggerNonce = 0,
 }) => {
   const [selectedLeague, setSelectedLeague] = useState<string>('ALL');
@@ -263,21 +260,6 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
                 {tab.label}
               </button>
             ))}
-
-            {onOpenStarredTracker && (
-              <button
-                type="button"
-                onClick={onOpenStarredTracker}
-                className={`flat-press px-3.5 py-1.5 font-sport text-xs font-bold rounded-full whitespace-nowrap cursor-pointer border inline-flex items-center gap-1.5 ${
-                  starredCount > 0
-                    ? 'bg-[#D6FA3B] text-[#111214] border-[#C5EB2B]'
-                    : 'bg-white text-[#7A7F87] border-[#ECEEF2]'
-                }`}
-              >
-                <Star className={`w-3.5 h-3.5 ${starredCount > 0 ? 'fill-[#111214] text-[#111214]' : ''}`} />
-                <span className="tabular-nums">Starred ({starredCount})</span>
-              </button>
-            )}
           </div>
         )}
 

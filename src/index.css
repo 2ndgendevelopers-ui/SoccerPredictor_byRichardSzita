@@ -11,20 +11,20 @@
     --primary: #D6FA3B;
     --ink: #111214;
     --muted: #7A7F87;
-    --canvas: #F6F7F9;
+    --canvas: #E8ECF1;
     --surface: #FFFFFF;
-    --border: #ECEEF2;
+    --border: #DCE1EA;
   }
 
   html {
     font-family: "DM Sans", system-ui, sans-serif;
-    background-color: #F6F7F9;
+    background-color: #E8ECF1;
     color: #111214;
   }
 
   body {
     overflow-x: hidden;
-    background-color: #F6F7F9;
+    background-color: #E8ECF1;
     color: #111214;
   }
 
@@ -134,8 +134,40 @@
   }
 }
 
+@keyframes tabEnterForward {
+  from {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes tabEnterBackward {
+  from {
+    opacity: 0;
+    transform: translate3d(-18px, 0, 0) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
 .animate-flat-reveal {
   animation: flatReveal 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-tab-forward {
+  animation: tabEnterForward 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
+}
+
+.animate-tab-backward {
+  animation: tabEnterBackward 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  will-change: transform, opacity;
 }
 
 .animate-cursor-blink {
@@ -176,6 +208,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .animate-flat-reveal,
+  .animate-tab-forward,
+  .animate-tab-backward,
   .animate-logo-pulse,
   .animate-logo-ripple,
   .animate-spotlight-morph-in,
@@ -183,7 +217,9 @@
     animation: none !important;
   }
   .flat-press,
-  .flat-hover-lift {
+  .flat-hover-lift,
+  .mobile-top-nav-pill,
+  .mobile-top-nav-item {
     transition: none !important;
   }
 }
@@ -278,22 +314,40 @@
   box-shadow: 0 2px 10px rgba(214, 250, 59, 0.32);
 }
 
-/* Mobile Floating Obsidian Capsule Dock (Matches Screen 1 & Screen 3 Bottom Nav) */
-.bottom-dock {
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  align-items: center;
-  gap: 4px;
-  padding: 6px;
+/* Mobile Top Sticky Navigation Bar with Sliding Active Lime Pill */
+.mobile-top-nav {
+  padding: 4px;
   border-radius: 9999px;
   background: #111214;
   border: 1px solid #1E2024;
-  box-shadow: 0 16px 36px rgba(17, 18, 20, 0.28);
+  box-shadow: 0 8px 20px rgba(17, 18, 20, 0.14);
 }
 
-.bottom-dock-item {
+.mobile-top-nav-track {
   position: relative;
-  min-height: 46px;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  align-items: center;
+}
+
+.mobile-top-nav-pill {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 20%;
+  border-radius: 9999px;
+  background: #D6FA3B;
+  box-shadow: 0 3px 12px rgba(214, 250, 59, 0.35);
+  transition: transform 300ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+  pointer-events: none;
+}
+
+.mobile-top-nav-item {
+  position: relative;
+  z-index: 1;
+  min-height: 40px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -305,16 +359,15 @@
   color: #9CA3AF;
   border: none;
   cursor: pointer;
-  transition: color 0.18s ease, background-color 0.18s ease, transform 0.12s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 200ms ease, transform 120ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.bottom-dock-item:active {
-  transform: scale(0.95);
+.mobile-top-nav-item:active {
+  transform: scale(0.93);
 }
 
-.bottom-dock-item.is-active,
-.bottom-dock-item[aria-selected="true"] {
-  background: #D6FA3B;
+.mobile-top-nav-item.is-active,
+.mobile-top-nav-item[aria-selected="true"] {
   color: #111214;
-  box-shadow: 0 4px 14px rgba(214, 250, 59, 0.35);
 }
