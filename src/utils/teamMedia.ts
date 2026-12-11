@@ -258,80 +258,74 @@ export interface PlayerDuelPhoto {
   url: string;
   caption: string;
   competition: string;
+  source?: 'custom' | 'espn';
+  width?: number;
+  height?: number;
 }
 
-// Verified HTTP-200 action photographs of players duelling from Google/Wikimedia & ESPN CDN
+// Curated current-season (2026) action photographs fallback from ESPN CDN
 export const PLAYER_DUEL_PHOTOS: PlayerDuelPhoto[] = [
   {
     id: 'duel-1',
-    url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a0/Marko_Divkovic_dribbling_against_Copenhagen.jpg/1280px-Marko_Divkovic_dribbling_against_Copenhagen.jpg',
-    caption: '1v1 Wing Dribble Duel',
-    competition: 'European Clash',
-  },
-  {
-    id: 'duel-2',
     url: 'https://a.espncdn.com/photo/2026/1204/r1755453_1296x729_16-9.jpg',
     caption: 'Premier League Breakthrough',
     competition: 'Premier League',
+    source: 'espn',
   },
   {
-    id: 'duel-3',
-    url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/5/59/Gomis_and_Neust%C3%A4dter_in_a_header_duel_%28October_2017%29.jpg/1280px-Gomis_and_Neust%C3%A4dter_in_a_header_duel_%28October_2017%29.jpg',
-    caption: 'Aerial Midfield Duel',
-    competition: 'European Matchday',
-  },
-  {
-    id: 'duel-4',
+    id: 'duel-2',
     url: 'https://a.espncdn.com/photo/2026/1204/r1755461_1296x729_16-9.jpg',
     caption: 'Touchline Pace & Control',
     competition: 'La Liga Spotlight',
+    source: 'espn',
   },
   {
-    id: 'duel-5',
+    id: 'duel-3',
     url: 'https://a.espncdn.com/photo/2026/1202/r1754727_1296x729_16-9.jpg',
     caption: 'Attacking Breakaway',
     competition: 'La Liga',
+    source: 'espn',
   },
   {
-    id: 'duel-6',
+    id: 'duel-4',
     url: 'https://a.espncdn.com/photo/2026/1125/r1751380_1296x729_16-9.jpg',
     caption: 'High-Press Match Intensity',
     competition: 'Premier League',
+    source: 'espn',
   },
   {
-    id: 'duel-7',
-    url: 'https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9e/Arsenal_Ladies_Vs_Liverpool_%2818420785272%29.jpg/1280px-Arsenal_Ladies_Vs_Liverpool_%2818420785272%29.jpg',
-    caption: 'Box-to-Box Midfield Battle',
-    competition: 'English Football',
-  },
-  {
-    id: 'duel-8',
+    id: 'duel-5',
     url: 'https://a.espncdn.com/photo/2026/1129/r1753016_1296x729_16-9.jpg',
     caption: 'Set-Piece & Corner Threat',
     competition: 'UEFA Spotlight',
+    source: 'espn',
   },
   {
-    id: 'duel-9',
+    id: 'duel-6',
     url: 'https://a.espncdn.com/photo/2026/1202/r1754731_1296x729_16-9.jpg',
     caption: 'Derby Tactical Clash',
     competition: 'Premier League',
+    source: 'espn',
   },
   {
-    id: 'duel-10',
+    id: 'duel-7',
     url: 'https://a.espncdn.com/photo/2026/1126/r1751439_1296x729_16-9.jpg',
     caption: 'Champions League Build-Up',
     competition: 'UEFA Champions League',
+    source: 'espn',
   },
   {
-    id: 'duel-11',
+    id: 'duel-8',
     url: 'https://a.espncdn.com/photo/2026/1128/r1752386_1296x729_16-9.jpg',
     caption: 'Final Third Duel',
     competition: 'La Liga',
+    source: 'espn',
   },
   {
-    id: 'duel-12',
+    id: 'duel-9',
     url: 'https://a.espncdn.com/photo/2026/1203/r1754793_1296x729_16-9.jpg',
     caption: 'Counter-Attack Transition',
     competition: 'Spanish Matchday',
+    source: 'espn',
   },
 ];

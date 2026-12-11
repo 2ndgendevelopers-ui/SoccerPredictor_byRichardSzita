@@ -2,7 +2,11 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Calendar } from 'lucide-react';
 import type { Match, PosterFixture, PosterAspectRatio } from '../types/predictor';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
-import { PLAYER_DUEL_PHOTOS, formatLeagueDisplayName } from '../utils/teamMedia';
+import {
+  PLAYER_DUEL_PHOTOS,
+  formatLeagueDisplayName,
+  type PlayerDuelPhoto,
+} from '../utils/teamMedia';
 import { PosterSkeleton } from './SkeletonLoaders';
 
 interface PreMatchPosterHeroProps {
@@ -127,6 +131,8 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
   const [fixtures, setFixtures] = useState<PosterFixture[]>(() =>
     hasPreloaded ? initialFixtures : []
   );
+  const [duelPhotos, setDuelPhotos] = useState<PlayerDuelPhoto[]>(() => PLAYER_DUEL_PHOTOS);
+  const [portraitMap, setPortraitMap] = useState<Record<string, boolean>>({});
   const [selectedIdx, setSelectedIdx] = useState<number>(0);
   const [aspectRatio] = useState<PosterAspectRatio>('16:9');
   const [isLoading, setIsLoading] = useState<boolean>(!hasPreloaded);
@@ -140,6 +146,26 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
       setIsLoading(false);
     }
   }, [initialFixtures]);
+
+  useEffect(() => {
+    let isMounted = true;
+    async function loadMediaPhotos() {
+      try {
+        const res = await fetch('/api/media/duel-photos');
+        if (!res.ok) return;
+        const data = (await res.json()) as { photos?: PlayerDuelPhoto[] };
+        if (isMounted && Array.isArray(data.photos) && data.photos.length > 0) {
+          setDuelPhotos(data.photos);
+        }
+      } catch {
+        // Keep current-season fallback pool if offline
+      }
+    }
+    void loadMediaPhotos();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (hasPreloaded) return;
@@ -190,15 +216,20 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
     return formatLocalizedKickoff(activeFixture.utcDate);
   }, [activeFixture?.utcDate]);
 
-  const currentDuelPhoto = PLAYER_DUEL_PHOTOS[selectedIdx % PLAYER_DUEL_PHOTOS.length] || PLAYER_DUEL_PHOTOS[0];
-  const [morphState, setMorphState] = useState<{ current: string; prev: string | null }>({
-    current: currentDuelPhoto.url,
+  const activePhotoPool = duelPhotos.length > 0 ? duelPhotos : PLAYER_DUEL_PHOTOS;
+  const currentDuelPhoto =
+    activePhotoPool[selectedIdx % activePhotoPool.length] || PLAYER_DUEL_PHOTOS[0];
+  const [morphState, setMorphState] = useState<{
+    current: PlayerDuelPhoto;
+    prev: PlayerDuelPhoto | null;
+  }>({
+    current: currentDuelPhoto,
     prev: null,
   });
 
-  if (morphState.current !== currentDuelPhoto.url) {
+  if (morphState.current.url !== currentDuelPhoto.url) {
     setMorphState({
-      current: currentDuelPhoto.url,
+      current: currentDuelPhoto,
       prev: morphState.current,
     });
   }
@@ -209,15 +240,83 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
       setMorphState(s => (s.prev ? { ...s, prev: null } : s));
     }, 980);
     return () => clearTimeout(timer);
-  }, [morphState.current, morphState.prev]);
+  }, [morphState.current.url, morphState.prev]);
 
   useEffect(() => {
-    const nextPhoto = PLAYER_DUEL_PHOTOS[(selectedIdx + 1) % PLAYER_DUEL_PHOTOS.length];
+    const nextPhoto = activePhotoPool[(selectedIdx + 1) % activePhotoPool.length];
     if (!nextPhoto?.url) return;
     const img = new Image();
     img.referrerPolicy = 'no-referrer';
     img.src = nextPhoto.url;
-  }, [selectedIdx]);
+  }, [selectedIdx, activePhotoPool]);
+
+  const handlePhotoLoad = (url: string, e: React.SyntheticEvent<HTMLImageElement>) => {
+    const { naturalWidth, naturalHeight } = e.currentTarget;
+    if (!naturalWidth || !naturalHeight) return;
+    const isPortraitOrSquare = naturalHeight >= naturalWidth * 0.9;
+    setPortraitMap(prev =>
+      prev[url] === isPortraitOrSquare ? prev : { ...prev, [url]: isPortraitOrSquare }
+    );
+  };
+
+  const renderAdaptiveSlide = (
+    photo: PlayerDuelPhoto,
+    altText: string,
+    animClass: string,
+    isHidden = false
+  ) => {
+    const url = photo.url;
+    const metaPortrait =
+      photo.width && photo.height ? photo.height >= photo.width * 0.9 : undefined;
+    const isPortrait = portraitMap[url] ?? metaPortrait ?? false;
+
+    if (isPortrait) {
+      return (
+        <div
+          key={`${isHidden ? 'out-' : 'in-'}${url}`}
+          aria-hidden={isHidden || undefined}
+          className={`absolute inset-0 overflow-hidden pointer-events-none will-change-[transform,opacity,filter] ${animClass}`}
+        >
+          {/* Ambient blurred 16:9 backdrop fills edges cleanly for vertical/portrait photos */}
+          <img
+            src={url}
+            alt=""
+            aria-hidden="true"
+            decoding="async"
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover object-center scale-115 blur-xl brightness-75 opacity-85"
+          />
+          {/* Untouched vertical photo centered cleanly with soft feathered sides */}
+          <img
+            src={url}
+            alt={altText}
+            decoding="async"
+            referrerPolicy="no-referrer"
+            onLoad={e => handlePhotoLoad(url, e)}
+            style={{
+              maskImage: 'linear-gradient(to right, transparent 0%, black 16%, black 84%, transparent 100%)',
+              WebkitMaskImage:
+                'linear-gradient(to right, transparent 0%, black 16%, black 84%, transparent 100%)',
+            }}
+            className="relative z-[1] h-full w-auto max-w-[78%] mx-auto object-contain object-top opacity-95"
+          />
+        </div>
+      );
+    }
+
+    return (
+      <img
+        key={`${isHidden ? 'out-' : 'in-'}${url}`}
+        src={url}
+        alt={altText}
+        aria-hidden={isHidden || undefined}
+        decoding="async"
+        referrerPolicy="no-referrer"
+        onLoad={e => handlePhotoLoad(url, e)}
+        className={`absolute inset-0 w-full h-full object-cover object-[center_24%] opacity-80 pointer-events-none will-change-[transform,opacity,filter] ${animClass}`}
+      />
+    );
+  };
 
   const isTodayHero = activeFixture?.dateStr === new Date().toISOString().slice(0, 10);
   const visibleDots = Math.min(fixtures.length, 6);
@@ -258,28 +357,16 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
             onOpenFixture ? 'cursor-pointer' : ''
           } min-h-[210px] sm:min-h-[245px]`}
         >
-          {/* Stadium / Player Duel Backdrop with Morph Transition */}
-          {morphState.prev && morphState.prev !== morphState.current && (
-            <img
-              key={`out-${morphState.prev}`}
-              src={morphState.prev}
-              alt=""
-              aria-hidden="true"
-              decoding="async"
-              referrerPolicy="no-referrer"
-              className="absolute inset-0 w-full h-full object-cover object-center opacity-80 animate-spotlight-morph-out pointer-events-none will-change-[transform,opacity,filter]"
-            />
+          {/* Stadium / Player Duel Backdrop with Morph Transition & Vertical-to-16:9 Adaptive Framing */}
+          {morphState.prev &&
+            morphState.prev.url !== morphState.current.url &&
+            renderAdaptiveSlide(morphState.prev, '', 'animate-spotlight-morph-out', true)}
+          {renderAdaptiveSlide(
+            morphState.current,
+            'Matchday Spotlight',
+            morphState.prev ? 'animate-spotlight-morph-in' : '',
+            false
           )}
-          <img
-            key={morphState.current}
-            src={morphState.current}
-            alt="Matchday Spotlight"
-            decoding="async"
-            referrerPolicy="no-referrer"
-            className={`absolute inset-0 w-full h-full object-cover object-center opacity-80 will-change-[transform,opacity,filter] ${
-              morphState.prev ? 'animate-spotlight-morph-in' : ''
-            }`}
-          />
 
           {/* Charcoal Scrim + Diagonal Electric-Lime Graphic Streaks (Matches Screen 1 Hero Card) */}
           <div

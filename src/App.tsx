@@ -43,8 +43,12 @@ const StakingPlannerTab = lazy(() =>
   import('./components/StakingPlannerTab').then(m => ({ default: m.StakingPlannerTab }))
 );
 
+import { LegalModal, LegalConsentGate, type LegalConsentRecord } from './components/LegalModal';
+import { LEGAL_DOCUMENTS, LEGAL_VERSION, type LegalDocId } from './data/legalDocuments';
+
 const TRACKER_LOCAL_KEY = 'soccer_predictor_won_lost_ledger_v1';
 const LOCAL_STARRED_PICKS_KEY = 'soccer_predictor_starred_picks_v1';
+const LEGAL_CONSENT_LOCAL_KEY = 'kickedge_legal_consent_v1';
 
 const TabFallback: React.FC = () => (
   <div className="space-y-4 py-4" aria-label="Loading view">
@@ -90,6 +94,48 @@ export default function App() {
     setActiveTab('matches');
     setSearchTriggerNonce(n => n + 1);
   }, [setActiveTab]);
+
+  const [legalConsent, setLegalConsent] = useState<LegalConsentRecord | null>(() => {
+    try {
+      const raw = localStorage.getItem(LEGAL_CONSENT_LOCAL_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as Partial<LegalConsentRecord>;
+        if (parsed && parsed.version === LEGAL_VERSION && parsed.acceptedAt) {
+          return {
+            acceptedAt: parsed.acceptedAt,
+            version: parsed.version,
+            jurisdiction: 'ZM',
+          };
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return null;
+  });
+
+  const [legalModalState, setLegalModalState] = useState<{
+    isOpen: boolean;
+    docId: LegalDocId;
+  }>({ isOpen: false, docId: 'terms' });
+
+  const handleOpenLegalDoc = useCallback((docId: LegalDocId) => {
+    setLegalModalState({ isOpen: true, docId });
+  }, []);
+
+  const handleAcceptLegalConsent = useCallback(() => {
+    const record: LegalConsentRecord = {
+      acceptedAt: new Date().toISOString(),
+      version: LEGAL_VERSION,
+      jurisdiction: 'ZM',
+    };
+    setLegalConsent(record);
+    try {
+      localStorage.setItem(LEGAL_CONSENT_LOCAL_KEY, JSON.stringify(record));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
 
   const [trackerLedger, setTrackerLedger] = useState<TrackerLedger>(() => {
     try {
@@ -863,17 +909,30 @@ export default function App() {
         </div>
       </main>
 
-      {!isMobile && (
-        <footer className="border-t border-[#ECEEF2] bg-white mt-8">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#7A7F87]">
-            <div className="flex items-center gap-2">
-              <span className="font-semibold text-[#111214]">kickedge</span>
-              <span aria-hidden="true">·</span>
-              <span>Matchday Intelligence</span>
-            </div>
+      <footer className="border-t border-[#DCE1EA] bg-white mt-8">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 text-xs text-[#6B7280]">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="font-sport font-extrabold text-[#111214]">kickedge</span>
+            <span aria-hidden="true">·</span>
+            <span>18+ Analytics Only (Not a Bookmaker)</span>
+            <span aria-hidden="true">·</span>
+            <span>Use at Your Own Risk · Republic of Zambia</span>
           </div>
-        </footer>
-      )}
+
+          <nav aria-label="Legal Documents" className="flex flex-wrap items-center gap-x-3.5 gap-y-1">
+            {LEGAL_DOCUMENTS.map(doc => (
+              <button
+                key={doc.id}
+                type="button"
+                onClick={() => handleOpenLegalDoc(doc.id)}
+                className="text-xs font-semibold text-[#4B5563] hover:text-[#111214] underline underline-offset-2 cursor-pointer transition-colors"
+              >
+                {doc.tabLabel}
+              </button>
+            ))}
+          </nav>
+        </div>
+      </footer>
 
       {globalExpandedMatch && (
         <Suspense fallback={null}>
@@ -889,6 +948,21 @@ export default function App() {
           />
         </Suspense>
       )}
+
+      <LegalConsentGate
+        isOpen={!legalConsent && !legalModalState.isOpen}
+        onAccept={handleAcceptLegalConsent}
+        onReadDocument={handleOpenLegalDoc}
+      />
+
+      <LegalModal
+        isOpen={legalModalState.isOpen}
+        activeDoc={legalModalState.docId}
+        onSelectDoc={docId => setLegalModalState({ isOpen: true, docId })}
+        onClose={() => setLegalModalState(prev => ({ ...prev, isOpen: false }))}
+        consentRecord={legalConsent}
+        onAcceptConsent={handleAcceptLegalConsent}
+      />
     </div>
   );
 }

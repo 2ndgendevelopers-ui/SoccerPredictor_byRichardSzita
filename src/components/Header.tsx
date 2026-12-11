@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import {
-  LogIn,
   LogOut,
   User as UserIcon,
   Star,
@@ -14,6 +13,30 @@ import {
 import { onAuthStateChanged, type User } from 'firebase/auth';
 import { auth, loginWithGoogle, logoutUser } from '../services/firebase';
 import { MascotIcon } from './SportsVisuals';
+
+const CartoonPersonIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
+  <svg
+    viewBox="0 0 24 24"
+    fill="none"
+    aria-hidden="true"
+    className={className}
+  >
+    {/* Friendly rounded cartoon head */}
+    <circle cx="12" cy="7.8" r="4.2" fill="currentColor" />
+    {/* Subtle cartoon hair tuft for playful character */}
+    <path
+      d="M9.6 4.2c.8-1 2.2-1.4 3.5-.9.6.2 1.1.6 1.5 1.1"
+      stroke="currentColor"
+      strokeWidth="1.6"
+      strokeLinecap="round"
+    />
+    {/* Plump rounded torso/shoulders bust */}
+    <path
+      d="M4.6 19.6c0-3.55 3.31-6.1 7.4-6.1s7.4 2.55 7.4 6.1c0 .99-.81 1.8-1.8 1.8H6.4c-.99 0-1.8-.81-1.8-1.8Z"
+      fill="currentColor"
+    />
+  </svg>
+);
 
 export type AppTab =
   | 'matches'
@@ -157,19 +180,23 @@ export const Header: React.FC<HeaderProps> = ({
               <button
                 type="button"
                 onClick={handleLogout}
+                aria-label="Sign Out"
                 title="Sign Out"
-                className="flat-press w-9 h-9 rounded-full bg-white border border-[#DCE1EA] p-0.5 flex items-center justify-center cursor-pointer overflow-hidden shadow-[0_2px_8px_rgba(17,18,20,0.05)]"
+                className="flat-press h-9 rounded-full bg-white border border-[#DCE1EA] pl-1 pr-2.5 flex items-center gap-1.5 cursor-pointer shadow-[0_2px_8px_rgba(17,18,20,0.05)] hover:border-[#EF4444]/40 group"
               >
-                {currentUser.photoURL ? (
-                  <img
-                    src={currentUser.photoURL}
-                    alt={currentUser.displayName || 'Account'}
-                    className="w-full h-full rounded-full object-cover"
-                    referrerPolicy="no-referrer"
-                  />
-                ) : (
-                  <UserIcon className="w-4 h-4 text-[#111214]" />
-                )}
+                <span className="w-7 h-7 rounded-full overflow-hidden bg-[#111214] flex items-center justify-center shrink-0">
+                  {currentUser.photoURL ? (
+                    <img
+                      src={currentUser.photoURL}
+                      alt={currentUser.displayName || 'Account'}
+                      className="w-full h-full object-cover"
+                      referrerPolicy="no-referrer"
+                    />
+                  ) : (
+                    <UserIcon className="w-3.5 h-3.5 text-[#D6FA3B]" />
+                  )}
+                </span>
+                <LogOut className="w-3.5 h-3.5 text-[#7A7F87] group-hover:text-[#EF4444] transition-colors shrink-0" />
               </button>
             ) : (
               <button
@@ -180,7 +207,7 @@ export const Header: React.FC<HeaderProps> = ({
                 title="Sign In with Google"
                 className="flat-press w-9 h-9 rounded-full bg-[#111214] text-[#D6FA3B] flex items-center justify-center cursor-pointer shadow-xs"
               >
-                <LogIn className="w-4 h-4" />
+                <CartoonPersonIcon className="w-5 h-5" />
               </button>
             )}
           </div>
@@ -357,10 +384,11 @@ export const Header: React.FC<HeaderProps> = ({
             <button
               onClick={handleLogin}
               disabled={isLoggingIn}
+              aria-label="Sign In with Google"
               title="Sign In with Google"
-              className="flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] rounded-full cursor-pointer whitespace-nowrap transition-colors"
+              className="group flat-press flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-[#111214] hover:bg-[#D6FA3B] text-white hover:text-[#111214] rounded-full cursor-pointer whitespace-nowrap transition-colors"
             >
-              <LogIn className="w-3.5 h-3.5" />
+              <CartoonPersonIcon className="w-4 h-4 text-[#D6FA3B] group-hover:text-[#111214]" />
               <span className="hidden xl:inline">{isLoggingIn ? 'Signing in...' : 'Sign In'}</span>
             </button>
           )}

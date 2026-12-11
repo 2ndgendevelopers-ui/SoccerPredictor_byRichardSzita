@@ -120,8 +120,9 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
       {/* ==================== TRENDING HERO (EXACT SCREEN 1) ==================== */}
       <section className="space-y-2.5">
         <div className="flex items-center justify-between px-0.5">
-          <h2 className="font-sport text-xl font-extrabold text-[#111214] tracking-tight">
-            Trending
+          <h2 className="font-sport text-xl font-extrabold text-[#111214] tracking-tight inline-flex items-center gap-1.5">
+            <span>Trending</span>
+            <span aria-hidden="true" className="text-lg leading-none">🔥</span>
           </h2>
           <button
             type="button"
@@ -228,13 +229,13 @@ export const MobileMatchDashboard: React.FC<MobileMatchDashboardProps> = ({
             type="button"
             onClick={() => setShowFilters(v => !v)}
             aria-label="Toggle prediction filters"
-            className={`w-10 h-10 rounded-full border flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+            className={`flat-press w-9 h-9 bg-transparent border-0 flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
               showFilters
-                ? 'bg-[#111214] text-[#D6FA3B] border-[#111214]'
-                : 'bg-white text-[#111214] border-[#ECEEF2]'
+                ? 'text-[#111214]'
+                : 'text-[#6B7280] hover:text-[#111214]'
             }`}
           >
-            <SlidersHorizontal className="w-4 h-4" />
+            <SlidersHorizontal className="w-[18px] h-[18px]" />
           </button>
         </div>
 

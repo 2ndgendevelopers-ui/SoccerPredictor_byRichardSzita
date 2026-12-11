@@ -190,8 +190,9 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         <div className="xl:col-span-6 space-y-3">
           <div className="flex items-center justify-between px-1">
-            <h2 className="font-sport text-2xl font-extrabold text-[#111214] tracking-tight">
-              Trending
+            <h2 className="font-sport text-2xl font-extrabold text-[#111214] tracking-tight inline-flex items-center gap-1.5">
+              <span>Trending</span>
+              <span aria-hidden="true" className="text-xl leading-none">🔥</span>
             </h2>
             <button
               type="button"
