@@ -1028,7 +1028,8 @@ async function startServer() {
   const isDirectRun = Boolean(process.argv[1]) && (
     process.argv[1].endsWith('server.ts') ||
     process.argv[1].endsWith('server.js') ||
-    process.argv[1].endsWith('server.mjs')
+    process.argv[1].endsWith('server.mjs') ||
+    process.argv[1].endsWith('index.mjs')
   );
 
   if (process.env.VERCEL || process.env.NETLIFY || process.env.AWS_LAMBDA_FUNCTION_NAME || !isDirectRun) {
@@ -1047,7 +1048,13 @@ async function startServer() {
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(currentDir, 'dist');
+    const distCandidates = [
+      path.join(currentDir, 'dist'),
+      path.join(currentDir, '../dist'),
+      path.join(process.cwd(), 'dist'),
+    ];
+    const distPath =
+      distCandidates.find(p => fs.existsSync(p)) || path.join(process.cwd(), 'dist');
     app.use(express.static(distPath));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distPath, 'index.html'));
