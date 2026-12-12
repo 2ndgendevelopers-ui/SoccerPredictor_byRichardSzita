@@ -139,9 +139,16 @@ export const MatchExplorer: React.FC<MatchExplorerProps> = ({
       return true;
     });
 
-    if (!targetOddsFilter) return base;
+    const sortedBase = [...base].sort((a, b) => {
+      const probA = Math.max(a.probabilities?.homeWin ?? 0, a.probabilities?.draw ?? 0, a.probabilities?.awayWin ?? 0);
+      const probB = Math.max(b.probabilities?.homeWin ?? 0, b.probabilities?.draw ?? 0, b.probabilities?.awayWin ?? 0);
+      if (probB !== probA) return probB - probA;
+      return (a.date || '').localeCompare(b.date || '');
+    });
 
-    const scored = base
+    if (!targetOddsFilter) return sortedBase;
+
+    const scored = sortedBase
       .map(m => ({ match: m, diff: getClosestOddsDiff(m, targetOddsFilter.odds) }))
       .sort((a, b) => a.diff - b.diff);
     const closeOnes = scored.filter(item => item.diff <= 0.35).map(item => item.match);

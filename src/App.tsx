@@ -428,12 +428,18 @@ export default function App() {
   }, [setActiveTab]);
 
   const dashboardMatches = useMemo(() => {
-    return frontendMatches.filter(
+    const active = frontendMatches.filter(
       m =>
         m.status !== 'FINISHED' &&
         m.realHomeGoals === null &&
         m.realAwayGoals === null
     );
+    return [...active].sort((a, b) => {
+      const probA = Math.max(a.probabilities?.homeWin ?? 0, a.probabilities?.draw ?? 0, a.probabilities?.awayWin ?? 0);
+      const probB = Math.max(b.probabilities?.homeWin ?? 0, b.probabilities?.draw ?? 0, b.probabilities?.awayWin ?? 0);
+      if (probB !== probA) return probB - probA;
+      return (a.date || '').localeCompare(b.date || '');
+    });
   }, [frontendMatches]);
 
   const leagues = useMemo(() => {
