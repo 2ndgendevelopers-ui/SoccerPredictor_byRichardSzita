@@ -157,16 +157,28 @@ async function fetchUpcomingPosterFixturesInternal(options: {
           const homeClean = normalizeTeamName(homeRaw);
           const awayClean = normalizeTeamName(awayRaw);
 
-          // Find matching team in teamsMap for ELO and model predictions
           const homeTeamData = teamsMap.get(homeClean) || teamsMap.get(homeRaw);
           const awayTeamData = teamsMap.get(awayClean) || teamsMap.get(awayRaw);
+
+          // Prefer MLE-trained prediction from synced upcoming matches if present
+          const matchedFallback = fallbackMatches.find(
+            fm =>
+              fm.homeTeam.toLowerCase() === homeClean.toLowerCase() &&
+              fm.awayTeam.toLowerCase() === awayClean.toLowerCase()
+          );
 
           const sim = simulateMatch(
             {
               homeTeam: homeClean,
               awayTeam: awayClean,
-              homeElo: homeTeamData?.elo ?? 1580,
-              awayElo: awayTeamData?.elo ?? 1550,
+              league: m.competition?.name,
+              homeElo: homeTeamData?.elo ?? 1550,
+              awayElo: awayTeamData?.elo ?? 1520,
+              homeAttack: matchedFallback?.pillarContext?.homeAttack,
+              homeDefense: matchedFallback?.pillarContext?.homeDefense,
+              awayAttack: matchedFallback?.pillarContext?.awayAttack,
+              awayDefense: matchedFallback?.pillarContext?.awayDefense,
+              rho: -0.10,
             },
             teamsMap
           );
@@ -212,16 +224,16 @@ async function fetchUpcomingPosterFixturesInternal(options: {
               crest: awayCrest,
               elo: awayTeamData?.elo,
             },
-            homeGoalsPred: sim.expectedHomeGoals,
-            awayGoalsPred: sim.expectedAwayGoals,
-            probabilities: {
+            homeGoalsPred: matchedFallback?.homeGoalsPred ?? sim.expectedHomeGoals,
+            awayGoalsPred: matchedFallback?.awayGoalsPred ?? sim.expectedAwayGoals,
+            probabilities: matchedFallback?.probabilities ?? {
               homeWin: sim.homeWinProb,
               draw: sim.drawProb,
               awayWin: sim.awayWinProb,
               over25: sim.overUnder.over25,
               btts: sim.btts.yes,
             },
-            odds: {
+            odds: matchedFallback?.odds ?? {
               home: sim.fairOdds.home,
               draw: sim.fairOdds.draw,
               away: sim.fairOdds.away,
@@ -288,12 +300,23 @@ async function fetchUpcomingPosterFixturesInternal(options: {
           const awayName = standardizeTeamName(f.awayTeam);
           const homeTeamData = teamsMap.get(homeName);
           const awayTeamData = teamsMap.get(awayName);
+          const matchedFallback = fallbackMatches.find(
+            fm =>
+              fm.homeTeam.toLowerCase() === homeName.toLowerCase() &&
+              fm.awayTeam.toLowerCase() === awayName.toLowerCase()
+          );
           const sim = simulateMatch(
             {
               homeTeam: homeName,
               awayTeam: awayName,
-              homeElo: homeTeamData?.elo ?? 1580,
-              awayElo: awayTeamData?.elo ?? 1550,
+              league: f.league,
+              homeElo: homeTeamData?.elo ?? 1550,
+              awayElo: awayTeamData?.elo ?? 1520,
+              homeAttack: matchedFallback?.pillarContext?.homeAttack,
+              homeDefense: matchedFallback?.pillarContext?.homeDefense,
+              awayAttack: matchedFallback?.pillarContext?.awayAttack,
+              awayDefense: matchedFallback?.pillarContext?.awayDefense,
+              rho: -0.10,
             },
             teamsMap
           );
@@ -322,16 +345,16 @@ async function fetchUpcomingPosterFixturesInternal(options: {
               crest: getTeamCrestUrl(awayName) || '',
               elo: awayTeamData?.elo,
             },
-            homeGoalsPred: sim.expectedHomeGoals,
-            awayGoalsPred: sim.expectedAwayGoals,
-            probabilities: {
+            homeGoalsPred: matchedFallback?.homeGoalsPred ?? sim.expectedHomeGoals,
+            awayGoalsPred: matchedFallback?.awayGoalsPred ?? sim.expectedAwayGoals,
+            probabilities: matchedFallback?.probabilities ?? {
               homeWin: sim.homeWinProb,
               draw: sim.drawProb,
               awayWin: sim.awayWinProb,
               over25: sim.overUnder.over25,
               btts: sim.btts.yes,
             },
-            odds: {
+            odds: matchedFallback?.odds ?? {
               home: sim.fairOdds.home,
               draw: sim.fairOdds.draw,
               away: sim.fairOdds.away,

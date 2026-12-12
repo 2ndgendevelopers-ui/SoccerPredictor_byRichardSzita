@@ -11,10 +11,18 @@ import type {
 } from '../types/predictor';
 import {
   buildLegFromMatch,
+  computeFullMatchMarkets,
   computeMatchMarkets,
   simulateMatch,
 } from './predictionEngine';
 import { analyzeMatchThreePillars } from './threePillarEngine';
+import {
+  computeFull15x15ScoreMatrix,
+  computeMarketProbFrom15x15,
+  evaluateCorrelatedSlip,
+  type CorrelatedSlipLegInput,
+  type SlipValidationIssue,
+} from './correlatedSlip';
 
 export type SlipHealthTier = 'Safe' | 'Moderate Risk' | 'High Risk';
 export type LegAnalysisSource = 'PREDICTOR_ML' | 'GEMINI_AI' | 'UNVERIFIED';
@@ -79,6 +87,14 @@ export interface SlipOptimizationReport {
   groundedLegsCount: number;
   unverifiedCount: number;
   combinedWinProb: number | null;
+  naiveIndependentWinProb: number | null;
+  correlationDeltaPct: number | null;
+  combinedPushProb: number;
+  sameMatchCorrelatedCount: number;
+  hasContradiction: boolean;
+  hasDuplicate: boolean;
+  validationIssues: SlipValidationIssue[];
+  independenceNote: string;
   combinedOdds: number | null;
   analyzedLegsCount: number;
   matchedLegsCount: number;
@@ -164,6 +180,53 @@ export function mapExtractedMarketToCode(leg: AnalyzedBetLeg): SlipMarket | null
   const sel = leg.selection.toLowerCase().trim();
   const combined = `${mkt} ${sel}`;
 
+  // Reject unsupported specialized lines (quarter balls, corners, cards, player props) explicitly instead of mis-mapping
+  if (
+    /\b(corner|booking|card|yellow|red|scorer|shot|offside|throw)\b/.test(combined) ||
+    /\b\d+\.(25|75)\b/.test(combined)
+  ) {
+    return null;
+  }
+
+  // Team-specific Over/Under first so "Arsenal Over 1.5" doesn't get mapped to Match Over 1.5
+  const isHomeScoped =
+    mkt.includes('home') ||
+    (leg.home_team && leg.home_team.trim().length >= 3 && mkt.includes(leg.home_team.toLowerCase().trim()));
+  const isAwayScoped =
+    mkt.includes('away') ||
+    (leg.away_team && leg.away_team.trim().length >= 3 && mkt.includes(leg.away_team.toLowerCase().trim()));
+
+  if (isHomeScoped && !isAwayScoped) {
+    if (/\bover\s*0\.?5\b|\bo\s*0\.?5\b/.test(combined)) return 'HOME_O05';
+    if (/\bunder\s*0\.?5\b|\bu\s*0\.?5\b/.test(combined)) return 'HOME_U05';
+    if (/\bover\s*1\.?5\b|\bo\s*1\.?5\b/.test(combined)) return 'HOME_O15';
+    if (/\bunder\s*1\.?5\b|\bu\s*1\.?5\b/.test(combined)) return 'HOME_U15';
+    if (/\bover\s*2\.?5\b|\bo\s*2\.?5\b/.test(combined)) return 'HOME_O25';
+  }
+  if (isAwayScoped && !isHomeScoped) {
+    if (/\bover\s*0\.?5\b|\bo\s*0\.?5\b/.test(combined)) return 'AWAY_O05';
+    if (/\bunder\s*0\.?5\b|\bu\s*0\.?5\b/.test(combined)) return 'AWAY_U05';
+    if (/\bover\s*1\.?5\b|\bo\s*1\.?5\b/.test(combined)) return 'AWAY_O15';
+    if (/\bunder\s*1\.?5\b|\bu\s*1\.?5\b/.test(combined)) return 'AWAY_U15';
+    if (/\bover\s*2\.?5\b|\bo\s*2\.?5\b/.test(combined)) return 'AWAY_O25';
+  }
+
+  // Combos: 1X2 / DC + GG/NG or O/U
+  if (/\b1x\b/.test(combined) && (/\bgg\b|\bbtts\s*yes\b/.test(combined))) return 'DC_1X_GG';
+  if (/\b1x\b/.test(combined) && (/\bng\b|\bbtts\s*no\b/.test(combined))) return 'DC_1X_NG';
+  if (/\bx2\b|\b2x\b/.test(combined) && (/\bgg\b|\bbtts\s*yes\b/.test(combined))) return 'DC_X2_GG';
+  if (/\bx2\b|\b2x\b/.test(combined) && (/\bng\b|\bbtts\s*no\b/.test(combined))) return 'DC_X2_NG';
+  if (/\b12\b/.test(combined) && (/\bgg\b|\bbtts\s*yes\b/.test(combined))) return 'DC_12_GG';
+  if (/\b12\b/.test(combined) && (/\bng\b|\bbtts\s*no\b/.test(combined))) return 'DC_12_NG';
+
+  if (/\b1x\b/.test(combined) && /\bover\s*1\.?5\b/.test(combined)) return 'DC_1X_O15';
+  if (/\b1x\b/.test(combined) && /\bunder\s*3\.?5\b/.test(combined)) return 'DC_1X_U35';
+  if (/\bx2\b|\b2x\b/.test(combined) && /\bover\s*1\.?5\b/.test(combined)) return 'DC_X2_O15';
+  if (/\bx2\b|\b2x\b/.test(combined) && /\bunder\s*3\.?5\b/.test(combined)) return 'DC_X2_U35';
+  if (/\b12\b/.test(combined) && /\bover\s*1\.?5\b/.test(combined)) return 'DC_12_O15';
+  if (/\b12\b/.test(combined) && /\bover\s*2\.?5\b/.test(combined)) return 'DC_12_O25';
+
+  // Match O/U 0.5 - 4.5
   if (/\bover\s*0\.?5\b|\bo\s*0\.?5\b/.test(combined)) return 'OVER_05';
   if (/\bunder\s*0\.?5\b|\bu\s*0\.?5\b/.test(combined)) return 'UNDER_05';
   if (/\bover\s*1\.?5\b|\bo\s*1\.?5\b/.test(combined)) return 'OVER_15';
@@ -172,12 +235,38 @@ export function mapExtractedMarketToCode(leg: AnalyzedBetLeg): SlipMarket | null
   if (/\bunder\s*2\.?5\b|\bu\s*2\.?5\b/.test(combined)) return 'UNDER_25';
   if (/\bover\s*3\.?5\b|\bo\s*3\.?5\b/.test(combined)) return 'OVER_35';
   if (/\bunder\s*3\.?5\b|\bu\s*3\.?5\b/.test(combined)) return 'UNDER_35';
+  if (/\bover\s*4\.?5\b|\bo\s*4\.?5\b/.test(combined)) return 'OVER_45';
+  if (/\bunder\s*4\.?5\b|\bu\s*4\.?5\b/.test(combined)) return 'UNDER_45';
 
-  if (
-    (mkt.includes('both teams') || mkt.includes('btts') || mkt.includes('gg')) &&
-    (sel === 'yes' || sel === 'gg' || sel.includes('yes'))
-  ) {
-    return 'BTTS';
+  // BTTS / GG / NG
+  if (mkt.includes('both teams') || mkt.includes('btts') || /\bgg\b|\bng\b/.test(combined)) {
+    if (sel === 'no' || sel === 'ng' || sel.includes('no')) return 'BTTS_NO';
+    if (sel === 'yes' || sel === 'gg' || sel.includes('yes')) return 'BTTS';
+  }
+
+  // Draw No Bet
+  if (mkt.includes('draw no bet') || mkt.includes('dnb')) {
+    if (sel === '1' || sel === 'home' || teamsLooselyMatch(sel, leg.home_team)) return 'DNB_1';
+    if (sel === '2' || sel === 'away' || teamsLooselyMatch(sel, leg.away_team)) return 'DNB_2';
+  }
+
+  // Asian Handicap standard lines (-1.5, -0.5, 0.0, +0.5, +1.5)
+  if (mkt.includes('asian') || mkt.includes('handicap') || /\bah\b/.test(mkt)) {
+    if (/-1\.5\b/.test(combined)) {
+      return sel.includes('2') || teamsLooselyMatch(sel, leg.away_team) ? 'AH_A_M15' : 'AH_H_M15';
+    }
+    if (/\+1\.5\b/.test(combined)) {
+      return sel.includes('1') || teamsLooselyMatch(sel, leg.home_team) ? 'AH_H_P15' : 'AH_A_P15';
+    }
+    if (/0\.0\b|dnb/.test(combined)) {
+      return sel.includes('2') || teamsLooselyMatch(sel, leg.away_team) ? 'AH_A_00' : 'AH_H_00';
+    }
+  }
+
+  // Odd / Even
+  if (mkt.includes('odd/even') || mkt.includes('odd even')) {
+    if (sel === 'odd') return 'GOALS_ODD';
+    if (sel === 'even') return 'GOALS_EVEN';
   }
 
   if (/\b1x\b/.test(sel) || combined.includes('home or draw')) return 'DC_1X';
@@ -287,126 +376,52 @@ function buildCandidatesForMatchOrTeams(
     if (threePillar.pillarB.keyFactors.length > 0) {
       pillarNotes.push(threePillar.pillarB.keyFactors[0]);
     }
+    const fullGroups = computeFullMatchMarkets(matchedMatch);
+    const fullCandidates: MarketCandidate[] = fullGroups.flatMap(g =>
+      g.selections.map(s => ({
+        market: s.code as SlipMarket,
+        marketName: g.title,
+        selection: s.shortLabel,
+        label: s.label,
+        prob: s.prob,
+        odds: s.odds,
+      }))
+    );
     return {
       pillarContextNote: pillarNotes.join(' · '),
       expectedGoals: {
         home: threePillar.pillarC.expectedHomeGoals,
         away: threePillar.pillarC.expectedAwayGoals,
       },
-      candidates: [
-        {
-          market: 'HOME_WIN',
-          marketName: '1X2',
-          selection: `${homeName} (1)`,
-          label: `${homeName} Win (1)`,
-          prob: mkts.homeWin,
-          odds: mkts.odds.HOME_WIN,
-        },
-        {
-          market: 'DRAW',
-          marketName: '1X2',
-          selection: 'Draw (X)',
-          label: 'Draw (X)',
-          prob: mkts.draw,
-          odds: mkts.odds.DRAW,
-        },
-        {
-          market: 'AWAY_WIN',
-          marketName: '1X2',
-          selection: `${awayName} (2)`,
-          label: `${awayName} Win (2)`,
-          prob: mkts.awayWin,
-          odds: mkts.odds.AWAY_WIN,
-        },
-        {
-          market: 'DC_1X',
-          marketName: 'Double Chance',
-          selection: '1X',
-          label: `Double Chance 1X (${homeName}/Draw)`,
-          prob: mkts.dc1X,
-          odds: mkts.odds.DC_1X,
-        },
-        {
-          market: 'DC_X2',
-          marketName: 'Double Chance',
-          selection: 'X2',
-          label: `Double Chance X2 (Draw/${awayName})`,
-          prob: mkts.dcX2,
-          odds: mkts.odds.DC_X2,
-        },
-        {
-          market: 'DC_12',
-          marketName: 'Double Chance',
-          selection: '12',
-          label: 'Double Chance 12 (No Draw)',
-          prob: mkts.dc12,
-          odds: mkts.odds.DC_12,
-        },
-        {
-          market: 'OVER_05',
-          marketName: 'Over/Under 0.5',
-          selection: 'Over 0.5',
-          label: 'Over 0.5 Goals',
-          prob: mkts.over05,
-          odds: mkts.odds.OVER_05,
-        },
-        {
-          market: 'OVER_15',
-          marketName: 'Over/Under 1.5',
-          selection: 'Over 1.5',
-          label: 'Over 1.5 Goals',
-          prob: mkts.over15,
-          odds: mkts.odds.OVER_15,
-        },
-        {
-          market: 'OVER_25',
-          marketName: 'Over/Under 2.5',
-          selection: 'Over 2.5',
-          label: 'Over 2.5 Goals',
-          prob: mkts.over25,
-          odds: mkts.odds.OVER_25,
-        },
-        {
-          market: 'UNDER_25',
-          marketName: 'Over/Under 2.5',
-          selection: 'Under 2.5',
-          label: 'Under 2.5 Goals',
-          prob: mkts.under25,
-          odds: mkts.odds.UNDER_25,
-        },
-        {
-          market: 'OVER_35',
-          marketName: 'Over/Under 3.5',
-          selection: 'Over 3.5',
-          label: 'Over 3.5 Goals',
-          prob: mkts.over35,
-          odds: mkts.odds.OVER_35,
-        },
-        {
-          market: 'UNDER_35',
-          marketName: 'Over/Under 3.5',
-          selection: 'Under 3.5',
-          label: 'Under 3.5 Goals',
-          prob: mkts.under35,
-          odds: mkts.odds.UNDER_35,
-        },
-        {
-          market: 'UNDER_15',
-          marketName: 'Over/Under 1.5',
-          selection: 'Under 1.5',
-          label: 'Under 1.5 Goals',
-          prob: mkts.under15,
-          odds: mkts.odds.UNDER_15,
-        },
-        {
-          market: 'BTTS',
-          marketName: 'Both Teams To Score',
-          selection: 'Yes',
-          label: 'Both Teams To Score (Yes)',
-          prob: mkts.btts,
-          odds: mkts.odds.BTTS,
-        },
-      ],
+      candidates:
+        fullCandidates.length > 0
+          ? fullCandidates
+          : [
+              {
+                market: 'HOME_WIN',
+                marketName: '1X2',
+                selection: `${homeName} (1)`,
+                label: `${homeName} Win (1)`,
+                prob: mkts.homeWin,
+                odds: mkts.odds.HOME_WIN,
+              },
+              {
+                market: 'DRAW',
+                marketName: '1X2',
+                selection: 'Draw (X)',
+                label: 'Draw (X)',
+                prob: mkts.draw,
+                odds: mkts.odds.DRAW,
+              },
+              {
+                market: 'AWAY_WIN',
+                marketName: '1X2',
+                selection: `${awayName} (2)`,
+                label: `${awayName} Win (2)`,
+                prob: mkts.awayWin,
+                odds: mkts.odds.AWAY_WIN,
+              },
+            ],
     };
   }
 
@@ -593,9 +608,20 @@ export function computeMlLegBaseline(
     teamsMap
   );
   const matchedCandidate = candidates.find(c => c.market === lookup.mappedMarket) || null;
+  let resolvedProb = matchedCandidate ? matchedCandidate.prob : null;
+  if (resolvedProb === null && expectedGoals) {
+    const matrix = computeFull15x15ScoreMatrix({
+      lambdaHome: expectedGoals.home,
+      lambdaAway: expectedGoals.away,
+    });
+    const mRes = computeMarketProbFrom15x15(matrix, lookup.mappedMarket);
+    if (mRes.supported) {
+      resolvedProb = Math.round(mRes.winProb * 1000) / 10;
+    }
+  }
   return {
-    coveredByML: true,
-    mlProbability: matchedCandidate ? matchedCandidate.prob : null,
+    coveredByML: resolvedProb !== null,
+    mlProbability: resolvedProb,
     expectedGoals,
     matchDate: lookup.matchedMatch?.date ?? null,
     league:
@@ -940,12 +966,97 @@ export function buildSlipOptimizationReport(
   const groundedLegsCount = legAnalyses.filter(a => a.liveGrounding !== null).length;
   const unverifiedCount = legAnalyses.filter(a => a.analysisSource === 'UNVERIFIED').length;
 
-  const assessedAnalyses = legAnalyses.filter(a => a.modelProb !== null);
-  const probs = assessedAnalyses.map(a => a.modelProb as number);
-  const combinedWinProb =
-    probs.length > 0
-      ? Math.round(probs.reduce((acc, p) => acc * (p / 100), 1) * 1000) / 10
-      : null;
+  const toCorrelatedInput = (
+    item: LegOptimizationAnalysis,
+    overrideMarket?: SlipMarket | null,
+    overrideProb?: number | null,
+    overrideLeg?: AnalyzedBetLeg
+  ): CorrelatedSlipLegInput => {
+    const activeLeg = overrideLeg ?? item.leg;
+    const hNorm = normalizeTeamName(activeLeg.home_team || '');
+    const aNorm = normalizeTeamName(activeLeg.away_team || '');
+    const fixtureKey =
+      item.matchedMatch?.id ||
+      (item.homeMatchedTeam && item.awayMatchedTeam
+        ? `teams:${item.homeMatchedTeam.name}|${item.awayMatchedTeam.name}`
+        : `ocr:${hNorm}|${aNorm}`);
+    const syntheticMatch: Match | null =
+      item.matchedMatch ||
+      (item.expectedGoals
+        ? ({
+            id: fixtureKey,
+            date: '',
+            league: item.homeMatchedTeam?.league || '',
+            homeTeam: activeLeg.home_team,
+            awayTeam: activeLeg.away_team,
+            homeGoalsPred: item.expectedGoals.home,
+            awayGoalsPred: item.expectedGoals.away,
+            scorePred1: '1-0',
+            scorePred2: '1-1',
+            homeGoalsPredRounded: Math.round(item.expectedGoals.home),
+            awayGoalsPredRounded: Math.round(item.expectedGoals.away),
+            outcomePred: 1,
+            realHomeGoals: null,
+            realAwayGoals: null,
+            realScore: null,
+            status: 'UPCOMING',
+            odds: { home: 2.2, draw: 3.3, away: 3.2 },
+            probabilities: {
+              homeWin: 45,
+              draw: 27,
+              awayWin: 28,
+              over25: 50,
+              btts: 50,
+            },
+          } as Match)
+        : null);
+
+    // Clear targetProbs on synthetic non-matched team pairs so computeMatch15x15Matrix uses exact lambdas
+    if (!item.matchedMatch && syntheticMatch) {
+      syntheticMatch.probabilities = { homeWin: 0, draw: 0, awayWin: 0, over25: 0, btts: 0 };
+    }
+
+    return {
+      fixtureKey,
+      fixtureLabel: activeLeg.away_team
+        ? `${activeLeg.home_team} vs ${activeLeg.away_team}`
+        : activeLeg.home_team,
+      market: overrideMarket !== undefined ? overrideMarket : item.mappedMarket,
+      rawMarket: activeLeg.market,
+      rawSelection: activeLeg.selection,
+      homeTeam: activeLeg.home_team,
+      awayTeam: activeLeg.away_team,
+      odds: activeLeg.odds,
+      modelProbPct: overrideProb !== undefined ? overrideProb : item.modelProb,
+      match: syntheticMatch,
+    };
+  };
+
+  const correlatedEval = evaluateCorrelatedSlip(legAnalyses.map(it => toCorrelatedInput(it)));
+  const combinedWinProb = correlatedEval.combinedWinProbPct;
+
+  // Propagate same-match contradiction or duplicate validation errors onto affected legs
+  if (correlatedEval.hasContradiction || correlatedEval.hasDuplicate) {
+    for (const issue of correlatedEval.issues) {
+      if (issue.code === 'CONTRADICTORY_LEGS' || issue.code === 'DUPLICATE_LEG') {
+        const idxToFlag = issue.legIndices[issue.legIndices.length - 1];
+        const target = legAnalyses[idxToFlag];
+        if (target) {
+          target.isWeakLeg = true;
+          target.contradictsTopModel = true;
+          target.weakReason = issue.message;
+          target.recommendedAction = {
+            type: 'REMOVE',
+            title:
+              issue.code === 'DUPLICATE_LEG'
+                ? 'Remove Duplicate Leg'
+                : 'Remove Contradictory Leg',
+            rationale: issue.message,
+          };
+        }
+      }
+    }
+  }
 
   const legOdds = slip.legs
     .map(l => l.odds)
@@ -957,6 +1068,8 @@ export function buildSlipOptimizationReport(
       ? Math.round(legOdds.reduce((acc, o) => acc * o, 1) * 100) / 100
       : null;
 
+  const assessedAnalyses = legAnalyses.filter(a => a.modelProb !== null);
+  const probs = assessedAnalyses.map(a => a.modelProb as number);
   const avgProb = probs.length > 0 ? probs.reduce((a, b) => a + b, 0) / probs.length : 55;
   const weakestLegs = legAnalyses
     .filter(a => a.isWeakLeg)
@@ -971,6 +1084,8 @@ export function buildSlipOptimizationReport(
     rawScore = avgProb * 0.55 + Math.min(100, combinedWinProb * legBoost) * 0.45;
   }
   rawScore -= contradictionCount * 12;
+  if (correlatedEval.hasContradiction) rawScore -= 35;
+  if (correlatedEval.hasDuplicate) rawScore -= 15;
   rawScore -= Math.max(0, slip.legs.length - 3) * 4;
   rawScore -= lowConfCount * 3;
 
@@ -982,6 +1097,8 @@ export function buildSlipOptimizationReport(
     assessedAnalyses.length > 0 &&
     unverifiedCount === 0 &&
     weakestLegs.length === 0 &&
+    !correlatedEval.hasContradiction &&
+    !correlatedEval.hasDuplicate &&
     assessedAnalyses.every(a => (a.modelProb ?? 0) >= 60);
 
   const combinedStrong =
@@ -1026,21 +1143,26 @@ export function buildSlipOptimizationReport(
       ? 'Predictor ML'
       : 'Gemini AI';
 
-  const healthSummary =
-    verdict === 'CLEAR_PASS'
-      ? `Clear Pass — ${engineLabel} agree this uploaded slip has a high probability of winning as-is.`
-      : weakestLegs.length > 0
-      ? `${weakestLegs.length} weak ${weakestLegs.length === 1 ? 'leg' : 'legs'} detected across ${engineLabel}. Review the recommended upgrades below for a stronger slip.`
-      : `Combined multi-leg probability (${combinedWinProb ?? '—'}%) is tighter than ideal—review our recommended adjustment for a safer ticket.`;
+  const healthSummary = correlatedEval.hasContradiction
+    ? `Contradictory same-match selections detected (${combinedWinProb ?? 0}% joint probability). Remove or swap conflicting legs.`
+    : correlatedEval.hasDuplicate
+    ? `Duplicate selections detected on the same fixture. Remove redundant legs before placing.`
+    : verdict === 'CLEAR_PASS'
+    ? `Clear Pass — ${engineLabel} agree this uploaded slip has a high probability of winning as-is.`
+    : weakestLegs.length > 0
+    ? `${weakestLegs.length} weak ${weakestLegs.length === 1 ? 'leg' : 'legs'} detected across ${engineLabel}. Review the recommended upgrades below for a stronger slip.`
+    : `Combined multi-leg probability (${combinedWinProb ?? '—'}%) is tighter than ideal—review our recommended adjustment for a safer ticket.`;
 
   // Construct optimized slip when NEEDS_IMPROVEMENT; preserve exact uploaded slip when CLEAR_PASS
   const optimizedLegs: AnalyzedBetLeg[] = [];
   const optimizedProbs: number[] = [];
+  const optimizedCorrelatedInputs: CorrelatedSlipLegInput[] = [];
 
   if (verdict === 'CLEAR_PASS') {
     for (const item of legAnalyses) {
       optimizedLegs.push(item.leg);
       if (item.modelProb !== null) optimizedProbs.push(item.modelProb);
+      optimizedCorrelatedInputs.push(toCorrelatedInput(item));
     }
   } else {
     for (const item of legAnalyses) {
@@ -1049,17 +1171,22 @@ export function buildSlipOptimizationReport(
       }
       if (item.recommendedAction?.type === 'SWAP') {
         const act = item.recommendedAction;
-        optimizedLegs.push({
+        const swappedLeg: AnalyzedBetLeg = {
           ...item.leg,
           market: act.marketName,
           selection: act.selection,
           odds: act.odds,
           confidence: 'high',
-        });
+        };
+        optimizedLegs.push(swappedLeg);
         optimizedProbs.push(act.prob);
+        optimizedCorrelatedInputs.push(
+          toCorrelatedInput(item, act.targetMarket, act.prob, swappedLeg)
+        );
       } else {
         optimizedLegs.push(item.leg);
         if (item.modelProb !== null) optimizedProbs.push(item.modelProb);
+        optimizedCorrelatedInputs.push(toCorrelatedInput(item));
       }
     }
 
@@ -1069,13 +1196,12 @@ export function buildSlipOptimizationReport(
       )[0];
       optimizedLegs.push(bestItem.leg);
       if (bestItem.modelProb !== null) optimizedProbs.push(bestItem.modelProb);
+      optimizedCorrelatedInputs.push(toCorrelatedInput(bestItem));
     }
   }
 
-  const optimizedCombinedWinProb =
-    optimizedProbs.length > 0
-      ? Math.round(optimizedProbs.reduce((acc, p) => acc * (p / 100), 1) * 1000) / 10
-      : null;
+  const optimizedCorrelatedEval = evaluateCorrelatedSlip(optimizedCorrelatedInputs);
+  const optimizedCombinedWinProb = optimizedCorrelatedEval.combinedWinProbPct;
 
   const optValidOdds = optimizedLegs
     .map(l => l.odds)
@@ -1137,6 +1263,14 @@ export function buildSlipOptimizationReport(
     groundedLegsCount,
     unverifiedCount,
     combinedWinProb,
+    naiveIndependentWinProb: correlatedEval.naiveIndependentProbPct,
+    correlationDeltaPct: correlatedEval.correlationDeltaPct,
+    combinedPushProb: correlatedEval.combinedPushProbPct,
+    sameMatchCorrelatedCount: correlatedEval.sameMatchGroupsCount,
+    hasContradiction: correlatedEval.hasContradiction,
+    hasDuplicate: correlatedEval.hasDuplicate,
+    validationIssues: correlatedEval.issues,
+    independenceNote: correlatedEval.independenceNote,
     combinedOdds,
     analyzedLegsCount: slip.legs.length,
     matchedLegsCount: assessedAnalyses.length,

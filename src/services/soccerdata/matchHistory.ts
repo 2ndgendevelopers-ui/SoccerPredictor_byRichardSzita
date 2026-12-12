@@ -27,6 +27,23 @@ export interface MatchHistoryRecord {
     away: number;
     source: string;
   };
+  htHomeGoals?: number;
+  htAwayGoals?: number;
+  homeYellow?: number;
+  awayYellow?: number;
+  homeRed?: number;
+  awayRed?: number;
+  bookmakerMarkets?: {
+    pinnacle1x2?: { home: number; draw: number; away: number };
+    pinnacleClosing1x2?: { home: number; draw: number; away: number };
+    marketAvg1x2?: { home: number; draw: number; away: number };
+    marketAvgClosing1x2?: { home: number; draw: number; away: number };
+    bet3651x2?: { home: number; draw: number; away: number };
+    ou25?: { over: number; under: number; source: string };
+    pinnacleOu25?: { over: number; under: number };
+    marketAvgOu25?: { over: number; under: number };
+    asianHandicap?: { line: number; home: number; away: number; source: string };
+  };
 }
 
 function parseCsvLine(line: string): string[] {
@@ -192,6 +209,55 @@ export async function fetchMatchHistory(
     const hxg = toNum(getCol(row, 'HxG')) ?? null;
     const axg = toNum(getCol(row, 'AxG')) ?? null;
 
+    const pH = toNum(getCol(row, 'PSH'));
+    const pD = toNum(getCol(row, 'PSD'));
+    const pA = toNum(getCol(row, 'PSA'));
+    const pcH = toNum(getCol(row, 'PSCH'));
+    const pcD = toNum(getCol(row, 'PSCD'));
+    const pcA = toNum(getCol(row, 'PSCA'));
+    const aH = toNum(getCol(row, 'AvgH'));
+    const aD = toNum(getCol(row, 'AvgD'));
+    const aA = toNum(getCol(row, 'AvgA'));
+    const acH = toNum(getCol(row, 'AvgCH'));
+    const acD = toNum(getCol(row, 'AvgCD'));
+    const acA = toNum(getCol(row, 'AvgCA'));
+    const bH = toNum(getCol(row, 'B365H'));
+    const bD = toNum(getCol(row, 'B365D'));
+    const bA = toNum(getCol(row, 'B365A'));
+
+    const pO25 = toNum(getCol(row, 'P>2.5'));
+    const pU25 = toNum(getCol(row, 'P<2.5'));
+    const avgO25 = toNum(getCol(row, 'Avg>2.5'));
+    const avgU25 = toNum(getCol(row, 'Avg<2.5'));
+    const bO25 = toNum(getCol(row, 'B365>2.5'));
+    const bU25 = toNum(getCol(row, 'B365<2.5'));
+    const ou25 =
+      pO25 && pU25
+        ? { over: pO25, under: pU25, source: 'Pinnacle' }
+        : avgO25 && avgU25
+        ? { over: avgO25, under: avgU25, source: 'Market Avg' }
+        : bO25 && bU25
+        ? { over: bO25, under: bU25, source: 'Bet365' }
+        : undefined;
+
+    const ahLine = toNum(getCol(row, 'AHh'));
+    const pAhH = toNum(getCol(row, 'PAHH'));
+    const pAhA = toNum(getCol(row, 'PAHA'));
+    const avgAhH = toNum(getCol(row, 'AvgAHH'));
+    const avgAhA = toNum(getCol(row, 'AvgAHA'));
+    const bAhH = toNum(getCol(row, 'B365AHH'));
+    const bAhA = toNum(getCol(row, 'B365AHA'));
+    const asianHandicap =
+      ahLine !== undefined
+        ? pAhH && pAhA
+          ? { line: ahLine, home: pAhH, away: pAhA, source: 'Pinnacle' }
+          : avgAhH && avgAhA
+          ? { line: ahLine, home: avgAhH, away: avgAhA, source: 'Market Avg' }
+          : bAhH && bAhA
+          ? { line: ahLine, home: bAhH, away: bAhA, source: 'Bet365' }
+          : undefined
+        : undefined;
+
     records.push({
       date: isoDate,
       time: getCol(row, 'Time') || undefined,
@@ -211,6 +277,12 @@ export async function fetchMatchHistory(
       awayShotsOnTarget: toNum(getCol(row, 'AST')),
       homeCorners: toNum(getCol(row, 'HC')),
       awayCorners: toNum(getCol(row, 'AC')),
+      htHomeGoals: toNum(getCol(row, 'HTHG')),
+      htAwayGoals: toNum(getCol(row, 'HTAG')),
+      homeYellow: toNum(getCol(row, 'HY')),
+      awayYellow: toNum(getCol(row, 'AY')),
+      homeRed: toNum(getCol(row, 'HR')),
+      awayRed: toNum(getCol(row, 'AR')),
       referee: getCol(row, 'Referee') || undefined,
       odds: {
         home: Math.round(oddH * 100) / 100,
@@ -218,9 +290,21 @@ export async function fetchMatchHistory(
         away: Math.round(oddA * 100) / 100,
         source: oddsSource,
       },
+      bookmakerMarkets: {
+        pinnacle1x2: pH && pD && pA ? { home: pH, draw: pD, away: pA } : undefined,
+        pinnacleClosing1x2: pcH && pcD && pcA ? { home: pcH, draw: pcD, away: pcA } : undefined,
+        marketAvg1x2: aH && aD && aA ? { home: aH, draw: aD, away: aA } : undefined,
+        marketAvgClosing1x2: acH && acD && acA ? { home: acH, draw: acD, away: acA } : undefined,
+        bet3651x2: bH && bD && bA ? { home: bH, draw: bD, away: bA } : undefined,
+        ou25,
+        pinnacleOu25: pO25 && pU25 ? { over: pO25, under: pU25 } : undefined,
+        marketAvgOu25: avgO25 && avgU25 ? { over: avgO25, under: avgU25 } : undefined,
+        asianHandicap,
+      },
     });
   }
 
-  soccerDataCache.set(cacheKey, `soccerdata:MatchHistory (${url})`, records);
+  const ttlMs = season === '2627' ? 15 * 60 * 1000 : 6 * 60 * 60 * 1000;
+  soccerDataCache.set(cacheKey, `soccerdata:MatchHistory (${url})`, records, ttlMs);
   return records;
 }

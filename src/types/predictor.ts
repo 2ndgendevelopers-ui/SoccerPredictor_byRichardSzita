@@ -225,13 +225,19 @@ export interface Team {
 export interface SimulationParams {
   homeTeam: string;
   awayTeam: string;
+  league?: string;
   homeElo?: number;
   awayElo?: number;
   homeLeaguePos?: number;
   awayLeaguePos?: number;
   homeFormWeight?: number; // 0.8 - 1.2
   awayFormWeight?: number;
-  homeAdvantage?: number; // e.g. 0.25 - 0.45
+  homeAdvantage?: number; // e.g. 0.18 - 0.35
+  homeAttack?: number;
+  homeDefense?: number;
+  awayAttack?: number;
+  awayDefense?: number;
+  rho?: number;
 }
 
 export interface SimulationResult {
@@ -298,6 +304,7 @@ export interface BacktestResult {
   trainMatchesCount?: number;
   validationMatchesCount?: number;
   reliabilityBins?: ReliabilityBin[];
+  usedSyntheticOdds?: boolean;
 }
 
 export interface LeagueConfigEntry {

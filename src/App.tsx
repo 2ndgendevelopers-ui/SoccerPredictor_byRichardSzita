@@ -186,7 +186,8 @@ export default function App() {
   }, [trackerLedger]);
 
   const [trackerFocusRequest, setTrackerFocusRequest] = useState<{
-    market: TrackerMarketId;
+    market?: TrackerMarketId;
+    viewTab?: 'PICKS' | 'STATS' | 'DIAGNOSTICS';
     nonce: number;
   } | null>(null);
 
@@ -412,10 +413,19 @@ export default function App() {
   const handleOpenStarredTracker = useCallback(() => {
     setTrackerFocusRequest(prev => ({
       market: 'STARRED',
+      viewTab: 'PICKS',
       nonce: (prev?.nonce ?? 0) + 1,
     }));
     setActiveTab('tracker');
   }, []);
+
+  const handleOpenDiagnostics = useCallback(() => {
+    setTrackerFocusRequest(prev => ({
+      viewTab: 'DIAGNOSTICS',
+      nonce: (prev?.nonce ?? 0) + 1,
+    }));
+    setActiveTab('tracker');
+  }, [setActiveTab]);
 
   const dashboardMatches = useMemo(() => {
     return frontendMatches.filter(
@@ -706,8 +716,10 @@ export default function App() {
     });
   };
 
-  const handleRemoveLeg = (matchId: string) => {
-    setSlipLegs(prev => prev.filter(l => l.matchId !== matchId));
+  const handleRemoveLeg = (matchId: string, market?: string) => {
+    setSlipLegs(prev =>
+      prev.filter(l => !(l.matchId === matchId && (!market || l.market === market)))
+    );
   };
 
   const handleClearSlip = () => setSlipLegs([]);
@@ -991,6 +1003,13 @@ export default function App() {
                 {doc.tabLabel}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={handleOpenDiagnostics}
+              className="text-xs font-semibold text-[#6B7280] hover:text-[#111214] underline underline-offset-2 cursor-pointer transition-colors"
+            >
+              Model Diagnostics
+            </button>
           </nav>
         </div>
       </footer>

@@ -14,9 +14,14 @@ import {
   runTimeSplitCalibration,
 } from './src/utils/threePillarEngine.ts';
 import { generateAnalystBrief } from './src/services/analystBriefService.ts';
-import { LEAGUE_DICT, getTeamMappings, addTeamMapping } from './src/services/soccerdata/config.ts';
+import { LEAGUE_DICT, getTeamMappings, addTeamMapping, standardizeTeamName } from './src/services/soccerdata/config.ts';
 import { soccerDataCache } from './src/services/soccerdata/cache.ts';
-import { syncSoccerData } from './src/services/soccerdata/pipeline.ts';
+import {
+  syncSoccerData,
+  getLatestTrainedMleModel,
+  getLatestH2HForPair,
+} from './src/services/soccerdata/pipeline.ts';
+import { predictMatchWithMle } from './src/utils/dixonColesMle.ts';
 import {
   getH2HMapForMatches,
   getMatchH2HAndRecent,
@@ -39,6 +44,11 @@ import {
   extractReadableGeminiError,
   getGeminiErrorStatus,
 } from './src/services/geminiClient.ts';
+import {
+  verifyFirebaseAdminBearer,
+  getCachedDiagnosticsOverview,
+  getCachedModelComparison,
+} from './src/services/diagnosticsServerService.ts';
 import type {
   AnalystContextOverride,
   Match,
@@ -552,6 +562,61 @@ app.post('/api/predict', (req, res) => {
     ) {
       return res.status(400).json({ error: 'Both homeTeam and awayTeam are required.' });
     }
+    const canonHome = standardizeTeamName(params.homeTeam);
+    const canonAway = standardizeTeamName(params.awayTeam);
+    const trainedModel = getLatestTrainedMleModel();
+    if (trainedModel) {
+      const hTeam = teamsMap.get(canonHome) ?? teamsMap.get(params.homeTeam);
+      const aTeam = teamsMap.get(canonAway) ?? teamsMap.get(params.awayTeam);
+      const league = params.league || hTeam?.league || aTeam?.league || 'Premier League';
+      const pred = predictMatchWithMle(trainedModel, {
+        league,
+        homeTeam: canonHome,
+        awayTeam: canonAway,
+        homeElo: params.homeElo ?? hTeam?.elo,
+        awayElo: params.awayElo ?? aTeam?.elo,
+        h2hMeetings: getLatestH2HForPair(canonHome, canonAway),
+        rho: params.rho,
+      });
+      return res.json({
+        homeTeam: params.homeTeam,
+        awayTeam: params.awayTeam,
+        expectedHomeGoals: pred.expectedHomeGoals,
+        expectedAwayGoals: pred.expectedAwayGoals,
+        homeWinProb: pred.homeWinProb,
+        drawProb: pred.drawProb,
+        awayWinProb: pred.awayWinProb,
+        scoreMatrix: pred.scoreMatrix,
+        topScores: pred.topScores,
+        overUnder: {
+          over15: pred.over15,
+          over25: pred.over25,
+          over35: pred.over35,
+          under25: pred.under25,
+        },
+        btts: {
+          yes: pred.bttsYes,
+          no: pred.bttsNo,
+        },
+        fairOdds: pred.fairOdds,
+        recommendedBet: {
+          selection:
+            pred.homeWinProb >= 52
+              ? 'HOME_WIN'
+              : pred.awayWinProb >= 48
+              ? 'AWAY_WIN'
+              : pred.over25 >= 58
+              ? 'OVER_25'
+              : pred.drawProb >= 31
+              ? 'DRAW'
+              : pred.bttsYes >= 55
+              ? 'BTTS'
+              : 'HOME_WIN',
+          confidence: Math.round(Math.max(pred.homeWinProb, pred.drawProb, pred.awayWinProb, pred.over25)),
+          reasoning: `Multi-season Dixon-Coles MLE + MoV ELO + H2H projection (${pred.expectedHomeGoals} – ${pred.expectedAwayGoals} xG).`,
+        },
+      });
+    }
     const result = simulateMatch(params, teamsMap);
     return res.json(result);
   } catch (error: unknown) {
@@ -787,13 +852,73 @@ app.post('/api/calibrate/nightly', async (req, res) => {
     return res.json({
       calibratedAt: new Date().toISOString(),
       engineSource: 'ts-parity-dixon-coles',
-      rho: -0.075,
+      rho: -0.10,
       totalFinishedMatches: finished.length,
       ...tsCalibration,
     });
   } catch (error: unknown) {
     console.error('Nightly calibration failed:', error);
     return res.status(500).json({ error: 'Nightly calibration failed.' });
+  }
+});
+
+// Admin-gated Model Calibration & Validation Diagnostics endpoints
+async function requireAdminDiagnostics(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
+  const result = await verifyFirebaseAdminBearer(req.headers.authorization);
+  if (!result.ok) {
+    return res.status(result.status).json({ error: result.error });
+  }
+  return next();
+}
+
+app.get('/api/diagnostics/overview', requireAdminDiagnostics, async (req, res) => {
+  try {
+    const seasonsParam = typeof req.query.seasons === 'string' ? req.query.seasons : '';
+    const leaguesParam = typeof req.query.leagues === 'string' ? req.query.leagues : '';
+    const refresh = req.query.refresh === 'true';
+
+    const seasons = seasonsParam
+      ? seasonsParam.split(',').map(s => s.trim()).filter(Boolean)
+      : undefined;
+    const leagues =
+      leaguesParam && leaguesParam.toUpperCase() !== 'ALL'
+        ? leaguesParam.split(',').map(s => s.trim()).filter(Boolean)
+        : undefined;
+
+    const data = await getCachedDiagnosticsOverview({ seasons, leagues, refresh });
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json(data);
+  } catch (error: unknown) {
+    console.error('Diagnostics overview failed:', error);
+    return res.status(500).json({ error: 'Failed to generate model diagnostics overview.' });
+  }
+});
+
+app.post('/api/diagnostics/compare', requireAdminDiagnostics, async (req, res) => {
+  try {
+    const body = (req.body || {}) as {
+      seasons?: unknown;
+      leagues?: unknown;
+      refresh?: unknown;
+    };
+    const seasons = Array.isArray(body.seasons)
+      ? body.seasons.filter((s): s is string => typeof s === 'string')
+      : undefined;
+    const leagues = Array.isArray(body.leagues)
+      ? body.leagues.filter((s): s is string => typeof s === 'string')
+      : undefined;
+    const refresh = Boolean(body.refresh);
+
+    const data = await getCachedModelComparison({ seasons, leagues, refresh });
+    res.setHeader('Cache-Control', 'private, no-store');
+    return res.json(data);
+  } catch (error: unknown) {
+    console.error('Diagnostics model comparison failed:', error);
+    return res.status(500).json({ error: 'Failed to run controlled model comparison.' });
   }
 });
 

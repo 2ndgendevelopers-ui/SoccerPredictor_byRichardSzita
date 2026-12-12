@@ -43,6 +43,7 @@ import {
   getForwardDateWindow,
   getTodayIsoDate,
 } from '../utils/trackerEngine';
+import { evaluateSlipLegsCorrelated } from '../utils/correlatedSlip';
 import { formatShortMatchDate } from '../utils/h2hUtils';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 
@@ -51,7 +52,7 @@ interface SlipBuilderProps {
   leagues: { name: string; matchesCount: number }[];
   slipLegs: SlipLeg[];
   onToggleLeg: (leg: SlipLeg) => void;
-  onRemoveLeg: (matchId: string) => void;
+  onRemoveLeg: (matchId: string, market?: string) => void;
   onClearSlip: () => void;
   onReplaceSlip: (legs: SlipLeg[]) => void;
   onTrackSlip?: (slip: {
@@ -238,11 +239,12 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
     );
   }, [slipLegs]);
 
-  const combinedProb = useMemo(() => {
-    if (slipLegs.length === 0) return 0;
-    const p = slipLegs.reduce((acc, l) => acc * (l.modelProb / 100), 1.0);
-    return Math.round(p * 1000) / 10;
-  }, [slipLegs]);
+  const correlatedSlipEval = useMemo(
+    () => evaluateSlipLegsCorrelated(slipLegs, matches),
+    [slipLegs, matches]
+  );
+
+  const combinedProb = correlatedSlipEval.combinedWinProbPct ?? 0;
 
   const unstarredSelectedCount = useMemo(() => {
     if (!starredPickIds) return slipLegs.length;
@@ -1514,8 +1516,8 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                           )}
                           <button
                             type="button"
-                            onClick={() => onRemoveLeg(leg.matchId)}
-                            aria-label={`Remove ${leg.homeTeam} vs ${leg.awayTeam}`}
+                            onClick={() => onRemoveLeg(leg.matchId, leg.market)}
+                            aria-label={`Remove ${leg.homeTeam} vs ${leg.awayTeam} ${leg.label}`}
                             title="Remove pick"
                             className="p-1.5 rounded-xl bg-white border border-[#EAECEF] text-[#9CA3AF] hover:text-rose-600 hover:border-rose-200 cursor-pointer transition-colors"
                           >
@@ -1526,6 +1528,28 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                     );
                   })}
                 </div>
+
+                {(correlatedSlipEval.hasContradiction ||
+                  correlatedSlipEval.hasDuplicate ||
+                  correlatedSlipEval.sameMatchGroupsCount > 0) && (
+                  <div
+                    className={`rounded-xl border px-3 py-2 text-[11px] font-medium ${
+                      correlatedSlipEval.hasContradiction || correlatedSlipEval.hasDuplicate
+                        ? 'bg-rose-50 border-rose-200 text-rose-800'
+                        : 'bg-[#F4F5F7] border-[#EAECEF] text-[#4B5563]'
+                    }`}
+                  >
+                    {correlatedSlipEval.hasContradiction
+                      ? 'Contradictory same-match selections detected (0% joint chance on the 15×15 grid).'
+                      : correlatedSlipEval.hasDuplicate
+                      ? 'Duplicate selection detected on the same fixture.'
+                      : `Same-match legs integrated jointly across the 15×15 score matrix (${correlatedSlipEval.combinedWinProbPct}% joint${
+                          correlatedSlipEval.naiveIndependentProbPct !== null
+                            ? ` vs ${correlatedSlipEval.naiveIndependentProbPct}% naive`
+                            : ''
+                        }).`}
+                  </div>
+                )}
 
                 {saveNotice && (
                   <div className="rounded-xl bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs font-semibold text-emerald-800">

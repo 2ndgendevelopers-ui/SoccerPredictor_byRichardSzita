@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, lazy, Suspense } from 'react';
 import {
   CheckCircle2,
   XCircle,
@@ -36,6 +36,10 @@ import {
 } from '../utils/trackerEngine';
 import { ClubCrest, LeagueEmblem } from './SportsVisuals';
 import { TrackerSkeleton } from './SkeletonLoaders';
+
+const ModelDiagnosticsDashboard = lazy(() =>
+  import('./ModelDiagnosticsDashboard').then(m => ({ default: m.ModelDiagnosticsDashboard }))
+);
 
 export type TrackerMarketId =
   | 'LOCK_PICK'
@@ -160,7 +164,11 @@ interface PlatformTrackerProps {
   onToggleStarPick?: (input: StarredPickInput) => void;
   onRemoveStarredPick?: (pickId: string) => void;
   onClearStarredPicks?: () => void;
-  focusMarketRequest?: { market: TrackerMarketId; nonce: number } | null;
+  focusMarketRequest?: {
+    market?: TrackerMarketId;
+    viewTab?: 'PICKS' | 'STATS' | 'DIAGNOSTICS';
+    nonce: number;
+  } | null;
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -254,12 +262,46 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   const [visibleWeeksCount, setVisibleWeeksCount] = useState<number>(6);
   const [confirmClearStarred, setConfirmClearStarred] = useState<boolean>(false);
 
+  const [viewTab, setViewTab] = useState<'PICKS' | 'STATS' | 'DIAGNOSTICS'>(
+    focusMarketRequest?.viewTab ?? 'PICKS'
+  );
+  const [isAdminUser, setIsAdminUser] = useState<boolean>(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let unsubscribe: (() => void) | undefined;
+    void Promise.all([import('../services/firebase'), import('firebase/auth')])
+      .then(([fbMod, authMod]) => {
+        if (cancelled) return;
+        const checkUser = (email?: string | null) => {
+          setIsAdminUser((email || '').trim().toLowerCase() === '2ndgendevelopers@gmail.com');
+        };
+        checkUser(fbMod.auth.currentUser?.email);
+        unsubscribe = authMod.onAuthStateChanged(fbMod.auth, u => {
+          if (!cancelled) checkUser(u?.email);
+        });
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      if (unsubscribe) unsubscribe();
+    };
+  }, []);
+
   useEffect(() => {
     if (!focusMarketRequest) return;
-    setSelectedMarket(focusMarketRequest.market);
-    setConfirmClearStarred(false);
-    if (focusMarketRequest.market === 'STARRED') {
-      setResultFilter('ALL');
+    if (focusMarketRequest.viewTab) {
+      setViewTab(focusMarketRequest.viewTab);
+    }
+    if (focusMarketRequest.market) {
+      setSelectedMarket(focusMarketRequest.market);
+      setConfirmClearStarred(false);
+      if (focusMarketRequest.market === 'STARRED') {
+        setResultFilter('ALL');
+      }
+      if (!focusMarketRequest.viewTab) {
+        setViewTab('PICKS');
+      }
     }
   }, [focusMarketRequest]);
 
@@ -631,31 +673,33 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     };
   };
 
-  const [viewTab, setViewTab] = useState<'PICKS' | 'STATS'>('PICKS');
-
   const activeWeekDisplayLabel =
     selectedWeek === 'ALL'
       ? 'All Weeks'
       : formatWeekLabel(selectedWeek, currentMondayStr, lastMondayStr).title;
 
+  const showDiagnosticsTab = isAdminUser || viewTab === 'DIAGNOSTICS';
+
   return (
     <div className="space-y-4 animate-flat-reveal">
-      {isSyncing && allPicks.length === 0 ? (
+      {isSyncing && allPicks.length === 0 && viewTab !== 'DIAGNOSTICS' ? (
         <TrackerSkeleton />
       ) : (
         <>
           {/* Screen 3 Top Title */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
             <h1 className="font-sport text-2xl sm:text-3xl font-extrabold text-[#111214] tracking-tight">
-              Performance
+              {viewTab === 'DIAGNOSTICS' ? 'Model Diagnostics' : 'Performance'}
             </h1>
             <span className="text-xs font-semibold text-[#9CA3AF]">
-              Since 26 Nov 2026 · {currentMarketMeta.label} · {activeWeekDisplayLabel}
+              {viewTab === 'DIAGNOSTICS'
+                ? 'Walk-Forward Calibration · Multi-League Validation · Pinnacle Benchmark'
+                : `Since 26 Nov 2026 · ${currentMarketMeta.label} · ${activeWeekDisplayLabel}`}
             </span>
           </div>
 
-          {/* Screen 3 2-Mode Full-Width Segmented Switcher (My Picks vs Statistics) */}
-          <div className="grid grid-cols-2 gap-1 p-1 bg-[#ECEEF2] rounded-2xl">
+          {/* Screen 3 Segmented Switcher (My Picks vs Statistics, plus Diagnostics for Admin / Footer link) */}
+          <div className={`grid ${showDiagnosticsTab ? 'grid-cols-3' : 'grid-cols-2'} gap-1 p-1 bg-[#ECEEF2] rounded-2xl`}>
             <button
               type="button"
               role="tab"
@@ -682,63 +726,84 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
             >
               Statistics
             </button>
+            {showDiagnosticsTab && (
+              <button
+                type="button"
+                role="tab"
+                aria-selected={viewTab === 'DIAGNOSTICS'}
+                onClick={() => setViewTab('DIAGNOSTICS')}
+                className={`flat-press py-2.5 px-4 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                  viewTab === 'DIAGNOSTICS'
+                    ? 'bg-[#111214] text-[#D6FA3B] shadow-xs'
+                    : 'bg-transparent text-[#7A7F87] hover:text-[#111214]'
+                }`}
+              >
+                Diagnostics
+              </button>
+            )}
           </div>
 
-          {/* Compact Always-Visible KPI Summary Strip */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
-            <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
-              <div className="text-[11px] font-semibold text-[#7A7F87]">Won</div>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="font-sport text-2xl font-extrabold text-[#22C55E] tabular-nums">
-                  {stats.won}
-                </span>
-                <span className="text-[11px] text-[#9CA3AF] truncate">{currentMarketMeta.shortLabel}</span>
+          {viewTab === 'DIAGNOSTICS' ? (
+            <Suspense fallback={<TrackerSkeleton />}>
+              <ModelDiagnosticsDashboard />
+            </Suspense>
+          ) : (
+            <>
+              {/* Compact Always-Visible KPI Summary Strip */}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+                  <div className="text-[11px] font-semibold text-[#7A7F87]">Won</div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5">
+                    <span className="font-sport text-2xl font-extrabold text-[#22C55E] tabular-nums">
+                      {stats.won}
+                    </span>
+                    <span className="text-[11px] text-[#9CA3AF] truncate">{currentMarketMeta.shortLabel}</span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+                  <div className="text-[11px] font-semibold text-[#7A7F87]">Lost</div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5">
+                    <span className="font-sport text-2xl font-extrabold text-[#EF4444] tabular-nums">
+                      {stats.lost}
+                    </span>
+                    <span className="text-[11px] text-[#9CA3AF]">graded</span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+                  <div className="text-[11px] font-semibold text-[#7A7F87]">Win Rate</div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5">
+                    <span className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
+                      {stats.settled > 0 ? `${stats.winRate}%` : '—'}
+                    </span>
+                    <span className="text-[11px] text-[#9CA3AF]">{stats.settled} settled</span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+                  <div className="text-[11px] font-semibold text-[#7A7F87]">Net Return</div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5">
+                    <span
+                      className={`font-sport text-2xl font-extrabold tabular-nums ${
+                        stats.netUnits >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'
+                      }`}
+                    >
+                      {stats.isCurrency
+                        ? `${stats.netUnits >= 0 ? '+' : '-'}K${Math.abs(stats.netUnits).toFixed(2)}`
+                        : `${stats.netUnits >= 0 ? '+' : ''}${stats.netUnits}u`}
+                    </span>
+                  </div>
+                </div>
               </div>
-            </div>
 
-            <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
-              <div className="text-[11px] font-semibold text-[#7A7F87]">Lost</div>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="font-sport text-2xl font-extrabold text-[#EF4444] tabular-nums">
-                  {stats.lost}
-                </span>
-                <span className="text-[11px] text-[#9CA3AF]">graded</span>
-              </div>
-            </div>
+              {isSyncing && (
+                <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#EAECEF]">
+                  <div className="h-full w-full skeleton-shimmer" />
+                </div>
+              )}
 
-            <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
-              <div className="text-[11px] font-semibold text-[#7A7F87]">Win Rate</div>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
-                  {stats.settled > 0 ? `${stats.winRate}%` : '—'}
-                </span>
-                <span className="text-[11px] text-[#9CA3AF]">{stats.settled} settled</span>
-              </div>
-            </div>
-
-            <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
-              <div className="text-[11px] font-semibold text-[#7A7F87]">Net Return</div>
-              <div className="mt-0.5 flex items-baseline gap-1.5">
-                <span
-                  className={`font-sport text-2xl font-extrabold tabular-nums ${
-                    stats.netUnits >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'
-                  }`}
-                >
-                  {stats.isCurrency
-                    ? `${stats.netUnits >= 0 ? '+' : '-'}K${Math.abs(stats.netUnits).toFixed(2)}`
-                    : `${stats.netUnits >= 0 ? '+' : ''}${stats.netUnits}u`}
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {isSyncing && (
-            <div className="h-1.5 w-full rounded-full overflow-hidden bg-[#EAECEF]">
-              <div className="h-full w-full skeleton-shimmer" />
-            </div>
-          )}
-
-          {viewTab === 'STATS' ? (
+              {viewTab === 'STATS' ? (
             <div className="bg-white border border-[#ECEEF2] rounded-[24px] p-4 sm:p-5 space-y-3 shadow-[0_6px_20px_rgba(17,18,20,0.03)]">
               <div className="flex items-center justify-between">
                 <h2 className="font-sport text-base font-extrabold text-[#111214]">
@@ -1409,6 +1474,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                   )}
                 </div>
               )}
+            </>
+          )}
             </>
           )}
         </>

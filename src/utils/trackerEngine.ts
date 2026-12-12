@@ -11,6 +11,7 @@ import type {
 } from '../types/predictor.ts';
 import {
   buildLegFromMatch,
+  evaluateLegOutcome,
   evaluateLegResult,
   generateBestLockSlip,
   computeMatchMarkets,
@@ -138,12 +139,15 @@ export function evaluateSlipSettlement(slip: {
   const { mode, stake, legs } = slip;
   if (legs.length === 0) return { status: 'PENDING', settledReturn: 0 };
 
-  const results = legs.map(evaluateLegResult);
+  const results = legs.map(evaluateLegOutcome);
 
   if (mode === 'PARLAY') {
     if (results.includes('LOST')) return { status: 'LOST', settledReturn: 0 };
-    if (results.every(r => r === 'WON')) {
-      const totalOdds = legs.reduce((acc, l) => acc * l.odds, 1);
+    if (results.every(r => r === 'WON' || r === 'PUSH')) {
+      const totalOdds = legs.reduce(
+        (acc, l, idx) => acc * (results[idx] === 'PUSH' ? 1 : l.odds),
+        1
+      );
       return { status: 'WON', settledReturn: Math.round(stake * totalOdds * 100) / 100 };
     }
     return { status: 'PENDING', settledReturn: 0 };
@@ -154,6 +158,7 @@ export function evaluateSlipSettlement(slip: {
     let anyPending = false;
     legs.forEach((leg, i) => {
       if (results[i] === 'WON') ret += stake * leg.odds;
+      else if (results[i] === 'PUSH') ret += stake;
       if (results[i] === 'PENDING') anyPending = true;
     });
     return {
@@ -167,8 +172,13 @@ export function evaluateSlipSettlement(slip: {
   let anyPending = false;
   for (let i = 0; i < legs.length; i++) {
     for (let j = i + 1; j < legs.length; j++) {
-      if (results[i] === 'WON' && results[j] === 'WON') {
-        ret += stake * legs[i].odds * legs[j].odds;
+      if (
+        (results[i] === 'WON' || results[i] === 'PUSH') &&
+        (results[j] === 'WON' || results[j] === 'PUSH')
+      ) {
+        const oi = results[i] === 'PUSH' ? 1 : legs[i].odds;
+        const oj = results[j] === 'PUSH' ? 1 : legs[j].odds;
+        ret += stake * oi * oj;
       }
       if (results[i] === 'PENDING' || results[j] === 'PENDING') {
         anyPending = true;

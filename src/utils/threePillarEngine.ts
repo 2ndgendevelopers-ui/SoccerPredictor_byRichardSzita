@@ -8,8 +8,9 @@ import type {
   ThreePillarMatchAnalysis,
 } from '../types/predictor.ts';
 import { poissonProb } from './predictionEngine.ts';
+import { computeMleRestAdjustment } from './dixonColesMle.ts';
 
-export const DEFAULT_DIXON_COLES_RHO = -0.075;
+export const DEFAULT_DIXON_COLES_RHO = -0.10;
 
 export function createDefaultContextOverride(match: Match): AnalystContextOverride {
   return {
@@ -96,13 +97,21 @@ export function computeDixonColesMatrix(
   const lamH = Math.max(0.18, Math.min(4.6, lambdaHome));
   const lamA = Math.max(0.15, Math.min(4.2, lambdaAway));
 
+  const MAX_G = 14;
+  const phArr = new Float64Array(MAX_G + 1);
+  const paArr = new Float64Array(MAX_G + 1);
+  for (let g = 0; g <= MAX_G; g++) {
+    phArr[g] = poissonProb(g, lamH);
+    paArr[g] = poissonProb(g, lamA);
+  }
+
   const cells: { home: number; away: number; prob: number }[] = [];
   let totalMass = 0;
 
-  for (let h = 0; h <= 7; h++) {
-    const ph = poissonProb(h, lamH);
-    for (let a = 0; a <= 7; a++) {
-      const pa = poissonProb(a, lamA);
+  for (let h = 0; h <= MAX_G; h++) {
+    const ph = phArr[h];
+    for (let a = 0; a <= MAX_G; a++) {
+      const pa = paArr[a];
       const tau = dixonColesTau(h, a, lamH, lamA, rho);
       const p = Math.max(0, ph * pa * tau);
       totalMass += p;
@@ -191,7 +200,7 @@ function meanTail(arr: number[], n: number, fallback: number): number {
 export function computePillarAForMatch(
   match: Match,
   allMatches: Match[],
-  teams: Team[]
+  teams: Team[] = []
 ): {
   pillarA: PillarAFeatures;
   derivedHomeRestDays: number;
@@ -307,14 +316,37 @@ export function computePillarAForMatch(
   const awayRollingXGA10 = meanTail(awayHist.xgAgainst, 10, awayRollingXGA5);
   const awayGF5 = meanTail(awayHist.goalsFor, 5, awayRollingXG5);
 
+  // Preserve multi-season MLE-trained attack/defense ratings when already attached by pipeline
+  const trainedHomeAtk = match.pillarContext?.homeAttack;
+  const trainedHomeDef = match.pillarContext?.homeDefense;
+  const trainedAwayAtk = match.pillarContext?.awayAttack;
+  const trainedAwayDef = match.pillarContext?.awayDefense;
+
+  const finalHomeAtk =
+    typeof trainedHomeAtk === 'number'
+      ? Math.round((0.75 * trainedHomeAtk + 0.25 * homeHist.homeAttack) * 100) / 100
+      : Math.round(homeHist.homeAttack * 100) / 100;
+  const finalHomeDef =
+    typeof trainedHomeDef === 'number'
+      ? Math.round((0.75 * trainedHomeDef + 0.25 * homeHist.homeDefense) * 100) / 100
+      : Math.round(homeHist.homeDefense * 100) / 100;
+  const finalAwayAtk =
+    typeof trainedAwayAtk === 'number'
+      ? Math.round((0.75 * trainedAwayAtk + 0.25 * awayHist.awayAttack) * 100) / 100
+      : Math.round(awayHist.awayAttack * 100) / 100;
+  const finalAwayDef =
+    typeof trainedAwayDef === 'number'
+      ? Math.round((0.75 * trainedAwayDef + 0.25 * awayHist.awayDefense) * 100) / 100
+      : Math.round(awayHist.awayDefense * 100) / 100;
+
   return {
     pillarA: {
       homeElo,
       awayElo,
-      homeAttack: Math.round(homeHist.homeAttack * 100) / 100,
-      homeDefense: Math.round(homeHist.homeDefense * 100) / 100,
-      awayAttack: Math.round(awayHist.awayAttack * 100) / 100,
-      awayDefense: Math.round(awayHist.awayDefense * 100) / 100,
+      homeAttack: finalHomeAtk,
+      homeDefense: finalHomeDef,
+      awayAttack: finalAwayAtk,
+      awayDefense: finalAwayDef,
       homeRollingXG5,
       homeRollingXGA5,
       homeRollingXG10,
@@ -349,18 +381,30 @@ export function analyzeMatchThreePillars(
     teams
   );
 
-  // Pillar A structural base xG (weighted blend of existing calibrated pred + Home/Away split + rolling xG regression)
+  // Pillar A structural base xG anchored on multi-season Dixon-Coles MLE prediction
   const structuralH =
-    1.36 * pillarA.homeAttack * pillarA.awayDefense +
-    (pillarA.homeElo - pillarA.awayElo) / 560 +
-    (pillarA.homeRollingXG5 - 1.3) * 0.22;
+    1.50 * pillarA.homeAttack * pillarA.awayDefense +
+    (pillarA.homeElo - pillarA.awayElo) / 1100 +
+    (pillarA.homeRollingXG5 - 1.4) * 0.14;
   const structuralA =
-    1.14 * pillarA.awayAttack * pillarA.homeDefense -
-    (pillarA.homeElo - pillarA.awayElo) / 640 +
-    (pillarA.awayRollingXG5 - 1.15) * 0.22;
+    1.22 * pillarA.awayAttack * pillarA.homeDefense -
+    (pillarA.homeElo - pillarA.awayElo) / 1200 +
+    (pillarA.awayRollingXG5 - 1.2) * 0.14;
 
-  let lamH = Math.max(0.25, 0.52 * match.homeGoalsPred + 0.48 * structuralH);
-  let lamA = Math.max(0.2, 0.52 * match.awayGoalsPred + 0.48 * structuralA);
+  const hasMleContext = typeof match.pillarContext?.homeAttack === 'number';
+  const baseHRest = match.pillarContext?.homeRestDays ?? 7;
+  const baseARest = match.pillarContext?.awayRestDays ?? 7;
+  const upstreamRest = hasMleContext
+    ? computeMleRestAdjustment(baseHRest, baseARest)
+    : { restAdjH: 0, restAdjA: 0, restMultH: 1, restMultA: 1 };
+
+  // Un-rest upstream MLE prediction before combining so fatigue is never double-counted
+  const mleBaseH = hasMleContext ? match.homeGoalsPred / upstreamRest.restMultH : match.homeGoalsPred;
+  const mleBaseA = hasMleContext ? match.awayGoalsPred / upstreamRest.restMultA : match.awayGoalsPred;
+
+  const mleWeight = hasMleContext ? 0.88 : 0.65;
+  let lamH = Math.max(0.22, mleWeight * mleBaseH + (1 - mleWeight) * structuralH);
+  let lamA = Math.max(0.20, mleWeight * mleBaseA + (1 - mleWeight) * structuralA);
 
   // Pillar B context multipliers
   const hRest = ctx.homeRestDays ?? derivedHomeRestDays;
@@ -379,18 +423,24 @@ export function analyzeMatchThreePillars(
 
   let hMult = 1.0;
   let aMult = 1.0;
+  const restUnchangedFromMle = hasMleContext && hRest === baseHRest && aRest === baseARest;
 
   if (hRest <= 3) {
-    hMult *= 0.93;
     keyFactors.push(`Home short turnaround (${hRest}d rest)`);
+    if (!restUnchangedFromMle) hMult *= 0.93;
   } else if (hRest >= 7 && aRest <= 3) {
-    hMult *= 1.04;
     keyFactors.push(`Home rest edge (${hRest}d vs ${aRest}d)`);
+    if (!restUnchangedFromMle) hMult *= 1.04;
   }
 
   if (aRest <= 3) {
-    aMult *= 0.92;
     keyFactors.push(`Away congestion (${aRest}d rest)`);
+    if (!restUnchangedFromMle) aMult *= 0.92;
+  }
+
+  if (restUnchangedFromMle) {
+    hMult *= upstreamRest.restMultH;
+    aMult *= upstreamRest.restMultA;
   }
 
   if (ctx.homeTravelFatigue > 0.15) {
@@ -565,7 +615,11 @@ export function runTimeSplitCalibration(
         m.realHomeGoals !== null &&
         m.realAwayGoals !== null
     )
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.kickoffIso || '').localeCompare(b.kickoffIso || '')
+    );
 
   if (finished.length === 0) {
     return {
@@ -621,9 +675,10 @@ export function runTimeSplitCalibration(
     const restMultH = hRest <= 3 ? 0.94 : 1.0;
     const restMultA = aRest <= 3 ? 0.93 : 1.0;
 
-    // Strictly pre-match expectation blending match's prior lambda & running attack-defense splits
-    const lamH = (0.65 * m.homeGoalsPred + 0.35 * (1.36 * hs.homeAttack * as.awayDefense)) * restMultH;
-    const lamA = (0.65 * m.awayGoalsPred + 0.35 * (1.14 * as.awayAttack * hs.homeDefense)) * restMultA;
+    // Strictly pre-match expectation: MLE predictions already apply rest adjustment upstream
+    const hasMleMatchPred = m.homeGoalsPred > 0 && typeof m.pillarContext?.homeAttack === 'number';
+    const lamH = hasMleMatchPred ? m.homeGoalsPred : 1.50 * hs.homeAttack * as.awayDefense * restMultH;
+    const lamA = hasMleMatchPred ? m.awayGoalsPred : 1.22 * as.awayAttack * hs.homeDefense * restMultA;
 
     if (idx >= splitIdx) {
       const dc = computeDixonColesMatrix(lamH, lamA, DEFAULT_DIXON_COLES_RHO);

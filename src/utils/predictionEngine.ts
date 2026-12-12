@@ -12,6 +12,10 @@ import type {
   MarketSelection,
   EloHistoryPoint,
 } from '../types/predictor.ts';
+import {
+  settleMarketOnScoreline,
+  type MarketSettlementOutcome,
+} from './correlatedSlip.ts';
 
 // Factorial helper
 function factorial(n: number): number {
@@ -44,30 +48,43 @@ export function simulateMatch(params: SimulationParams, teamsMap?: Map<string, T
   const awayElo = params.awayElo ?? awayData?.elo ?? 1500;
 
   const eloDiff = homeElo - awayElo;
-  const homeAdvantage = params.homeAdvantage ?? 0.35;
+  const homeAdvantage = params.homeAdvantage ?? 0.22;
   const homeFormWeight = params.homeFormWeight ?? 1.0;
   const awayFormWeight = params.awayFormWeight ?? 1.0;
 
-  // Base league average goals ~1.45 home, ~1.15 away
-  let lambdaHome = 1.35 + (eloDiff / 450) * 0.8 + homeAdvantage;
-  let lambdaAway = 1.15 - (eloDiff / 450) * 0.65;
+  // Calibrated multiplicative baseline (~1.52 home, ~1.22 away) with team attack/defense & ELO scaling
+  const hAtk = params.homeAttack ?? 1.0;
+  const hDef = params.homeDefense ?? 1.0;
+  const aAtk = params.awayAttack ?? 1.0;
+  const aDef = params.awayDefense ?? 1.0;
 
-  lambdaHome *= homeFormWeight;
-  lambdaAway *= awayFormWeight;
+  const baseHome = 1.22 * Math.exp(homeAdvantage);
+  const baseAway = 1.22;
+  let lambdaHome = baseHome * hAtk * aDef * Math.exp(eloDiff / 1150) * homeFormWeight;
+  let lambdaAway = baseAway * aAtk * hDef * Math.exp(-eloDiff / 1250) * awayFormWeight;
 
   // Clamp within realistic soccer bounds
-  lambdaHome = Math.max(0.2, Math.min(4.8, lambdaHome));
-  lambdaAway = Math.max(0.15, Math.min(4.2, lambdaAway));
+  lambdaHome = Math.max(0.2, Math.min(4.5, lambdaHome));
+  lambdaAway = Math.max(0.18, Math.min(4.1, lambdaAway));
 
-  // Compute 0-7 Dixon-Coles correlated bivariate Poisson score matrix
-  const rho = -0.075;
+  // Compute Dixon-Coles correlated bivariate Poisson score matrix over 0..14 internally
+  // so tail truncation stays <0.004%, while exporting 0..7 grid for compact display.
+  const rho = params.rho ?? -0.10;
+  const MAX_G = 14;
+  const phArr = new Float64Array(MAX_G + 1);
+  const paArr = new Float64Array(MAX_G + 1);
+  for (let g = 0; g <= MAX_G; g++) {
+    phArr[g] = poissonProb(g, lambdaHome);
+    paArr[g] = poissonProb(g, lambdaAway);
+  }
+
   const rawMatrix: { home: number; away: number; prob: number }[] = [];
   let totalMass = 0;
 
-  for (let h = 0; h <= 7; h++) {
-    const ph = poissonProb(h, lambdaHome);
-    for (let a = 0; a <= 7; a++) {
-      const pa = poissonProb(a, lambdaAway);
+  for (let h = 0; h <= MAX_G; h++) {
+    const ph = phArr[h];
+    for (let a = 0; a <= MAX_G; a++) {
+      const pa = paArr[a];
       let tau = 1;
       if (h === 0 && a === 0) tau = Math.max(0.05, 1 - lambdaHome * lambdaAway * rho);
       else if (h === 0 && a === 1) tau = Math.max(0.05, 1 + lambdaHome * rho);
@@ -80,6 +97,7 @@ export function simulateMatch(params: SimulationParams, teamsMap?: Map<string, T
   }
 
   const normFactor = Math.max(1e-9, totalMass);
+  const fullMatrix: { home: number; away: number; prob: number }[] = [];
   const matrix: { home: number; away: number; prob: number }[] = [];
   let homeWinProb = 0;
   let drawProb = 0;
@@ -91,7 +109,10 @@ export function simulateMatch(params: SimulationParams, teamsMap?: Map<string, T
 
   for (const cell of rawMatrix) {
     const p = cell.prob / normFactor;
-    matrix.push({ home: cell.home, away: cell.away, prob: p });
+    fullMatrix.push({ home: cell.home, away: cell.away, prob: p });
+    if (cell.home <= 7 && cell.away <= 7) {
+      matrix.push({ home: cell.home, away: cell.away, prob: p });
+    }
 
     if (cell.home > cell.away) homeWinProb += p;
     else if (cell.home === cell.away) drawProb += p;
@@ -105,7 +126,7 @@ export function simulateMatch(params: SimulationParams, teamsMap?: Map<string, T
   }
 
   // Sort score matrix descending
-  const topScores = [...matrix]
+  const topScores = [...fullMatrix]
     .sort((a, b) => b.prob - a.prob)
     .slice(0, 5)
     .map(s => ({
@@ -211,18 +232,52 @@ export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
   const lambdaA = Math.max(0.15, m.awayGoalsPred);
   const totalLambda = Math.round((lambdaH + lambdaA) * 100) / 100;
 
-  const p0 = poissonProb(0, totalLambda);
-  const p1 = poissonProb(1, totalLambda);
-  const p2 = poissonProb(2, totalLambda);
-  const p3 = poissonProb(3, totalLambda);
+  // Use Dixon-Coles 0..14 bivariate Poisson (rho = -0.10) for O/U & BTTS parity with MLE engine
+  const rho = -0.10;
+  const MAX_G = 14;
+  const phArr = Array.from({ length: MAX_G + 1 }, (_, h) => poissonProb(h, lambdaH));
+  const paArr = Array.from({ length: MAX_G + 1 }, (_, a) => poissonProb(a, lambdaA));
+  let dcTotal = 0;
+  let p0 = 0;
+  let p1 = 0;
+  let p2 = 0;
+  let p3 = 0;
+  let dcBtts = 0;
+  for (let h = 0; h <= MAX_G; h++) {
+    for (let a = 0; a <= MAX_G; a++) {
+      let tau = 1;
+      if (h === 0 && a === 0) tau = Math.max(0.05, 1 - lambdaH * lambdaA * rho);
+      else if (h === 0 && a === 1) tau = Math.max(0.05, 1 + lambdaH * rho);
+      else if (h === 1 && a === 0) tau = Math.max(0.05, 1 + lambdaA * rho);
+      else if (h === 1 && a === 1) tau = Math.max(0.05, 1 - rho);
+      const p = Math.max(0, phArr[h] * paArr[a] * tau);
+      dcTotal += p;
+      const tot = h + a;
+      if (tot === 0) p0 += p;
+      else if (tot === 1) p1 += p;
+      else if (tot === 2) p2 += p;
+      else if (tot === 3) p3 += p;
+      if (h > 0 && a > 0) dcBtts += p;
+    }
+  }
+  const normDc = Math.max(1e-9, dcTotal);
+  const p0n = p0 / normDc;
+  const p1n = p1 / normDc;
+  const p2n = p2 / normDc;
+  const p3n = p3 / normDc;
 
-  const over05 = round1((1 - p0) * 100);
+  const over05 = round1((1 - p0n) * 100);
   const under05 = round1(100 - over05);
-  const over15 = round1((1 - p0 - p1) * 100);
+  const over15 = round1((1 - p0n - p1n) * 100);
   const under15 = round1(100 - over15);
-  const over25 = round1((1 - p0 - p1 - p2) * 100);
+  const computedOver25 = round1((1 - p0n - p1n - p2n) * 100);
+  const over25 = round1(
+    typeof m.probabilities?.over25 === 'number' && m.probabilities.over25 > 0
+      ? m.probabilities.over25
+      : computedOver25
+  );
   const under25 = round1(100 - over25);
-  const over35 = round1((1 - p0 - p1 - p2 - p3) * 100);
+  const over35 = round1((1 - p0n - p1n - p2n - p3n) * 100);
   const under35 = round1(100 - over35);
 
   // Normalize 1X2 probabilities
@@ -235,8 +290,12 @@ export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
   const dcX2 = round1(draw + awayWin);
   const dc12 = round1(homeWin + awayWin);
 
-  const pBothScore = (1 - Math.exp(-lambdaH)) * (1 - Math.exp(-lambdaA)) * 100;
-  const btts = round1(m.probabilities.btts || pBothScore);
+  const pBothScore = (dcBtts / normDc) * 100;
+  const btts = round1(
+    typeof m.probabilities?.btts === 'number' && m.probabilities.btts > 0
+      ? m.probabilities.btts
+      : pBothScore
+  );
 
   return {
     totalLambda,
@@ -298,17 +357,28 @@ export function computeFullMatchMarkets(m: Match): FullMarketGroup[] {
   const totalLambda = lambdaH + lambdaA;
   const mkts = computeMatchMarkets(m);
 
-  // Full-time bivariate Poisson grid (0..7 goals each)
-  const hProbs = Array.from({ length: 8 }, (_, h) => poissonProb(h, lambdaH));
-  const aProbs = Array.from({ length: 8 }, (_, a) => poissonProb(a, lambdaA));
+  // Full-time Dixon-Coles bivariate Poisson grid (0..14 goals each to avoid high-xG truncation)
+  const MAX_G = 14;
+  const rho = -0.10;
+  const hProbs = Array.from({ length: MAX_G + 1 }, (_, h) => poissonProb(h, lambdaH));
+  const aProbs = Array.from({ length: MAX_G + 1 }, (_, a) => poissonProb(a, lambdaA));
+
+  const rawCell = (h: number, a: number): number => {
+    let tau = 1;
+    if (h === 0 && a === 0) tau = Math.max(0.05, 1 - lambdaH * lambdaA * rho);
+    else if (h === 0 && a === 1) tau = Math.max(0.05, 1 + lambdaH * rho);
+    else if (h === 1 && a === 0) tau = Math.max(0.05, 1 + lambdaA * rho);
+    else if (h === 1 && a === 1) tau = Math.max(0.05, 1 - rho);
+    return Math.max(0, hProbs[h] * aProbs[a] * tau);
+  };
 
   // Normalize 1X2 grid sums to match calibrated 1X2 match probabilities
   let gridH = 0;
   let gridD = 0;
   let gridA = 0;
-  for (let h = 0; h <= 7; h++) {
-    for (let a = 0; a <= 7; a++) {
-      const p = hProbs[h] * aProbs[a];
+  for (let h = 0; h <= MAX_G; h++) {
+    for (let a = 0; a <= MAX_G; a++) {
+      const p = rawCell(h, a);
       if (h > a) gridH += p;
       else if (h === a) gridD += p;
       else gridA += p;
@@ -319,7 +389,7 @@ export function computeFullMatchMarkets(m: Match): FullMarketGroup[] {
   const scaleA = (mkts.awayWin / 100) / Math.max(0.01, gridA);
 
   const calibratedCell = (h: number, a: number): number => {
-    const base = hProbs[h] * aProbs[a];
+    const base = rawCell(h, a);
     if (h > a) return base * scaleH;
     if (h === a) return base * scaleD;
     return base * scaleA;
@@ -384,8 +454,8 @@ export function computeFullMatchMarkets(m: Match): FullMarketGroup[] {
 
   let p00 = 0;
 
-  for (let h = 0; h <= 7; h++) {
-    for (let a = 0; a <= 7; a++) {
+  for (let h = 0; h <= MAX_G; h++) {
+    for (let a = 0; a <= MAX_G; a++) {
       const p = calibratedCell(h, a);
       const tot = h + a;
       const isHome = h > a;
@@ -552,8 +622,8 @@ export function computeFullMatchMarkets(m: Match): FullMarketGroup[] {
 
   let pLead2Home = 0;
   let pLead2Away = 0;
-  for (let h = 0; h <= 7; h++) {
-    for (let a = 0; a <= 7; a++) {
+  for (let h = 0; h <= MAX_G; h++) {
+    for (let a = 0; a <= MAX_G; a++) {
       const p = calibratedCell(h, a);
       if (h - a >= 2) pLead2Home += p;
       else if (h - a === 1 && h >= 2) pLead2Home += p * 0.24;
@@ -1086,175 +1156,27 @@ export function buildLegFromMatch(m: Match, market: SlipMarket, reason?: string)
   };
 }
 
-export function evaluateLegResult(leg: SlipLeg): 'WON' | 'LOST' | 'PENDING' {
+export function evaluateLegOutcome(
+  leg: SlipLeg
+): 'WON' | 'LOST' | 'PUSH' | 'PENDING' | 'HALF_WON' | 'HALF_LOST' {
   if (leg.status !== 'FINISHED' || leg.realHomeGoals === null || leg.realAwayGoals === null) {
     return 'PENDING';
   }
-  const hg = leg.realHomeGoals;
-  const ag = leg.realAwayGoals;
-  const total = hg + ag;
+  const outcome: MarketSettlementOutcome = settleMarketOnScoreline(
+    leg.realHomeGoals,
+    leg.realAwayGoals,
+    leg.market
+  );
+  if (outcome === 'UNSUPPORTED') return 'PENDING';
+  return outcome;
+}
 
-  switch (leg.market) {
-    case 'OVER_05':
-      return total > 0.5 ? 'WON' : 'LOST';
-    case 'UNDER_05':
-      return total < 0.5 ? 'WON' : 'LOST';
-    case 'OVER_15':
-      return total > 1.5 ? 'WON' : 'LOST';
-    case 'UNDER_15':
-      return total < 1.5 ? 'WON' : 'LOST';
-    case 'OVER_25':
-      return total > 2.5 ? 'WON' : 'LOST';
-    case 'UNDER_25':
-      return total < 2.5 ? 'WON' : 'LOST';
-    case 'OVER_35':
-      return total > 3.5 ? 'WON' : 'LOST';
-    case 'UNDER_35':
-      return total < 3.5 ? 'WON' : 'LOST';
-    case 'OVER_45':
-      return total > 4.5 ? 'WON' : 'LOST';
-    case 'UNDER_45':
-      return total < 4.5 ? 'WON' : 'LOST';
-    case 'DC_1X':
-      return hg >= ag ? 'WON' : 'LOST';
-    case 'DC_X2':
-      return ag >= hg ? 'WON' : 'LOST';
-    case 'DC_12':
-      return hg !== ag ? 'WON' : 'LOST';
-    case 'HOME_WIN':
-    case 'AH_H_M05':
-      return hg > ag ? 'WON' : 'LOST';
-    case 'DRAW':
-      return hg === ag ? 'WON' : 'LOST';
-    case 'AWAY_WIN':
-    case 'AH_A_M05':
-      return ag > hg ? 'WON' : 'LOST';
-    case 'BTTS':
-      return hg > 0 && ag > 0 ? 'WON' : 'LOST';
-    case 'BTTS_NO':
-      return hg === 0 || ag === 0 ? 'WON' : 'LOST';
-    case 'DNB_1':
-    case 'AH_H_00':
-      return hg > ag ? 'WON' : hg === ag ? 'PENDING' : 'LOST';
-    case 'DNB_2':
-    case 'AH_A_00':
-      return ag > hg ? 'WON' : hg === ag ? 'PENDING' : 'LOST';
-    case 'HOME_O05':
-      return hg >= 1 ? 'WON' : 'LOST';
-    case 'HOME_U05':
-      return hg === 0 ? 'WON' : 'LOST';
-    case 'HOME_O15':
-      return hg >= 2 ? 'WON' : 'LOST';
-    case 'HOME_U15':
-      return hg <= 1 ? 'WON' : 'LOST';
-    case 'HOME_O25':
-      return hg >= 3 ? 'WON' : 'LOST';
-    case 'AWAY_O05':
-      return ag >= 1 ? 'WON' : 'LOST';
-    case 'AWAY_U05':
-      return ag === 0 ? 'WON' : 'LOST';
-    case 'AWAY_O15':
-      return ag >= 2 ? 'WON' : 'LOST';
-    case 'AWAY_U15':
-      return ag <= 1 ? 'WON' : 'LOST';
-    case 'AWAY_O25':
-      return ag >= 3 ? 'WON' : 'LOST';
-    case 'MG_1_2':
-      return total >= 1 && total <= 2 ? 'WON' : 'LOST';
-    case 'MG_1_3':
-      return total >= 1 && total <= 3 ? 'WON' : 'LOST';
-    case 'MG_2_3':
-      return total >= 2 && total <= 3 ? 'WON' : 'LOST';
-    case 'MG_2_4':
-      return total >= 2 && total <= 4 ? 'WON' : 'LOST';
-    case 'MG_3_5':
-      return total >= 3 && total <= 5 ? 'WON' : 'LOST';
-    case 'MG_4_PLUS':
-      return total >= 4 ? 'WON' : 'LOST';
-    case '1X2_1_O15':
-      return hg > ag && total >= 2 ? 'WON' : 'LOST';
-    case '1X2_1_O25':
-      return hg > ag && total >= 3 ? 'WON' : 'LOST';
-    case '1X2_1_U35':
-      return hg > ag && total <= 3 ? 'WON' : 'LOST';
-    case '1X2_X_U25':
-      return hg === ag && total <= 2 ? 'WON' : 'LOST';
-    case '1X2_2_O15':
-      return ag > hg && total >= 2 ? 'WON' : 'LOST';
-    case '1X2_2_O25':
-      return ag > hg && total >= 3 ? 'WON' : 'LOST';
-    case '1X2_1_GG':
-      return hg > ag && hg > 0 && ag > 0 ? 'WON' : 'LOST';
-    case '1X2_1_NG':
-      return hg > ag && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
-    case '1X2_X_GG':
-      return hg === ag && hg > 0 && ag > 0 ? 'WON' : 'LOST';
-    case '1X2_X_NG':
-      return hg === ag && hg === 0 ? 'WON' : 'LOST';
-    case '1X2_2_GG':
-      return ag > hg && hg > 0 && ag > 0 ? 'WON' : 'LOST';
-    case '1X2_2_NG':
-      return ag > hg && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
-    case 'DC_1X_O15':
-      return hg >= ag && total >= 2 ? 'WON' : 'LOST';
-    case 'DC_1X_U35':
-      return hg >= ag && total <= 3 ? 'WON' : 'LOST';
-    case 'DC_X2_O15':
-      return ag >= hg && total >= 2 ? 'WON' : 'LOST';
-    case 'DC_X2_U35':
-      return ag >= hg && total <= 3 ? 'WON' : 'LOST';
-    case 'DC_12_O15':
-      return hg !== ag && total >= 2 ? 'WON' : 'LOST';
-    case 'DC_12_O25':
-      return hg !== ag && total >= 3 ? 'WON' : 'LOST';
-    case 'DC_1X_GG':
-      return hg >= ag && hg > 0 && ag > 0 ? 'WON' : 'LOST';
-    case 'DC_1X_NG':
-      return hg >= ag && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
-    case 'DC_X2_GG':
-      return ag >= hg && hg > 0 && ag > 0 ? 'WON' : 'LOST';
-    case 'DC_X2_NG':
-      return ag >= hg && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
-    case 'DC_12_GG':
-      return hg !== ag && hg > 0 && ag > 0 ? 'WON' : 'LOST';
-    case 'DC_12_NG':
-      return hg !== ag && (hg === 0 || ag === 0) ? 'WON' : 'LOST';
-    case 'EH_H_M1':
-    case 'AH_H_M15':
-      return hg - 1 > ag ? 'WON' : 'LOST';
-    case 'EH_D_M1':
-      return hg - 1 === ag ? 'WON' : 'LOST';
-    case 'EH_A_P1':
-    case 'AH_A_P05':
-      return ag >= hg ? 'WON' : 'LOST';
-    case 'EH_H_P1':
-      return hg + 1 > ag ? 'WON' : 'LOST';
-    case 'EH_D_P1':
-      return hg + 1 === ag ? 'WON' : 'LOST';
-    case 'EH_A_M1':
-    case 'AH_A_M15':
-      return ag - 1 > hg ? 'WON' : 'LOST';
-    case 'AH_A_P15':
-      return ag - hg >= -1 ? 'WON' : 'LOST';
-    case 'AH_H_P15':
-      return hg - ag >= -1 ? 'WON' : 'LOST';
-    case 'GOALS_ODD':
-      return total % 2 === 1 ? 'WON' : 'LOST';
-    case 'GOALS_EVEN':
-      return total % 2 === 0 ? 'WON' : 'LOST';
-    case 'CS_HOME_YES':
-      return ag === 0 ? 'WON' : 'LOST';
-    case 'CS_HOME_NO':
-      return ag > 0 ? 'WON' : 'LOST';
-    case 'CS_AWAY_YES':
-      return hg === 0 ? 'WON' : 'LOST';
-    case 'CS_AWAY_NO':
-      return hg > 0 ? 'WON' : 'LOST';
-    case 'FG_NONE':
-      return total === 0 ? 'WON' : 'LOST';
-    default:
-      return 'PENDING';
+export function evaluateLegResult(leg: SlipLeg): 'WON' | 'LOST' | 'PENDING' {
+  const outcome = evaluateLegOutcome(leg);
+  if (outcome === 'PUSH' || outcome === 'HALF_WON' || outcome === 'HALF_LOST') {
+    return outcome === 'HALF_WON' ? 'WON' : outcome === 'HALF_LOST' ? 'LOST' : 'PENDING';
   }
+  return outcome;
 }
 
 export interface LockSlipOptions {
@@ -1411,7 +1333,11 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
   // Strict chronological ordering (never random split) to prevent future leakage
   const allFinishedChronological = matches
     .filter(m => m.status === 'FINISHED' && m.realHomeGoals !== null && m.realAwayGoals !== null)
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.kickoffIso || '').localeCompare(b.kickoffIso || '')
+    );
 
   const splitPct = Math.max(0, Math.min(90, params.trainSplitPct ?? 70));
   const splitIdx =
@@ -1426,6 +1352,7 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
   let brierSum = 0;
   let logLossSum = 0;
   let correct1X2 = 0;
+  let usedSyntheticOdds = false;
   const calPoints: { prob: number; hit: number }[] = [];
 
   evalFinished.forEach((m, idx) => {
@@ -1481,12 +1408,18 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
         oddsUsed = m.odds.draw;
       }
       won = actualOutcome === betOutcome;
+      if (shouldBet && (m.oddsSource === 'Estimated' || m.oddsSource === 'Model Fair + 5% Vig')) {
+        usedSyntheticOdds = true;
+      }
     } else if (params.strategy === 'HOME_FAVORITES') {
       if (m.probabilities.homeWin >= 50 && m.odds.home >= 1.40) {
         shouldBet = true;
         betOutcome = 1;
         oddsUsed = m.odds.home;
         won = actualOutcome === 1;
+        if (m.oddsSource === 'Estimated' || m.oddsSource === 'Model Fair + 5% Vig') {
+          usedSyntheticOdds = true;
+        }
       }
     } else if (params.strategy === 'HIGH_CONFIDENCE_DRAW') {
       if (m.probabilities.draw >= 30) {
@@ -1494,11 +1427,16 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
         betOutcome = 2;
         oddsUsed = m.odds.draw;
         won = actualOutcome === 2;
+        if (m.oddsSource === 'Estimated' || m.oddsSource === 'Model Fair + 5% Vig') {
+          usedSyntheticOdds = true;
+        }
       }
     } else if (params.strategy === 'OVER_25') {
       if (m.probabilities.over25 >= 55) {
         shouldBet = true;
+        // Over 2.5 odds are not stored on legacy Match objects; mark fallback clearly
         oddsUsed = 1.85;
+        usedSyntheticOdds = true;
         won = actualOver25;
       }
     }
@@ -1577,6 +1515,7 @@ export function runBacktest(matches: Match[], params: BacktestParams): BacktestR
     trainMatchesCount: splitIdx,
     validationMatchesCount: evalFinished.length,
     reliabilityBins,
+    usedSyntheticOdds,
   };
 }
 
@@ -1600,12 +1539,16 @@ export function computeTeamEloHistory(
         m.realAwayGoals !== null &&
         (m.homeTeam === teamName || m.awayTeam === teamName)
     )
-    .sort((a, b) => a.date.localeCompare(b.date));
+    .sort(
+      (a, b) =>
+        a.date.localeCompare(b.date) ||
+        (a.kickoffIso || '').localeCompare(b.kickoffIso || '')
+    );
 
   const recent = finished.slice(-limit);
   if (recent.length === 0) return [];
 
-  // Walk backwards from currentElo using K=40 expected score deltas so the final point lands at currentElo
+  // Walk backwards from currentElo using MoV ELO deltas (including draws) so the final point lands at currentElo
   const backwardsPoints: EloHistoryPoint[] = [];
   let runningEloAfter = currentElo;
 
@@ -1620,11 +1563,19 @@ export function computeTeamEloHistory(
     const actualScore = result === 'W' ? 1 : result === 'D' ? 0.5 : 0;
 
     const oppElo = oppEloLookup.get(opponent) ?? 1500;
-    const homeAdv = isHome ? 65 : -65;
+    const homeAdv = isHome ? 55 : -55;
     const expected = 1 / (1 + Math.pow(10, (oppElo - (runningEloAfter + homeAdv)) / 400));
     const goalDiff = Math.abs(teamGoals - opponentGoals);
-    const marginMult = goalDiff >= 3 ? 1.25 : goalDiff === 2 ? 1.1 : 1;
-    const delta = Math.round(40 * marginMult * (actualScore - expected));
+    const eloDiffWinner =
+      teamGoals > opponentGoals
+        ? runningEloAfter - oppElo
+        : teamGoals < opponentGoals
+        ? oppElo - runningEloAfter
+        : 0;
+    const gdFactor = goalDiff === 0 ? Math.LN2 : Math.log(goalDiff + 1);
+    const gapDenom = Math.max(0.5, eloDiffWinner * 0.001 + 2.2);
+    const marginMult = Math.max(0, Math.min(4.0, gdFactor * (2.2 / gapDenom)));
+    const delta = Math.round(26 * marginMult * (actualScore - expected));
 
     backwardsPoints.push({
       matchIndex: i + 1,

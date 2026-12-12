@@ -1575,10 +1575,20 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-4 border-t border-[#F0F1F4]">
               <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-4">
-                <span className="text-[11px] text-[#7A7F87] font-medium block">Uploaded Hit Prob.</span>
+                <span className="text-[11px] text-[#7A7F87] font-medium block">
+                  {report.sameMatchCorrelatedCount > 0 ? 'Joint Hit Prob. (15×15)' : 'Uploaded Hit Prob.'}
+                </span>
                 <span className="font-sport text-xl font-black text-[#111214] font-mono tabular-nums mt-0.5 block">
                   {report.combinedWinProb !== null ? `${report.combinedWinProb}%` : '—'}
                 </span>
+                {report.sameMatchCorrelatedCount > 0 && report.naiveIndependentWinProb !== null && (
+                  <span className="text-[10px] font-mono text-[#7A7F87] tabular-nums block mt-0.5">
+                    Naive {report.naiveIndependentWinProb}%
+                    {report.correlationDeltaPct !== null
+                      ? ` (${report.correlationDeltaPct >= 0 ? '+' : ''}${report.correlationDeltaPct}%)`
+                      : ''}
+                  </span>
+                )}
               </div>
 
               <div className="bg-[#F4F5F7] border border-[#EAECEF] rounded-2xl p-4">
@@ -1612,6 +1622,31 @@ export const BetSlipAnalyzer: React.FC<BetSlipAnalyzerProps> = ({
                 </span>
               </div>
             </div>
+
+            {report.validationIssues.filter(i => i.code !== 'CROSS_MATCH_INDEPENDENCE').length > 0 && (
+              <div className="rounded-2xl bg-[#F4F5F7] border border-[#EAECEF] p-3.5 space-y-1.5 text-xs">
+                {report.validationIssues
+                  .filter(i => i.code !== 'CROSS_MATCH_INDEPENDENCE')
+                  .map((issue, idx) => (
+                    <div
+                      key={`${issue.code}_${idx}`}
+                      className={`flex items-start gap-2 ${
+                        issue.severity === 'error'
+                          ? 'text-rose-700 font-semibold'
+                          : issue.severity === 'warning'
+                          ? 'text-amber-800'
+                          : 'text-[#4B5563]'
+                      }`}
+                    >
+                      <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                      <span>{issue.message}</span>
+                    </div>
+                  ))}
+                <p className="text-[11px] text-[#7A7F87] pt-1 border-t border-[#EAECEF]">
+                  {report.independenceNote}
+                </p>
+              </div>
+            )}
           </section>
 
           {/* Main 2-Column Report Body */}

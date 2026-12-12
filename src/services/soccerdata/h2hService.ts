@@ -111,7 +111,7 @@ export async function getH2HMapForMatches(
     if (!foundMap || foundMap.size === 0) continue;
 
     const sorted = Array.from(foundMap.values())
-      .filter(item => !m.date || item.date <= m.date)
+      .filter(item => item.id !== m.id && (!m.date || item.date < m.date))
       .sort((a, b) => b.date.localeCompare(a.date))
       .slice(0, 6);
 

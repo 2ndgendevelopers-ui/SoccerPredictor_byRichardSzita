@@ -1,0 +1,955 @@
+# SOCCER PREDICTOR — PART 3
+# PREDICTION INTELLIGENCE, MARKET INTELLIGENCE & FINAL SYSTEM HARDENING
+
+## 1. PROJECT OBJECTIVE
+
+The Soccer Predictor ML engine has completed its first two improvement phases.
+
+The existing system includes:
+
+- Time-decayed Dixon-Coles MLE.
+- Margin-of-Victory ELO with corrected draw handling.
+- Chronological walk-forward training.
+- Promoted-team rating adjustments.
+- Venue residuals and opponent-adjusted momentum.
+- Single-source-of-truth rest adjustments.
+- Full 15×15 internal scoreline probability distributions.
+- Three-Pillar contextual analysis.
+- 31+ betting markets.
+- Correlated same-match bet-slip probability calculations.
+- Probability calibration and reliability evaluation.
+- Multi-league and multi-season backtesting.
+- Confidence-tier evaluation.
+- Pinnacle and bookmaker benchmarking.
+- Controlled model version comparisons.
+- Administrative Model Diagnostics dashboard.
+
+Your task is to improve the intelligence, monitoring and reliability of this established system.
+
+**Do not rebuild the ML architecture. Do not replace Dixon-Coles. Do not introduce additional prediction algorithms simply to make the system appear more advanced.**
+
+The objective is to extract more useful information from the existing engine, identify performance deterioration, improve genuine value detection, strengthen betting-market settlement and make diagnostics more actionable.
+
+The existing active production model must remain unchanged unless the user explicitly approves a statistically justified change.
+
+---
+
+# PHASE 1 — COMPLETE A FINAL TECHNICAL HARDENING AUDIT
+
+Before implementing new functionality, inspect the current source code.
+
+Review:
+
+- `src/utils/dixonColesMle.ts`
+- `src/utils/predictionEngine.ts`
+- `src/utils/threePillarEngine.ts`
+- `src/utils/correlatedSlip.ts`
+- `src/utils/slipOptimizer.ts`
+- `src/utils/trackerEngine.ts`
+- `src/services/diagnosticsServerService.ts`
+- `src/components/ModelDiagnosticsDashboard.tsx`
+- `src/components/SlipBuilder.tsx`
+- `src/components/BetSlipAnalyzer.tsx`
+- `src/App.tsx`
+- `server.ts`
+- Existing authentication and Firebase authorization modules.
+
+Establish what is already implemented before creating additional code.
+
+Identify duplicate functionality, unsupported markets, incomplete settlement logic and security gaps.
+
+Classify issues as:
+
+- CRITICAL: Incorrect settlement, unauthorized access or mathematical errors.
+- HIGH: Materially misleading probabilities or unreliable betting calculations.
+- MEDIUM: Missing diagnostics or incomplete market coverage.
+- LOW: Usability and maintainability issues.
+
+Only correct verified issues.
+
+Preserve all successful Part 1 and Part 2 changes.
+
+---
+
+# PHASE 2 — IMPLEMENT A ROLLING MODEL PERFORMANCE MONITOR
+
+## Objective
+
+The existing diagnostics primarily provide historical and seasonal performance measurements.
+
+Add a rolling performance monitor that identifies whether the active prediction engine is becoming stronger, weaker or remaining stable.
+
+The monitor must provide three rolling evaluation windows:
+
+- Last 30 days.
+- Last 90 days.
+- Last 180 days.
+
+Also retain the existing season-long and multi-season benchmarks.
+
+## 2.1 Required metrics
+
+For each evaluation period calculate:
+
+**1X2 performance**
+- Evaluated matches.
+- Prediction coverage.
+- Home win accuracy.
+- Draw accuracy.
+- Away win accuracy.
+- Overall 1X2 accuracy.
+- Multiclass Brier Score.
+- Multiclass Log Loss.
+- Ranked Probability Score.
+
+**Goal prediction performance**
+- Home expected-goal MAE.
+- Away expected-goal MAE.
+- Actual average home goals.
+- Predicted average home goals.
+- Actual average away goals.
+- Predicted average away goals.
+- Mean Poisson Deviance.
+
+**Probability calibration**
+- All-class ECE.
+- Top-pick ECE.
+- Predicted versus observed success rates.
+- Probability-band sample sizes.
+- Calibration differences.
+
+**Betting-market performance**
+- Over 1.5.
+- Over 2.5.
+- Over 3.5.
+- BTTS Yes.
+- BTTS No.
+- Double Chance.
+- Other currently supported markets with sufficient observations.
+
+Use the actual settlement rules for each market.
+
+## 2.2 Historical comparison
+
+Show changes between the rolling periods and the established benchmarks.
+
+Example:
+
+| Metric | 30 days | 90 days | 180 days | Season |
+|---|---:|---:|---:|---:|
+| 1X2 accuracy | Calculated | Calculated | Calculated | Calculated |
+| Brier Score | Calculated | Calculated | Calculated | Calculated |
+| Log Loss | Calculated | Calculated | Calculated | Calculated |
+| RPS | Calculated | Calculated | Calculated | Calculated |
+| ECE | Calculated | Calculated | Calculated | Calculated |
+
+All figures must come from actual eligible historical predictions.
+
+Do not populate missing measurements with estimates.
+
+## 2.3 Performance deterioration detection
+
+Implement a statistical monitoring mechanism.
+
+The monitor should detect:
+
+- Worsening Brier Score.
+- Worsening Log Loss.
+- Increasing calibration error.
+- Increasing expected-goal MAE.
+- Sudden drops in prediction coverage.
+- Large changes in probability distributions.
+- Unexpected performance deterioration in individual leagues.
+
+Use rolling baselines and suitable statistical uncertainty estimates.
+
+Account for sample size and clustered match observations.
+
+Do not trigger strong warnings merely because of a few unusual results.
+
+A deterioration alert should require sufficient observations and meaningful statistical evidence.
+
+Classify statuses as:
+
+- HEALTHY.
+- WATCH.
+- DEGRADED.
+- INSUFFICIENT_DATA.
+
+Every status must have a clear explanation.
+
+The monitoring system must never automatically alter model parameters or predictions.
+
+## 2.4 Historical data integrity
+
+Only evaluate predictions that were genuinely generated before kickoff.
+
+Use stored prediction snapshots where available.
+
+If historical predictions cannot be reconstructed accurately, report the missing coverage rather than generating fabricated historical probabilities.
+
+Store evaluation summaries efficiently.
+
+Avoid running expensive full-history calculations every time an administrator opens the dashboard.
+
+Use appropriate caching and existing database infrastructure.
+
+---
+
+# PHASE 3 — ADVANCED LEAGUE PERFORMANCE INTELLIGENCE
+
+## Objective
+
+The Part 2 results demonstrate that Soccer Predictor performs differently across competitions.
+
+Build a diagnostic system to help explain those differences.
+
+Do not automatically create separate prediction models for every league.
+
+Use the existing shared model architecture.
+
+## 3.1 League diagnostics
+
+For every supported competition, evaluate:
+
+- 1X2 accuracy.
+- Brier Score.
+- Log Loss.
+- RPS.
+- ECE.
+- Home goals MAE.
+- Away goals MAE.
+- Over 2.5 calibration.
+- BTTS calibration.
+- Confidence-tier performance.
+- Prediction coverage.
+- Evaluation sample size.
+
+Support filtering by:
+
+- League.
+- Season.
+- Rolling 30 days.
+- Rolling 90 days.
+- Rolling 180 days.
+- Full historical period.
+
+## 3.2 League weakness detection
+
+Identify recurring weaknesses.
+
+Examples:
+
+- A league where draw probabilities are consistently underestimated.
+- A league where home expected goals are systematically too high.
+- A league where Over 2.5 probabilities are poorly calibrated.
+- A league where confidence tiers are less reliable.
+- A league where promoted clubs introduce additional prediction uncertainty.
+
+For each detected pattern, display:
+
+1. The measured issue.
+2. The number of observations.
+3. The affected metric.
+4. The size of the difference.
+5. Statistical uncertainty.
+6. Whether the issue appears temporary or persistent.
+
+Do not assume that a league with lower 1X2 accuracy necessarily needs different model parameters.
+
+Distinguish between genuine model weaknesses, unusual match outcomes and small-sample variation.
+
+## 3.3 Promoted-team monitoring
+
+Preserve the existing promoted-team rating architecture.
+
+Add separate historical monitoring for:
+
+- First five top-flight appearances.
+- First ten top-flight appearances.
+- First fifteen top-flight appearances.
+- Full season performance.
+
+Compare promoted teams with established clubs using equivalent eligible samples.
+
+Measure:
+
+- Expected-goal error.
+- 1X2 Brier Score.
+- Prediction accuracy.
+- Over/Under calibration.
+- BTTS calibration.
+
+The objective is to identify whether the current Tier-2 transfer system is performing consistently.
+
+Do not change Tier-2 weights without controlled evidence.
+
+---
+
+# PHASE 4 — MARKET INTELLIGENCE AND GENUINE VALUE DETECTION
+
+## Objective
+
+Improve how Soccer Predictor identifies and evaluates betting opportunities.
+
+The existing report shows that the overall model remains behind bookmaker closing probabilities.
+
+The system must not disguise this difference.
+
+It must distinguish between:
+
+- Model probability.
+- Bookmaker implied probability.
+- De-vigged bookmaker probability.
+- Estimated value edge.
+- Verified historical profitability.
+- Closing Line Value.
+
+These are different concepts.
+
+## 4.1 Improve value-edge calculations
+
+Inspect all existing calculations in:
+
+- `predictionEngine.ts`
+- `slipOptimizer.ts`
+- Relevant bookmaker odds services.
+- Three-Pillar market context.
+- Best Locks and Smart Picks logic.
+
+Verify:
+
+1. Decimal odds are correct.
+2. Implied probabilities are calculated correctly.
+3. Bookmaker overround is accounted for.
+4. Market definitions match.
+5. Fixture identifiers match.
+6. Odds belong to the correct market.
+7. Odds are timestamped.
+8. Odds are pre-match.
+9. Missing prices are not fabricated.
+
+Never treat synthetic model-generated odds as bookmaker odds.
+
+Preserve and enforce the existing `usedSyntheticOdds` safeguards.
+
+## 4.2 Bookmaker comparison
+
+Maintain comparisons against:
+
+- Pinnacle opening odds.
+- Pinnacle closing odds.
+- Market average.
+- Market average closing odds.
+- Bet365, where available.
+
+For each comparison, display:
+
+- Number of common fixtures.
+- Model Brier Score.
+- Bookmaker Brier Score.
+- Model Log Loss.
+- Bookmaker Log Loss.
+- RPS.
+- Average bookmaker margin.
+- Difference between model and bookmaker.
+- Missing-odds coverage.
+
+Only compare the same fixtures and outcomes.
+
+Where Pinnacle data is missing for 2026/27, do not fabricate or extrapolate it.
+
+Clearly distinguish the historical periods where Pinnacle benchmarking is possible from those where it is unavailable.
+
+## 4.3 Expected value evaluation
+
+For every selection with valid real bookmaker odds, calculate:
+
+Expected Value:
+
+EV = (Model Probability × Decimal Odds) − 1
+
+Display EV as a percentage.
+
+However, a positive estimated edge does not guarantee that the model has discovered a profitable opportunity.
+
+Add historical analysis of:
+
+- Selection count.
+- Average odds.
+- Average predicted probability.
+- Average market probability.
+- Average edge.
+- Flat-stake ROI.
+- Profit/loss.
+- Closing Line Value.
+- Maximum drawdown.
+- Confidence intervals.
+
+Calculate profitability only when actual historical odds are available.
+
+Never substitute synthetic odds.
+
+## 4.4 Closing Line Value
+
+Implement or improve CLV analysis where opening and closing bookmaker prices are available.
+
+Store the odds and timestamps required to compare the price available when a selection was made against the closing price.
+
+Use a documented, consistent CLV definition.
+
+Separate:
+
+- Positive CLV.
+- Negative CLV.
+- Zero or unchanged CLV.
+- Missing comparison prices.
+
+Display average CLV and the number of eligible selections.
+
+Do not treat CLV as guaranteed profitability.
+
+## 4.5 Selective opportunity classification
+
+Improve the existing Smart Picks, Best Locks and value-edge explanations.
+
+Do not introduce arbitrary new confidence percentages.
+
+For every opportunity show:
+
+- Model probability.
+- Real bookmaker odds, if available.
+- De-vigged market probability.
+- Estimated value edge.
+- Historical performance of the relevant market and probability band.
+- Number of observations supporting the historical comparison.
+- Data quality and odds availability.
+
+Apply clear warnings when:
+
+- Bookmaker odds are missing.
+- Historical sample size is insufficient.
+- The market is poorly calibrated.
+- The estimated edge is within normal uncertainty.
+- The market has consistently negative historical results.
+
+Do not automatically recommend a selection merely because its estimated EV is positive.
+
+Do not promise profits.
+
+## 4.6 Preserve the current active model
+
+The purpose of Market Intelligence is evaluation and decision support.
+
+It must not modify Dixon-Coles weights, ELO influence, rest adjustments, rho or any other model parameters.
+
+Any potential future model adjustment must go through controlled offline evaluation and explicit approval.
+
+---
+
+# PHASE 5 — COMPLETE BETTING-MARKET SETTLEMENT AND CORRELATION HARDENING
+
+## Objective
+
+The existing correlated bet-slip engine uses the full 15×15 scoreline distribution for same-match selections.
+
+Preserve this design.
+
+Extend its reliability by ensuring that every market is treated according to its actual settlement rules.
+
+## 5.1 Proper Asian quarter-line settlement
+
+Inspect:
+
+- `src/utils/correlatedSlip.ts`
+- `src/utils/slipOptimizer.ts`
+- `src/utils/trackerEngine.ts`
+- Market outcome evaluation.
+- Bet slip validation.
+- Automatic settlement.
+
+The current report states that quarter lines are rejected as `INVALID_LINE`.
+
+Investigate whether proper quarter-line settlement can be implemented without disrupting existing functionality.
+
+Where implemented, support standard quarter lines such as:
+
+- Asian Handicap -0.25.
+- Asian Handicap +0.25.
+- Asian Handicap -0.75.
+- Asian Handicap +0.75.
+- Appropriate Over/Under quarter lines.
+
+### Settlement rules
+
+Quarter-line bets split the stake into two equally weighted selections on adjacent whole and half lines.
+
+For example:
+
+Asian Handicap -0.25:
+
+- Half stake on 0.
+- Half stake on -0.5.
+
+A draw therefore produces a half push and half loss.
+
+Asian Handicap +0.25:
+
+- Half stake on 0.
+- Half stake on +0.5.
+
+A draw therefore produces a half push and half win.
+
+Implement equivalent correct logic for applicable goal totals and other supported quarter-line markets.
+
+The system must calculate:
+
+- Full win.
+- Half win.
+- Push.
+- Half loss.
+- Full loss.
+
+Correctly calculate effective returns and settlement status.
+
+Do not treat a half win as a full win.
+
+Do not treat a half loss as a full loss.
+
+Do not silently assign unsupported quarter lines to ordinary whole-line markets.
+
+If a particular market cannot be supported reliably, keep it explicitly marked as unsupported.
+
+## 5.2 Preserve 15×15 joint probability calculations
+
+Same-match correlated selections must continue to use the complete internal normalized 15×15 probability distribution.
+
+Never calculate these probabilities using the compact 0–7 API scoreMatrix.
+
+For every scoreline:
+
+1. Evaluate all selections.
+2. Determine their respective outcomes.
+3. Calculate the joint settlement result.
+4. Sum the appropriate probability mass.
+5. Account for pushes and split-stake lines.
+6. Return the combined outcome probabilities.
+
+Maintain the existing normalization and numerical accuracy.
+
+## 5.3 Markets that cannot be derived from the full-time score matrix
+
+A full-time goals distribution is not sufficient to calculate every betting market.
+
+Clearly distinguish between:
+
+**Markets derivable from the full-time scoreline:**
+
+- 1X2.
+- Double Chance.
+- Goals Over/Under.
+- BTTS.
+- Team totals.
+- Score-based combinations.
+- Appropriate full-time goal handicaps.
+
+**Markets requiring additional statistical information:**
+
+- Corners.
+- Cards.
+- Half-time results.
+- First goalscorer.
+- First team to score.
+- Goal timing.
+- Early payout.
+- Other time-dependent markets.
+
+Do not claim exact correlated probabilities for markets that cannot be established from the scoreline distribution alone.
+
+For these cases:
+
+- Use a suitable dedicated joint model only if one genuinely exists.
+- Otherwise identify the calculation as unavailable.
+- Keep independent-market approximations explicitly identified where applicable.
+- Reject unsupported joint calculations rather than presenting invented precision.
+
+## 5.4 Bet-slip reporting
+
+For every analyzed slip, show:
+
+- Valid selection count.
+- Invalid selection count.
+- Same-match selection count.
+- Correlated selection warnings.
+- Individual probabilities.
+- Combined same-match probability.
+- Cross-fixture calculation methodology.
+- Push and partial-settlement information.
+- Real bookmaker odds availability.
+- Estimated EV, when valid.
+- Any unsupported markets.
+
+Preserve the existing Slip Builder and Bet Slip Analyzer interfaces.
+
+Do not expose misleading CLEAR_PASS status for invalid, contradictory or unsupported selections.
+
+---
+
+# PHASE 6 — ADMINISTRATIVE DIAGNOSTICS AND USER EXPERIENCE IMPROVEMENTS
+
+## Objective
+
+Improve the existing Model Diagnostics dashboard.
+
+Do not create a second administrative system.
+
+Extend:
+
+`src/components/ModelDiagnosticsDashboard.tsx`
+
+and the existing Performance section where appropriate.
+
+Preserve the established visual design.
+
+## 6.1 Administrative overview
+
+Add an easy-to-understand model health summary showing:
+
+- Current active model version.
+- Last successful evaluation.
+- Training data coverage.
+- Latest 30-day performance.
+- Latest 90-day performance.
+- Latest 180-day performance.
+- Overall calibration.
+- Performance deterioration status.
+- Data quality status.
+- Bookmaker benchmark availability.
+
+## 6.2 Rolling performance charts
+
+Show the historical movement of:
+
+- Brier Score.
+- Log Loss.
+- RPS.
+- ECE.
+- Goal MAE.
+- Market calibration.
+
+Allow administrators to switch between 30, 90, 180 days and season-long views.
+
+Clearly identify the evaluation sample size and dates.
+
+## 6.3 League intelligence
+
+Provide sortable league tables with:
+
+- Accuracy.
+- Brier Score.
+- Log Loss.
+- RPS.
+- ECE.
+- Prediction coverage.
+- Sample size.
+- Rolling deterioration status.
+
+Clicking a league should expose its detailed historical performance.
+
+## 6.4 Market intelligence
+
+Add a table that identifies:
+
+- Best-calibrated markets.
+- Markets with the largest calibration gaps.
+- Markets with positive historical ROI where real odds exist.
+- Markets with negative historical ROI.
+- Markets with insufficient historical odds.
+
+Never label a market as profitable when it has only synthetic odds or insufficient evidence.
+
+## 6.5 Opportunity quality
+
+Add diagnostics for Smart Picks and Best Locks showing:
+
+- Historical selection volume.
+- Average predicted probability.
+- Actual win rate.
+- Brier Score.
+- ROI with genuine odds.
+- CLV where available.
+- Sample size.
+- Confidence interval.
+
+The objective is to understand whether the platform's selection logic is finding useful opportunities.
+
+Do not make the normal user interface unnecessarily complicated.
+
+Administrative statistical diagnostics should remain in the admin-gated area.
+
+---
+
+# PHASE 7 — SECURE ALL DIAGNOSTIC ADMIN ENDPOINTS
+
+The existing implementation uses:
+
+- `GET /api/diagnostics/overview`
+- `POST /api/diagnostics/compare`
+
+and `verifyFirebaseAdminBearer`.
+
+Preserve the existing authentication architecture.
+
+Perform a proper authorization audit.
+
+Test all the following:
+
+1. No authorization header.
+2. Invalid JWT.
+3. Invalid signature.
+4. Expired token.
+5. Incorrect audience.
+6. Incorrect issuer.
+7. Authenticated non-admin.
+8. Authorized administrator.
+9. Missing Firebase configuration.
+10. Malformed diagnostic request payloads.
+
+Expected behaviour:
+
+| Scenario | Expected status |
+|---|---|
+| No authentication | 401 |
+| Invalid or expired token | 401 |
+| Valid authenticated non-admin | 403 |
+| Authorized admin | 200 |
+| Invalid request body | 400 |
+
+Only authorized administrators should access private ML diagnostics.
+
+Verify that admin email authorization is not inadvertently bypassed.
+
+The default administrator email must remain controlled by trusted server-side configuration, not user input.
+
+Never expose API keys, private diagnostic payloads or internal configuration in frontend responses.
+
+Ensure the UI properly handles unauthorized responses and expired sessions.
+
+---
+
+# PHASE 8 — DATA STORAGE, CACHING AND PERFORMANCE
+
+The new monitoring features must not create unnecessary Firebase usage or slow down match predictions.
+
+Follow these requirements:
+
+1. Reuse existing Firebase configuration.
+2. Reuse the existing administrative authentication.
+3. Cache reusable evaluation summaries.
+4. Avoid rerunning full historical backtests on every dashboard visit.
+5. Use server-side aggregation for large datasets.
+6. Avoid unnecessary Firestore document reads.
+7. Avoid repeatedly storing identical historical summaries.
+8. Use coalesced calculations for concurrent diagnostic requests.
+9. Apply sensible cache invalidation when new historical data is ingested.
+10. Keep normal prediction endpoints independent from expensive diagnostics calculations.
+
+Preserve the existing 20-minute diagnostics cache unless profiling demonstrates that another policy is necessary.
+
+Where new summaries are persisted, use compact documents rather than entire historical probability distributions.
+
+Do not introduce background jobs or scheduling systems unless required and compatible with the existing deployment environment.
+
+---
+
+# PHASE 9 — AUTOMATED TESTING AND REGRESSION PROTECTION
+
+Create or extend automated tests.
+
+## Required test categories
+
+### A. Rolling performance monitoring
+
+- 30-day calculations.
+- 90-day calculations.
+- 180-day calculations.
+- Season comparisons.
+- Empty evaluation periods.
+- Insufficient sample sizes.
+- Date boundaries.
+- Performance deterioration detection.
+- Recovery from degraded status.
+
+### B. League diagnostics
+
+- Correct league grouping.
+- Multi-season filtering.
+- Promoted-team grouping.
+- Missing data.
+- Sample-size validation.
+
+### C. Market intelligence
+
+- Decimal odds.
+- Implied probabilities.
+- De-vigging.
+- Expected value.
+- Synthetic odds exclusion.
+- Missing odds.
+- Opening and closing odds.
+- CLV.
+- ROI calculations.
+
+### D. Betting settlement
+
+- Asian Handicap full win.
+- Asian Handicap half win.
+- Asian Handicap push.
+- Asian Handicap half loss.
+- Asian Handicap full loss.
+- Quarter-line stake splitting.
+- Over/Under settlement.
+- Contradictory selections.
+- Duplicate selections.
+- Unsupported markets.
+
+### E. Correlation
+
+- Same-match 1X2 and totals.
+- Same-match BTTS and totals.
+- Same-match result combinations.
+- Full 15×15 normalization.
+- Push treatment.
+- Cross-fixture independence disclosure.
+- Markets requiring data beyond the scoreline matrix.
+
+### F. Authentication
+
+- Unauthenticated requests.
+- Invalid token.
+- Expired token.
+- Non-admin user.
+- Authorized admin.
+- Invalid payloads.
+
+### G. Regression
+
+Verify that all existing Part 1 and Part 2 tests still pass.
+
+Ensure no changes have been made to:
+
+- Active Dixon-Coles configuration.
+- ELO weighting.
+- Rho.
+- Rest adjustment methodology.
+- Promoted-team transfer weights.
+- Existing Three-Pillar weights.
+- Model production version.
+
+Unless an actual defect is discovered, these values must remain unchanged.
+
+---
+
+# PHASE 10 — FINAL ACCEPTANCE REPORT
+
+After implementation, produce a detailed technical report.
+
+Include:
+
+## 1. Implementation summary
+
+Every feature added and every file modified.
+
+## 2. Rolling performance analysis
+
+Actual 30-day, 90-day, 180-day and season-long results.
+
+Include sample sizes and measurement dates.
+
+## 3. League intelligence
+
+Identify genuine historical performance differences.
+
+Do not claim that a league is inherently unpredictable solely because its historical sample has a worse score.
+
+## 4. Market intelligence
+
+Report:
+
+- Best-calibrated markets.
+- Weakest-calibrated markets.
+- Genuine positive and negative ROI results where real odds exist.
+- Closing Line Value.
+- Missing bookmaker data.
+
+## 5. Betting settlement
+
+Show examples and numerical tests for full wins, half wins, pushes, half losses and full losses.
+
+Explain which markets support exact joint calculations and which do not.
+
+## 6. Security
+
+Report every authentication scenario and the actual HTTP response.
+
+## 7. Performance
+
+Report:
+
+- Diagnostic endpoint execution time.
+- Cache effectiveness.
+- Database usage implications.
+- Any new external dependencies.
+- Build performance.
+
+## 8. Tests
+
+Report the number of tests executed, passed and failed.
+
+Report TypeScript and production build results.
+
+## 9. Remaining limitations
+
+Identify anything that cannot be implemented reliably because historical odds, kickoff timestamps, event timing or joint statistical data are unavailable.
+
+Never fabricate missing information or mark incomplete work as completed.
+
+---
+
+# NON-NEGOTIABLE RULES
+
+1. Preserve the Part 1 and Part 2 implementations.
+2. Do not rebuild or replace the core prediction engine.
+3. Do not add unnecessary ML algorithms.
+4. Do not arbitrarily change model parameters.
+5. Do not automatically promote experimental models.
+6. Never fabricate bookmaker odds.
+7. Never calculate profitability from synthetic odds.
+8. Never claim guaranteed betting profits.
+9. Never claim exact correlation for markets without adequate underlying data.
+10. Use the full internal 15×15 distribution for same-match score-based calculations.
+11. Preserve existing public API compatibility.
+12. Preserve existing Firebase configuration and security.
+13. Avoid unnecessary database usage and expensive recalculations.
+14. Keep admin diagnostics private.
+15. Preserve the existing frontend design.
+16. Write and execute tests for every significant mathematical or settlement change.
+17. Report actual implementation and verification results.
+
+# FINAL GOAL
+
+Soccer Predictor should evolve from a football prediction engine with historical statistics into a mature, continuously evaluated football intelligence platform.
+
+It should be able to:
+
+- Monitor whether its predictions are improving or deteriorating.
+- Identify the leagues where its predictions are most and least reliable.
+- Identify which betting markets are genuinely well calibrated.
+- Compare its probabilities against real bookmaker markets.
+- Detect potentially valuable opportunities without manufacturing confidence.
+- Calculate correlated same-match betting outcomes correctly.
+- Handle betting settlement accurately.
+- Provide administrators with actionable performance diagnostics.
+- Maintain security, stability and efficiency.
+
+**Preserve the model that already exists. Improve how intelligently the platform evaluates, monitors and uses its predictions. Measure everything. Change only what the evidence justifies.**

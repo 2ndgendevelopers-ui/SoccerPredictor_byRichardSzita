@@ -245,7 +245,7 @@ export function extractPreviousMeetings(
   const consider = (item: PreviousMeeting | null) => {
     if (!item) return;
     if (excludeMatchId && item.id === excludeMatchId) return;
-    if (beforeDate && item.date && item.date > beforeDate) return;
+    if (beforeDate && item.date && item.date >= beforeDate) return;
     const hKey = normalizeTeamCompareKey(item.homeTeam);
     const aKey = normalizeTeamCompareKey(item.awayTeam);
     const isH2H =
