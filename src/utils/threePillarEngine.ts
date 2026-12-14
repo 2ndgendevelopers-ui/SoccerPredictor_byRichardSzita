@@ -406,6 +406,37 @@ export function analyzeMatchThreePillars(
   let lamH = Math.max(0.22, mleWeight * mleBaseH + (1 - mleWeight) * structuralH);
   let lamA = Math.max(0.20, mleWeight * mleBaseA + (1 - mleWeight) * structuralA);
 
+  // Explicitly incorporate head-to-head previous scores / historical meetings when available
+  let h2hHomeGoalsAvg = 1.35;
+  let h2hAwayGoalsAvg = 1.15;
+  let hasH2hHistory = false;
+  const meetings = match.previousMeetings && match.previousMeetings.length > 0 ? match.previousMeetings : allMatches.filter(m => m.status === 'FINISHED' && m.date < match.date && ((m.homeTeam === match.homeTeam && m.awayTeam === match.awayTeam) || (m.homeTeam === match.awayTeam && m.awayTeam === match.homeTeam))).slice(0, 6);
+  if (meetings.length > 0) {
+    let hSum = 0;
+    let aSum = 0;
+    let count = 0;
+    for (const meet of meetings) {
+      const isHomeMatchHost = ('homeGoals' in meet ? meet.homeTeam : meet.homeTeam) === match.homeTeam;
+      const hg = 'homeGoals' in meet ? (isHomeMatchHost ? (meet as any).homeGoals : (meet as any).awayGoals) : (meet.homeTeam === match.homeTeam ? (meet.realHomeGoals ?? 1) : (meet.realAwayGoals ?? 1));
+      const ag = 'homeGoals' in meet ? (isHomeMatchHost ? (meet as any).awayGoals : (meet as any).homeGoals) : (meet.homeTeam === match.homeTeam ? (meet.realAwayGoals ?? 1) : (meet.realHomeGoals ?? 1));
+      if (typeof hg === 'number' && typeof ag === 'number') {
+        hSum += hg;
+        aSum += ag;
+        count++;
+      }
+    }
+    if (count > 0) {
+      h2hHomeGoalsAvg = hSum / count;
+      h2hAwayGoalsAvg = aSum / count;
+      hasH2hHistory = true;
+    }
+  }
+
+  if (hasH2hHistory) {
+    lamH = 0.84 * lamH + 0.16 * h2hHomeGoalsAvg;
+    lamA = 0.84 * lamA + 0.16 * h2hAwayGoalsAvg;
+  }
+
   // Pillar B context multipliers
   const hRest = ctx.homeRestDays ?? derivedHomeRestDays;
   const aRest = ctx.awayRestDays ?? derivedAwayRestDays;

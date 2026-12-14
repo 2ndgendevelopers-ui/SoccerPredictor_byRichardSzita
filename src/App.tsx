@@ -28,21 +28,11 @@ import {
   reconcileStarredPicks,
 } from './utils/trackerEngine';
 
-const SlipBuilder = lazy(() =>
-  import('./components/SlipBuilder').then(m => ({ default: m.SlipBuilder }))
-);
-const BetSlipAnalyzer = lazy(() =>
-  import('./components/BetSlipAnalyzer').then(m => ({ default: m.BetSlipAnalyzer }))
-);
-const PlatformTracker = lazy(() =>
-  import('./components/PlatformTracker').then(m => ({ default: m.PlatformTracker }))
-);
-const MatchMarketsModal = lazy(() =>
-  import('./components/MatchMarketsModal').then(m => ({ default: m.MatchMarketsModal }))
-);
-const StakingPlannerTab = lazy(() =>
-  import('./components/StakingPlannerTab').then(m => ({ default: m.StakingPlannerTab }))
-);
+import { SlipBuilder } from './components/SlipBuilder';
+import { BetSlipAnalyzer } from './components/BetSlipAnalyzer';
+import { PlatformTracker } from './components/PlatformTracker';
+import { MatchMarketsModal } from './components/MatchMarketsModal';
+import { StakingPlannerTab } from './components/StakingPlannerTab';
 
 import { LegalModal, LegalConsentGate, type LegalConsentRecord } from './components/LegalModal';
 import { LEGAL_DOCUMENTS, LEGAL_VERSION, type LegalDocId } from './data/legalDocuments';

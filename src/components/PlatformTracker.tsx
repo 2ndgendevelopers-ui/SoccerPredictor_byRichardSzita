@@ -66,9 +66,9 @@ export interface TrackerMarketDef {
 export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
   {
     id: 'LOCK_PICK',
-    label: 'Best Locks',
-    shortLabel: 'Best Locks',
-    description: 'High-conviction Banker predictions curated by the platform model',
+    label: 'Value Locks',
+    shortLabel: 'Value Locks',
+    description: 'High-conviction value predictions curated by the platform model (>1.50 odds)',
     icon: Lock,
   },
   {
@@ -348,7 +348,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   );
 
   const allPicks = useMemo(
-    () => ledger.picks.filter(p => Boolean(p.date) && p.date >= TRACKER_MIN_DATE),
+    () => ledger.picks.filter(p => Boolean(p.date) && p.date >= TRACKER_MIN_DATE && p.odds > 1.50),
     [ledger.picks]
   );
 
@@ -370,7 +370,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
   const activeCategoryPicks = useMemo<(TrackedPick | StarredPick)[]>(() => {
     if (selectedMarket === 'SLIPS') return [];
-    if (selectedMarket === 'STARRED') return reconciledStarred;
+    if (selectedMarket === 'STARRED') return reconciledStarred.filter(p => p.odds > 1.50);
     if (selectedMarket === 'ALL_MARKETS') return allPicks;
     return allPicks.filter(p => p.category === selectedMarket);
   }, [allPicks, reconciledStarred, selectedMarket]);
@@ -378,12 +378,18 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   const availableWeeks = useMemo(() => {
     const weekSet = new Set<string>();
     if (selectedMarket === 'SLIPS') {
-      allSlips.forEach(s => weekSet.add(toWeekKey(s.createdAt)));
+      allSlips.forEach(s => {
+        const w = toWeekKey(s.createdAt);
+        if (w <= currentMondayStr) weekSet.add(w);
+      });
     } else {
-      activeCategoryPicks.forEach(p => weekSet.add(toWeekKey(p.date)));
+      activeCategoryPicks.forEach(p => {
+        const w = toWeekKey(p.date);
+        if (w <= currentMondayStr) weekSet.add(w);
+      });
     }
     return Array.from(weekSet).sort((a, b) => b.localeCompare(a));
-  }, [selectedMarket, activeCategoryPicks, allSlips]);
+  }, [selectedMarket, activeCategoryPicks, allSlips, currentMondayStr]);
 
   useEffect(() => {
     if (selectedWeek !== 'ALL' && !availableWeeks.includes(selectedWeek)) {
@@ -399,35 +405,41 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
     for (const opt of TRACKER_MARKET_OPTIONS) {
       if (opt.id === 'SLIPS') {
-        const won = allSlips.filter(s => s.status === 'WON').length;
-        const lost = allSlips.filter(s => s.status === 'LOST').length;
+        const validSlips = allSlips.filter(s => toWeekKey(s.createdAt) <= currentMondayStr);
+        const won = validSlips.filter(s => s.status === 'WON').length;
+        const lost = validSlips.filter(s => s.status === 'LOST').length;
         const settled = won + lost;
         const winRate = settled > 0 ? Math.round((won / settled) * 1000) / 10 : 0;
-        map.set('SLIPS', { settled, won, lost, winRate, total: allSlips.length });
+        map.set('SLIPS', { settled, won, lost, winRate, total: validSlips.length });
         continue;
       }
       if (opt.id === 'STARRED') {
-        const won = reconciledStarred.filter(p => p.result === 'WON').length;
-        const lost = reconciledStarred.filter(p => p.result === 'LOST').length;
+        const validStarred = reconciledStarred.filter(p => p.odds > 1.50 && toWeekKey(p.date) <= currentMondayStr);
+        const won = validStarred.filter(p => p.result === 'WON').length;
+        const lost = validStarred.filter(p => p.result === 'LOST').length;
         const settled = won + lost;
         const winRate = settled > 0 ? Math.round((won / settled) * 1000) / 10 : 0;
-        map.set('STARRED', { settled, won, lost, winRate, total: reconciledStarred.length });
+        map.set('STARRED', { settled, won, lost, winRate, total: validStarred.length });
         continue;
       }
-      const picks =
+      const rawPicks =
         opt.id === 'ALL_MARKETS' ? allPicks : allPicks.filter(p => p.category === opt.id);
-      const won = picks.filter(p => p.result === 'WON').length;
-      const lost = picks.filter(p => p.result === 'LOST').length;
+      const validPicks = rawPicks.filter(p => p.odds > 1.50 && toWeekKey(p.date) <= currentMondayStr);
+      const won = validPicks.filter(p => p.result === 'WON').length;
+      const lost = validPicks.filter(p => p.result === 'LOST').length;
       const settled = won + lost;
       const winRate = settled > 0 ? Math.round((won / settled) * 1000) / 10 : 0;
-      map.set(opt.id, { settled, won, lost, winRate, total: picks.length });
+      map.set(opt.id, { settled, won, lost, winRate, total: validPicks.length });
     }
     return map;
-  }, [allPicks, allSlips, reconciledStarred]);
+  }, [allPicks, allSlips, reconciledStarred, currentMondayStr]);
 
   const weekScopedPicks = useMemo(() => {
     return activeCategoryPicks.filter(p => {
-      if (selectedWeek !== 'ALL' && toWeekKey(p.date) !== selectedWeek) return false;
+      if (p.odds <= 1.50) return false;
+      const wKey = toWeekKey(p.date);
+      if (wKey > currentMondayStr) return false; // Never show future weeks
+      if (selectedWeek !== 'ALL' && wKey !== selectedWeek) return false;
       if (selectedLeague !== 'ALL' && p.league !== selectedLeague) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -437,11 +449,13 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       }
       return true;
     });
-  }, [activeCategoryPicks, selectedWeek, selectedLeague, searchQuery]);
+  }, [activeCategoryPicks, selectedWeek, selectedLeague, searchQuery, currentMondayStr]);
 
   const weekScopedSlips = useMemo(() => {
     return allSlips.filter(s => {
-      if (selectedWeek !== 'ALL' && toWeekKey(s.createdAt) !== selectedWeek) return false;
+      const wKey = toWeekKey(s.createdAt);
+      if (wKey > currentMondayStr) return false; // Never show future weeks
+      if (selectedWeek !== 'ALL' && wKey !== selectedWeek) return false;
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
         const match = s.legs.some(l =>
@@ -451,7 +465,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       }
       return true;
     });
-  }, [allSlips, selectedWeek, searchQuery]);
+  }, [allSlips, selectedWeek, searchQuery, currentMondayStr]);
 
   const stats = useMemo(() => {
     if (selectedMarket === 'SLIPS') {
@@ -467,7 +481,17 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
         .filter(s => s.status !== 'PENDING')
         .reduce((acc, s) => acc + s.settledReturn, 0);
       const netProfit = Math.round((totalReturnedSettled - totalStakedSettled) * 100) / 100;
-      return { won, lost, pending, settled, winRate, netUnits: netProfit, isCurrency: true };
+      const roiPct = totalStakedSettled > 0 ? Math.round((netProfit / totalStakedSettled) * 1000) / 10 : 0;
+      let oddsSum = 0;
+      let count = 0;
+      weekScopedSlips.forEach(s => {
+        s.legs.forEach(l => {
+          oddsSum += l.odds;
+          count++;
+        });
+      });
+      const avgOdds = count > 0 ? Math.round((oddsSum / count) * 100) / 100 : 0;
+      return { won, lost, pending, settled, winRate, netUnits: netProfit, roiPct, avgOdds, totalBets: weekScopedSlips.length, isCurrency: true };
     }
 
     const won = weekScopedPicks.filter(p => p.result === 'WON').length;
@@ -477,17 +501,30 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     const winRate = settled > 0 ? Math.round((won / settled) * 1000) / 10 : 0;
 
     let netUnits = 0;
+    let totalRisked = 0;
+    let oddsSum = 0;
     for (const p of weekScopedPicks) {
-      if (p.result === 'WON') netUnits += p.odds - 1;
-      else if (p.result === 'LOST') netUnits -= 1;
+      if (p.result === 'WON') {
+        netUnits += p.odds - 1;
+        totalRisked += 1;
+        oddsSum += p.odds;
+      } else if (p.result === 'LOST') {
+        netUnits -= 1;
+        totalRisked += 1;
+        oddsSum += p.odds;
+      }
     }
     netUnits = Math.round(netUnits * 100) / 100;
+    const roiPct = totalRisked > 0 ? Math.round((netUnits / totalRisked) * 1000) / 10 : 0;
+    const avgOdds = settled > 0 ? Math.round((oddsSum / settled) * 100) / 100 : 0;
 
-    return { won, lost, pending, settled, winRate, netUnits, isCurrency: false };
+    return { won, lost, pending, settled, winRate, netUnits, roiPct, avgOdds, totalBets: weekScopedPicks.length, isCurrency: false };
   }, [selectedMarket, weekScopedPicks, weekScopedSlips]);
 
   const weeklyPickGroups = useMemo(() => {
     const filtered = weekScopedPicks.filter(p => {
+      if (p.odds <= 1.50) return false;
+      if (toWeekKey(p.date) > currentMondayStr) return false;
       if (resultFilter === 'ALL') return true;
       if (resultFilter === 'SETTLED') return p.result === 'WON' || p.result === 'LOST';
       return p.result === resultFilter;
@@ -502,6 +539,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     }
 
     return Array.from(groupsMap.entries())
+      .filter(([wKey]) => wKey <= currentMondayStr)
       .sort(([a], [b]) => b.localeCompare(a))
       .map(([weekKey, picks]) => {
         const won = picks.filter(p => p.result === 'WON').length;
@@ -532,6 +570,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
   const weeklySlipGroups = useMemo(() => {
     const filtered = weekScopedSlips.filter(s => {
+      const wKey = toWeekKey(s.createdAt);
+      if (wKey > currentMondayStr) return false;
       if (resultFilter === 'ALL') return true;
       if (resultFilter === 'SETTLED') return s.status === 'WON' || s.status === 'LOST';
       return s.status === resultFilter;
@@ -546,6 +586,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     }
 
     return Array.from(groupsMap.entries())
+      .filter(([wKey]) => wKey <= currentMondayStr)
       .sort(([a], [b]) => b.localeCompare(a))
       .map(([weekKey, slips]) => {
         const won = slips.filter(s => s.status === 'WON').length;
@@ -752,37 +793,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
               {/* Compact Always-Visible KPI Summary Strip */}
               <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
                 <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
-                  <div className="text-[11px] font-semibold text-[#7A7F87]">Won</div>
-                  <div className="mt-0.5 flex items-baseline gap-1.5">
-                    <span className="font-sport text-2xl font-extrabold text-[#22C55E] tabular-nums">
-                      {stats.won}
-                    </span>
-                    <span className="text-[11px] text-[#9CA3AF] truncate">{currentMarketMeta.shortLabel}</span>
-                  </div>
-                </div>
-
-                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
-                  <div className="text-[11px] font-semibold text-[#7A7F87]">Lost</div>
-                  <div className="mt-0.5 flex items-baseline gap-1.5">
-                    <span className="font-sport text-2xl font-extrabold text-[#EF4444] tabular-nums">
-                      {stats.lost}
-                    </span>
-                    <span className="text-[11px] text-[#9CA3AF]">graded</span>
-                  </div>
-                </div>
-
-                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
-                  <div className="text-[11px] font-semibold text-[#7A7F87]">Win Rate</div>
-                  <div className="mt-0.5 flex items-baseline gap-1.5">
-                    <span className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
-                      {stats.settled > 0 ? `${stats.winRate}%` : '—'}
-                    </span>
-                    <span className="text-[11px] text-[#9CA3AF]">{stats.settled} settled</span>
-                  </div>
-                </div>
-
-                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
-                  <div className="text-[11px] font-semibold text-[#7A7F87]">Net Return</div>
+                  <div className="text-[11px] font-semibold text-[#7A7F87]">Net Return &amp; ROI</div>
                   <div className="mt-0.5 flex items-baseline gap-1.5">
                     <span
                       className={`font-sport text-2xl font-extrabold tabular-nums ${
@@ -793,6 +804,41 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                         ? `${stats.netUnits >= 0 ? '+' : '-'}K${Math.abs(stats.netUnits).toFixed(2)}`
                         : `${stats.netUnits >= 0 ? '+' : ''}${stats.netUnits}u`}
                     </span>
+                    <span className={`text-xs font-mono font-bold ${stats.roiPct >= 0 ? 'text-[#22C55E]' : 'text-[#EF4444]'}`}>
+                      ({stats.roiPct >= 0 ? '+' : ''}{stats.roiPct}% ROI)
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+                  <div className="text-[11px] font-semibold text-[#7A7F87]">Win Rate &amp; Avg Odds</div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5">
+                    <span className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
+                      {stats.settled > 0 ? `${stats.winRate}%` : '—'}
+                    </span>
+                    <span className="text-xs font-mono font-bold text-[#7A7F87]">
+                      @{stats.avgOdds > 0 ? stats.avgOdds.toFixed(2) : '—'}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+                  <div className="text-[11px] font-semibold text-[#7A7F87]">Wins &amp; Losses</div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5 font-mono text-sm font-extrabold">
+                    <span className="text-[#22C55E]">{stats.won}W</span>
+                    <span className="text-[#D0D5DD]">·</span>
+                    <span className="text-[#EF4444]">{stats.lost}L</span>
+                    <span className="text-[11px] text-[#9CA3AF] font-sans font-normal">({stats.settled} settled)</span>
+                  </div>
+                </div>
+
+                <div className="bg-white border border-[#ECEEF2] rounded-[20px] p-3.5 sm:p-4 shadow-[0_6px_18px_rgba(17,18,20,0.03)]">
+                  <div className="text-[11px] font-semibold text-[#7A7F87]">Total Bets</div>
+                  <div className="mt-0.5 flex items-baseline gap-1.5">
+                    <span className="font-sport text-2xl font-extrabold text-[#111214] tabular-nums">
+                      {stats.totalBets}
+                    </span>
+                    <span className="text-[11px] text-[#9CA3AF]">tracked</span>
                   </div>
                 </div>
               </div>

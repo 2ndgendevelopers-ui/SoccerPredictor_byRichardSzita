@@ -251,6 +251,7 @@ export function reconcileTrackerLedger(
         safetyTier?: 'ULTRA_LOCK' | 'BANKER' | 'SOLID';
       }
     ) => {
+      if (typeof leg.odds !== 'number' || leg.odds <= 1.50) return;
       const naturalKey = `${m.date}|${m.league}|${m.homeTeam}|${m.awayTeam}__${cat}`;
       const pickId = `${m.id}__${cat}`;
       const existing = picksByNaturalKey.get(naturalKey);

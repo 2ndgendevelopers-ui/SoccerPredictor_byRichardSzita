@@ -175,7 +175,7 @@ export async function generateSlipSuggestionsWithGemini(
       ? 'Balance high-probability anchors (DC 1X, Over 1.5) with 1-2 medium-odds edges (Home Win, Over 2.5, BTTS).'
       : 'Focus on strong Expected Value (+EV) picks where model probability outpaces the implied odds.';
 
-  const prompt = `You are a sharp football betting slip advisor helping a user decide WHICH teams and WHICH specific leg markets to combine on a single bet slip.
+  const prompt = `You are an expert quantitative football analyst and betting slip advisor helping a user build a high-probability single bet slip.
 
 User Request / Goal: ${JSON.stringify(goal)}
 Preferred Teams Mentioned: ${JSON.stringify(preferredTeams)}
@@ -187,13 +187,12 @@ Available Real Fixtures & Model Data:
 ${JSON.stringify(serializedCandidates)}
 
 Instructions:
-1. Advise the user practically on what type of teams and what type of markets/legs fit well together on ONE slip (for example: combining strong home favorites on 1X or Over 1.5 rather than risky away straight wins, avoiding heavy-fatigue derbies or low-margin draws, and noting any risks in their current slip if legs exist).
+1. Provide a comprehensive, detailed tactical analysis explaining why these teams and specific markets fit together harmoniously on one slip (covering xG trends, defensive solidity, head-to-head score history, and correlation/risk mitigation).
 2. Recommend ${desiredCount} specific legs strictly chosen from the "matchId" entries above.
-   - If the user named specific teams (and they appear in the fixtures list), prioritize giving the smartest leg market for those fixtures AND complementary safe legs from other strong fixtures to complete a cohesive slip.
    - Use ONLY these exact market codes: HOME_WIN, DRAW, AWAY_WIN, DC_1X, DC_X2, DC_12, OVER_05, UNDER_05, OVER_15, UNDER_15, OVER_25, UNDER_25, OVER_35, UNDER_35, BTTS.
    - Do not repeat the same matchId twice.
-   - Reference real numbers (probabilities %, xG, odds, or last H2H score when present) in "why".
-3. Do NOT mention bankroll staking amounts or betting sites — focus purely on match selection, market type selection, and slip construction advice.`;
+   - Provide deep, data-rich reasoning in "why" citing exact model probabilities %, expected goals (xG), odds, and H2H score records.
+3. Provide 3-4 professional advisor bullet points in "advisorNotes".`;
 
   const parsed = await runWithGeminiFallback(
     async (ai, model) => {

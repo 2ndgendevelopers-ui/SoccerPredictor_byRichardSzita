@@ -371,7 +371,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
             false
           )}
 
-          {/* Charcoal Scrim + Diagonal Electric-Lime Graphic Streaks (Matches Screen 1 Hero Card) */}
+          {/* Charcoal Scrim + Diagonal Electric-Lime Graphic Streaks */}
           <div
             className="absolute inset-0 bg-gradient-to-tr from-[#0B0C0E]/82 via-[#111315]/48 to-[#111315]/22"
             aria-hidden="true"
@@ -385,7 +385,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
             aria-hidden="true"
           />
 
-          {/* Top Bar: League Logo on Left, Coral TODAY Pill in Center/Right */}
+          {/* Top Bar: League Logo on Left, TODAY/FEATURED Pill on Right */}
           <div className="relative z-10 px-4 sm:px-5 pt-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <LeagueEmblem league={activeFixture.competition.name} size="sm" />
@@ -458,7 +458,7 @@ export const PreMatchPosterHero: React.FC<PreMatchPosterHeroProps> = ({
             </div>
           </div>
 
-          {/* Bottom Strip: Mini Match Info on Left + Electric-Lime Pill CTA on Right (Exact Screen 1 Placement) */}
+          {/* Bottom Strip: Mini Match Info on Left + Electric-Lime Pill CTA on Right */}
           <div className="relative z-10 px-4 sm:px-5 pb-4 flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <span className="flex items-center -space-x-1.5 shrink-0">

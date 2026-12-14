@@ -466,22 +466,22 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
   return (
     <div className="space-y-6 animate-flat-reveal">
       {/* Gemini AI Slip Suggestions & Team Advisor */}
-      <section className="rounded-[28px] bg-[#111214] text-white border border-[#23252A] p-5 sm:p-6 space-y-4 shadow-[0_12px_32px_rgba(17,18,20,0.12)]">
-        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <section className="rounded-[24px] bg-white text-[#111214] border border-[#EAECEF] p-4 sm:p-5 space-y-4 shadow-[0_6px_20px_rgba(17,18,20,0.03)]">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#D6FA3B] text-[#111214] text-[11px] font-extrabold uppercase tracking-wider">
-              <Wand2 className="w-3.5 h-3.5" />
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#F6F7F9] text-[#111214] border border-[#ECEEF2] text-[11px] font-extrabold uppercase tracking-wider">
+              <Wand2 className="w-3.5 h-3.5 text-[#111214]" />
               AI Slip Suggestions &amp; Team Advisor
             </div>
-            <h2 className="font-sport text-xl sm:text-2xl font-extrabold tracking-tight text-white">
+            <h2 className="font-sport text-lg sm:text-xl font-extrabold tracking-tight text-[#111214]">
               Ask Which Teams &amp; Legs Fit One Bet Slip
             </h2>
-            <p className="text-xs text-[#A1A7B3] max-w-2xl">
+            <p className="text-xs text-[#7A7F87] max-w-2xl">
               Pick teams you want to include or describe your goal — Gemini advises which markets (1X, Over 1.5, BTTS, or Win) pair safely together on a single slip.
             </p>
           </div>
 
-          <div className="bg-[#1C1E22] p-1 rounded-full inline-flex items-center gap-1 self-start lg:self-auto shrink-0 border border-white/10">
+          <div className="bg-[#F6F7F9] p-1 rounded-full inline-flex items-center gap-1 self-start lg:self-auto shrink-0 border border-[#ECEEF2]">
             {(
               [
                 { id: 'SAFE', label: 'Safe Locks' },
@@ -495,8 +495,8 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                 onClick={() => setAdvisorRiskStyle(mode.id)}
                 className={`px-3 py-1.5 rounded-full text-xs font-bold cursor-pointer transition-all ${
                   advisorRiskStyle === mode.id
-                    ? 'bg-[#D6FA3B] text-[#111214]'
-                    : 'text-[#A1A7B3] hover:text-white'
+                    ? 'bg-[#E5E7EB] text-[#111214] shadow-xs'
+                    : 'text-[#7A7F87] hover:text-[#111214]'
                 }`}
               >
                 {mode.label}
@@ -517,22 +517,22 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
               }
             }}
             placeholder="e.g. I want Arsenal and Liverpool on one slip — what legs are safest to add?"
-            className="flex-1 bg-[#1C1E22] border border-white/15 focus:border-[#D6FA3B] rounded-2xl px-4 py-3 text-xs sm:text-sm text-white placeholder-[#7A7F87] focus:outline-none"
+            className="flex-1 bg-[#F6F7F9] border border-[#ECEEF2] focus:border-[#111214] rounded-2xl px-4 py-3 text-xs sm:text-sm text-[#111214] placeholder-[#9CA3AF] focus:outline-none"
           />
           <button
             type="button"
             disabled={isSuggesting}
             onClick={() => void handleRequestSuggestions()}
-            className="flat-press min-h-[44px] px-5 py-3 rounded-2xl bg-[#D6FA3B] hover:bg-[#C8EE2B] disabled:opacity-60 text-[#111214] font-sport text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shrink-0"
+            className="flat-press min-h-[44px] px-5 py-3 rounded-2xl bg-[#1F2937] hover:bg-[#374151] disabled:opacity-60 text-white font-sport text-xs sm:text-sm font-black uppercase tracking-wider inline-flex items-center justify-center gap-2 cursor-pointer shrink-0 shadow-xs"
           >
             {isSuggesting ? (
               <>
-                <Loader2 className="w-4 h-4 animate-spin" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#9CA3AF]" />
                 <span>Advising...</span>
               </>
             ) : (
               <>
-                <Sparkles className="w-4 h-4" />
+                <Sparkles className="w-4 h-4 text-[#9CA3AF]" />
                 <span>Suggest Slip Legs</span>
               </>
             )}
@@ -562,7 +562,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                   setAdvisorPrompt(preset.goal);
                   void handleRequestSuggestions(preset.goal);
                 }}
-                className="px-3 py-1.5 rounded-full bg-white/10 hover:bg-white/20 text-xs font-semibold text-white cursor-pointer transition-colors"
+                className="px-3 py-1.5 rounded-full bg-[#F6F7F9] hover:bg-[#ECEEF2] text-xs font-semibold text-[#111214] border border-[#ECEEF2] cursor-pointer transition-colors"
               >
                 {preset.label}
               </button>
@@ -571,7 +571,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
 
           {quickPickTeams.length > 0 && (
             <div className="flex items-center gap-1.5 overflow-x-auto scrollbar-none pt-1">
-              <span className="text-[11px] font-bold text-[#9CA3AF] shrink-0 mr-1">
+              <span className="text-[11px] font-bold text-[#7A7F87] shrink-0 mr-1">
                 Include teams:
               </span>
               {quickPickTeams.map(team => {
@@ -583,8 +583,8 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                     onClick={() => toggleAdvisorTeam(team)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-bold whitespace-nowrap shrink-0 cursor-pointer border transition-colors ${
                       picked
-                        ? 'bg-[#D6FA3B] text-[#111214] border-[#D6FA3B]'
-                        : 'bg-[#1C1E22] text-[#D1D5DB] border-white/10 hover:border-white/30'
+                        ? 'bg-[#111214] text-white border-[#111214]'
+                        : 'bg-[#F6F7F9] text-[#111214] border-[#ECEEF2] hover:border-[#D0D5DD]'
                     }`}
                   >
                     {picked ? '✓ ' : '+ '}
@@ -597,21 +597,21 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
         </div>
 
         {advisorError && (
-          <div className="rounded-2xl bg-rose-500/15 border border-rose-400/30 px-4 py-3 text-xs text-rose-200 flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0 text-rose-300" />
+          <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-xs text-rose-700 flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0 text-rose-500" />
             <span>{advisorError}</span>
           </div>
         )}
 
         {advisorResult && (
-          <div className="bg-[#181A1F] border border-white/10 rounded-[22px] p-4 sm:p-5 space-y-4">
+          <div className="bg-[#F9FAFB] border border-[#ECEEF2] rounded-[22px] p-4 sm:p-5 space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
               <div className="space-y-1.5">
-                <div className="text-sm sm:text-base font-sport font-extrabold text-[#D6FA3B]">
+                <div className="text-sm sm:text-base font-sport font-extrabold text-[#111214]">
                   {advisorResult.headline}
                 </div>
-                <div className="flex items-start gap-2 text-xs text-[#E5E7EB] leading-relaxed bg-white/5 border border-white/10 rounded-xl p-3">
-                  <Lightbulb className="w-4 h-4 text-[#D6FA3B] shrink-0 mt-0.5" />
+                <div className="flex items-start gap-2 text-xs text-[#374151] leading-relaxed bg-white border border-[#ECEEF2] rounded-xl p-3 shadow-xs">
+                  <Lightbulb className="w-4 h-4 text-[#111214] shrink-0 mt-0.5" />
                   <span>{advisorResult.teamTypesTip}</span>
                 </div>
               </div>
@@ -620,7 +620,7 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                 <button
                   type="button"
                   onClick={handleAddAllSuggestions}
-                  className="flat-press px-4 py-2 rounded-full bg-[#D6FA3B] hover:bg-[#C8EE2B] text-[#111214] text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0 inline-flex items-center gap-1.5"
+                  className="flat-press px-4 py-2 rounded-full bg-[#111214] hover:bg-[#2B2D31] text-white text-xs font-extrabold whitespace-nowrap cursor-pointer shrink-0 inline-flex items-center gap-1.5 shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add All ({advisorResult.suggestions.length})</span>
@@ -629,10 +629,10 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
             </div>
 
             {advisorResult.advisorNotes.length > 0 && (
-              <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-[#CBD5E1]">
+              <ul className="grid grid-cols-1 md:grid-cols-2 gap-2 text-xs text-[#4B5563]">
                 {advisorResult.advisorNotes.map((note, idx) => (
-                  <li key={idx} className="flex items-start gap-2 bg-white/[0.03] rounded-xl px-3 py-2 border border-white/5">
-                    <span className="text-[#D6FA3B] font-mono font-bold">•</span>
+                  <li key={idx} className="flex items-start gap-2 bg-white rounded-xl px-3 py-2 border border-[#ECEEF2]">
+                    <span className="text-[#111214] font-mono font-bold">•</span>
                     <span>{note}</span>
                   </li>
                 ))}
@@ -656,32 +656,32 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                       key={`${item.matchId}_${item.market}`}
                       className={`rounded-2xl p-3.5 border space-y-2.5 transition-all ${
                         isInSlip
-                          ? 'bg-[#D6FA3B]/10 border-[#D6FA3B]'
-                          : 'bg-[#111214] border-white/10'
+                          ? 'bg-[#D6FA3B]/15 border-[#111214]'
+                          : 'bg-white border-[#ECEEF2] shadow-xs'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="px-2 py-0.5 rounded-full bg-white/10 text-[#D6FA3B] text-[10px] font-bold uppercase tracking-wider">
+                        <span className="px-2 py-0.5 rounded-full bg-[#F6F7F9] text-[#111214] border border-[#ECEEF2] text-[10px] font-bold uppercase tracking-wider">
                           {item.role}
                         </span>
-                        <span className="text-[11px] font-mono text-[#9CA3AF]">
+                        <span className="text-[11px] font-mono text-[#7A7F87]">
                           {item.leg.league} · {item.leg.date}
                         </span>
                       </div>
 
                       <div className="space-y-1">
-                        <div className="font-sport text-sm font-extrabold text-white">
+                        <div className="font-sport text-sm font-extrabold text-[#111214]">
                           {item.leg.homeTeam} vs {item.leg.awayTeam}
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-                          <span className="px-2.5 py-0.5 rounded-full bg-[#D6FA3B] text-[#111214] font-extrabold">
+                          <span className="px-2.5 py-0.5 rounded-full bg-[#111214] text-white font-extrabold">
                             {item.leg.label}
                           </span>
-                          <span className="text-emerald-400 font-bold tabular-nums">
+                          <span className="text-[#16a34a] font-bold tabular-nums">
                             {item.leg.modelProb}% · @{item.leg.odds.toFixed(2)}
                           </span>
                           {h2h && (
-                            <span className="text-[11px] text-[#9CA3AF] inline-flex items-center gap-1">
+                            <span className="text-[11px] text-[#7A7F87] inline-flex items-center gap-1">
                               <History className="w-3 h-3" />
                               Last: {h2h.homeTeam} {h2h.homeGoals}-{h2h.awayGoals} {h2h.awayTeam}
                             </span>
@@ -689,9 +689,9 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                         </div>
                       </div>
 
-                      <p className="text-xs text-[#D1D5DB] leading-relaxed">{item.why}</p>
+                      <p className="text-xs text-[#374151] leading-relaxed">{item.why}</p>
                       {item.caution && (
-                        <p className="text-[11px] text-amber-300/90 leading-snug">
+                        <p className="text-[11px] text-amber-700 leading-snug bg-amber-50 border border-amber-200 p-2 rounded-xl">
                           Note: {item.caution}
                         </p>
                       )}
@@ -710,11 +710,11 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                             title={isStarred ? 'Unstar prediction' : 'Star prediction'}
                             className={`p-2 rounded-xl border cursor-pointer transition-colors ${
                               isStarred
-                                ? 'bg-[#D6FA3B] border-[#D6FA3B] text-[#111214]'
-                                : 'bg-white/5 border-white/15 text-[#D1D5DB] hover:text-white'
+                                ? 'bg-[#111214] border-[#111214] text-white'
+                                : 'bg-[#F6F7F9] border-[#ECEEF2] text-[#7A7F87] hover:text-[#111214]'
                             }`}
                           >
-                            <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-[#111214]' : ''}`} />
+                            <Star className={`w-3.5 h-3.5 ${isStarred ? 'fill-[#D6FA3B] text-[#D6FA3B]' : ''}`} />
                           </button>
                         )}
                         <button
@@ -722,13 +722,13 @@ export const SlipBuilder: React.FC<SlipBuilderProps> = ({
                           onClick={() => onToggleLeg(item.leg)}
                           className={`px-3.5 py-1.5 rounded-full text-xs font-extrabold cursor-pointer transition-colors inline-flex items-center gap-1 ${
                             isInSlip
-                              ? 'bg-[#D6FA3B] text-[#111214]'
-                              : 'bg-white text-[#111214] hover:bg-[#D6FA3B]'
+                              ? 'bg-[#111214] text-white'
+                              : 'bg-[#F6F7F9] text-[#111214] border border-[#ECEEF2] hover:bg-[#111214] hover:text-white'
                           }`}
                         >
                           {isInSlip ? (
                             <>
-                              <CheckCircle2 className="w-3.5 h-3.5" />
+                              <CheckCircle2 className="w-3.5 h-3.5 text-[#D6FA3B]" />
                               <span>In Slip</span>
                             </>
                           ) : (
