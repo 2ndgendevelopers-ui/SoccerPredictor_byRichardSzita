@@ -61,6 +61,7 @@ export interface TrackerMarketDef {
   shortLabel: string;
   description: string;
   icon: React.ComponentType<{ className?: string }>;
+  strategyBadge?: 'Priority' | 'Anchor' | 'Caution';
 }
 
 export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
@@ -68,8 +69,9 @@ export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
     id: 'LOCK_PICK',
     label: 'Value Locks',
     shortLabel: 'Value Locks',
-    description: 'High-conviction value predictions curated by the platform model (>1.50 odds)',
+    description: 'Top-5 league consensus 1X2 value favorites (62%+ prob in 1.32–1.75 odds)',
     icon: Lock,
+    strategyBadge: 'Priority',
   },
   {
     id: 'STARRED',
@@ -98,6 +100,7 @@ export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
     shortLabel: 'Under 2.5',
     description: 'Matches where the model projects 2 or fewer combined goals',
     icon: Target,
+    strategyBadge: 'Caution',
   },
   {
     id: 'OVER_15',
@@ -105,6 +108,7 @@ export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
     shortLabel: 'Over 1.5',
     description: 'High-probability goal floor forecasts (2+ total goals)',
     icon: Flame,
+    strategyBadge: 'Priority',
   },
   {
     id: 'UNDER_35',
@@ -112,6 +116,7 @@ export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
     shortLabel: 'Under 3.5',
     description: 'Safety margin forecasts for 3 or fewer total goals',
     icon: CheckCircle2,
+    strategyBadge: 'Caution',
   },
   {
     id: 'BTTS',
@@ -119,13 +124,15 @@ export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
     shortLabel: 'BTTS (GG)',
     description: 'Matches where both clubs are projected to score at least once',
     icon: Flame,
+    strategyBadge: 'Priority',
   },
   {
     id: 'DOUBLE_CHANCE',
     label: 'Double Chance (1X/X2)',
     shortLabel: 'Double Chance',
-    description: 'Two-way outcome coverage favoring the higher probability side',
+    description: 'Two-way outcome coverage best used as multi-leg builder anchors',
     icon: Target,
+    strategyBadge: 'Anchor',
   },
   {
     id: 'DNB',
@@ -133,6 +140,7 @@ export const TRACKER_MARKET_OPTIONS: TrackerMarketDef[] = [
     shortLabel: 'DNB',
     description: 'Moneyline picks with stake refund protection on a draw',
     icon: RotateCcw,
+    strategyBadge: 'Priority',
   },
   {
     id: 'ALL_MARKETS',
@@ -156,7 +164,7 @@ interface PlatformTrackerProps {
   isSyncing: boolean;
   onSyncLive: () => Promise<void>;
   onDeleteSlip: (id: string) => Promise<void>;
-  onResetTracker?: () => Promise<void>;
+  onResetTracker?: (customStartDate?: string) => Promise<void>;
   onGoToSlipBuilder: () => void;
   onOpenMatch?: (match: Match) => void;
   starredPicks?: StarredPick[];
@@ -183,7 +191,8 @@ function toWeekKey(isoDate?: string): string {
 function formatWeekLabel(
   mondayIso: string,
   currentMondayIso: string,
-  lastMondayIso: string
+  lastMondayIso: string,
+  minStartDate: string = TRACKER_MIN_DATE
 ): { title: string; range: string; shortPill: string } {
   const parts = mondayIso.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) {
@@ -193,8 +202,8 @@ function formatWeekLabel(
   const sun = new Date(mon);
   sun.setUTCDate(mon.getUTCDate() + 6);
 
-  // Clamp the opening week to start at TRACKER_MIN_DATE (Nov 26)
-  const minParts = TRACKER_MIN_DATE.split('-').map(Number);
+  // Clamp the opening week to start at minStartDate
+  const minParts = minStartDate.split('-').map(Number);
   if (minParts.length === 3 && !minParts.some(Number.isNaN)) {
     const minDate = new Date(Date.UTC(minParts[0], minParts[1] - 1, minParts[2]));
     if (minDate > mon && minDate <= sun) {
@@ -240,6 +249,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   isSyncing,
   onSyncLive,
   onDeleteSlip,
+  onResetTracker,
   onGoToSlipBuilder,
   onOpenMatch,
   starredPicks = [],
@@ -261,6 +271,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   const [collapsedWeeks, setCollapsedWeeks] = useState<Record<string, boolean>>({});
   const [visibleWeeksCount, setVisibleWeeksCount] = useState<number>(6);
   const [confirmClearStarred, setConfirmClearStarred] = useState<boolean>(false);
+  const [confirmResetTracker, setConfirmResetTracker] = useState<boolean>(false);
+  const [isResettingTracker, setIsResettingTracker] = useState<boolean>(false);
 
   const [viewTab, setViewTab] = useState<'PICKS' | 'STATS' | 'DIAGNOSTICS'>(
     focusMarketRequest?.viewTab ?? 'PICKS'
@@ -329,12 +341,25 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   }, [selectedMarket, resultFilter, selectedWeek, selectedLeague, searchQuery]);
 
   const todayStr = useMemo(() => getTodayIsoDate(), []);
+  const tomorrowStr = useMemo(() => {
+    const parts = todayStr.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return todayStr;
+    const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] + 1));
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(d);
+  }, [todayStr]);
   const yesterdayStr = useMemo(() => {
     const parts = todayStr.split('-').map(Number);
     if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
     const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2] - 1));
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(d);
   }, [todayStr]);
+  const effectiveStartDate = useMemo(
+    () =>
+      ledger.startDate && ledger.startDate >= TRACKER_MIN_DATE
+        ? ledger.startDate
+        : TRACKER_MIN_DATE,
+    [ledger.startDate]
+  );
   const currentMondayStr = useMemo(() => getCurrentWeekMondayIsoDate(todayStr), [todayStr]);
   const lastMondayStr = useMemo(() => {
     const parts = currentMondayStr.split('-').map(Number);
@@ -348,17 +373,17 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
   );
 
   const allPicks = useMemo(
-    () => ledger.picks.filter(p => Boolean(p.date) && p.date >= TRACKER_MIN_DATE && p.odds > 1.50),
-    [ledger.picks]
+    () => ledger.picks.filter(p => Boolean(p.date) && p.date >= effectiveStartDate),
+    [ledger.picks, effectiveStartDate]
   );
 
   const allSlips = useMemo(
     () =>
       ledger.slips.filter(s => {
         const created = s.createdAt?.slice(0, 10) || '';
-        return created >= TRACKER_MIN_DATE || s.legs.some(l => l.date >= TRACKER_MIN_DATE);
+        return created >= effectiveStartDate || s.legs.some(l => l.date >= effectiveStartDate);
       }),
-    [ledger.slips]
+    [ledger.slips, effectiveStartDate]
   );
 
   const leagues = useMemo(() => {
@@ -370,7 +395,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
   const activeCategoryPicks = useMemo<(TrackedPick | StarredPick)[]>(() => {
     if (selectedMarket === 'SLIPS') return [];
-    if (selectedMarket === 'STARRED') return reconciledStarred.filter(p => p.odds > 1.50);
+    if (selectedMarket === 'STARRED') return reconciledStarred;
     if (selectedMarket === 'ALL_MARKETS') return allPicks;
     return allPicks.filter(p => p.category === selectedMarket);
   }, [allPicks, reconciledStarred, selectedMarket]);
@@ -414,7 +439,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
         continue;
       }
       if (opt.id === 'STARRED') {
-        const validStarred = reconciledStarred.filter(p => p.odds > 1.50 && toWeekKey(p.date) <= currentMondayStr);
+        const validStarred = reconciledStarred.filter(p => toWeekKey(p.date) <= currentMondayStr);
         const won = validStarred.filter(p => p.result === 'WON').length;
         const lost = validStarred.filter(p => p.result === 'LOST').length;
         const settled = won + lost;
@@ -424,7 +449,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       }
       const rawPicks =
         opt.id === 'ALL_MARKETS' ? allPicks : allPicks.filter(p => p.category === opt.id);
-      const validPicks = rawPicks.filter(p => p.odds > 1.50 && toWeekKey(p.date) <= currentMondayStr);
+      const validPicks = rawPicks.filter(p => toWeekKey(p.date) <= currentMondayStr);
       const won = validPicks.filter(p => p.result === 'WON').length;
       const lost = validPicks.filter(p => p.result === 'LOST').length;
       const settled = won + lost;
@@ -436,7 +461,6 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
   const weekScopedPicks = useMemo(() => {
     return activeCategoryPicks.filter(p => {
-      if (p.odds <= 1.50) return false;
       const wKey = toWeekKey(p.date);
       if (wKey > currentMondayStr) return false; // Never show future weeks
       if (selectedWeek !== 'ALL' && wKey !== selectedWeek) return false;
@@ -523,7 +547,6 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
   const weeklyPickGroups = useMemo(() => {
     const filtered = weekScopedPicks.filter(p => {
-      if (p.odds <= 1.50) return false;
       if (toWeekKey(p.date) > currentMondayStr) return false;
       if (resultFilter === 'ALL') return true;
       if (resultFilter === 'SETTLED') return p.result === 'WON' || p.result === 'LOST';
@@ -556,7 +579,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
 
         return {
           weekKey,
-          label: formatWeekLabel(weekKey, currentMondayStr, lastMondayStr),
+          label: formatWeekLabel(weekKey, currentMondayStr, lastMondayStr, effectiveStartDate),
           picks,
           won,
           lost,
@@ -566,7 +589,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
           netUnits,
         };
       });
-  }, [weekScopedPicks, resultFilter, currentMondayStr, lastMondayStr]);
+  }, [weekScopedPicks, resultFilter, currentMondayStr, lastMondayStr, effectiveStartDate]);
 
   const weeklySlipGroups = useMemo(() => {
     const filtered = weekScopedSlips.filter(s => {
@@ -596,7 +619,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
         const winRate = settled > 0 ? Math.round((won / settled) * 1000) / 10 : 0;
         return {
           weekKey,
-          label: formatWeekLabel(weekKey, currentMondayStr, lastMondayStr),
+          label: formatWeekLabel(weekKey, currentMondayStr, lastMondayStr, effectiveStartDate),
           slips,
           won,
           lost,
@@ -605,7 +628,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
           winRate,
         };
       });
-  }, [weekScopedSlips, resultFilter, currentMondayStr, lastMondayStr]);
+  }, [weekScopedSlips, resultFilter, currentMondayStr, lastMondayStr, effectiveStartDate]);
 
   const currentMarketMeta = useMemo(() => {
     return (
@@ -618,8 +641,8 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     setCollapsedWeeks(prev => ({ ...prev, [weekKey]: !prev[weekKey] }));
   };
 
-  // Screen 3 Semantic Result Pill: Solid Green "Win" / Solid Coral-Red "Lose"
-  const renderResultBadge = (result: 'WON' | 'LOST' | 'PENDING', matchFinished?: boolean) => {
+  // Screen 3 Semantic Result Pill: Solid Green "Win" / Solid Coral-Red "Lose" / Slate "Void"
+  const renderResultBadge = (result: 'WON' | 'LOST' | 'PUSH' | 'PENDING', matchFinished?: boolean) => {
     if (result === 'WON') {
       return (
         <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#22C55E] text-[11px] font-bold text-white shrink-0 shadow-xs">
@@ -631,6 +654,13 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
       return (
         <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#EF4444] text-[11px] font-bold text-white shrink-0 shadow-xs">
           Lose
+        </span>
+      );
+    }
+    if (result === 'PUSH') {
+      return (
+        <span className="inline-flex items-center gap-1 px-3 py-0.5 rounded-full bg-[#64748B] text-[11px] font-bold text-white shrink-0 shadow-xs">
+          Push
         </span>
       );
     }
@@ -662,7 +692,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
     realAwayGoals: number | null;
     realScore: string | null;
     status?: 'FINISHED' | 'UPCOMING';
-    result?: 'WON' | 'LOST' | 'PENDING';
+    result?: 'WON' | 'LOST' | 'PUSH' | 'PENDING';
   }): Match => {
     const byId = matches.find(m => m.id === entry.matchId);
     if (byId) return byId;
@@ -729,14 +759,78 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
         <>
           {/* Screen 3 Top Title */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-0.5">
-            <h1 className="font-sport text-2xl sm:text-3xl font-extrabold text-[#111214] tracking-tight">
-              {viewTab === 'DIAGNOSTICS' ? 'Model Diagnostics' : 'Performance'}
-            </h1>
-            <span className="text-xs font-semibold text-[#9CA3AF]">
-              {viewTab === 'DIAGNOSTICS'
-                ? 'Walk-Forward Calibration · Multi-League Validation · Pinnacle Benchmark'
-                : `Since 26 Nov 2026 · ${currentMarketMeta.label} · ${activeWeekDisplayLabel}`}
-            </span>
+            <div>
+              <h1 className="font-sport text-2xl sm:text-3xl font-extrabold text-[#111214] tracking-tight">
+                {viewTab === 'DIAGNOSTICS' ? 'Model Diagnostics' : 'Performance'}
+              </h1>
+              <span className="text-xs font-semibold text-[#9CA3AF]">
+                {viewTab === 'DIAGNOSTICS'
+                  ? 'Walk-Forward Calibration · Multi-League Validation · Pinnacle Benchmark'
+                  : effectiveStartDate > todayStr
+                  ? `Starts ${formatShortDate(effectiveStartDate)} · ${currentMarketMeta.label}`
+                  : `${formatShortDate(effectiveStartDate)} – ${formatShortDate(todayStr)} · ${currentMarketMeta.label} · ${activeWeekDisplayLabel}`}
+              </span>
+            </div>
+
+            {viewTab !== 'DIAGNOSTICS' && onResetTracker && (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {confirmResetTracker ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={isResettingTracker}
+                      onClick={async () => {
+                        setIsResettingTracker(true);
+                        try {
+                          await onResetTracker(tomorrowStr);
+                          setConfirmResetTracker(false);
+                        } finally {
+                          setIsResettingTracker(false);
+                        }
+                      }}
+                      className="px-3 py-1.5 text-[11px] font-extrabold rounded-full bg-[#111214] text-[#D6FA3B] cursor-pointer hover:opacity-90 disabled:opacity-50"
+                    >
+                      Start Fresh ({formatShortDate(tomorrowStr)})
+                    </button>
+                    {effectiveStartDate !== TRACKER_MIN_DATE && (
+                      <button
+                        type="button"
+                        disabled={isResettingTracker}
+                        onClick={async () => {
+                          setIsResettingTracker(true);
+                          try {
+                            await onResetTracker(TRACKER_MIN_DATE);
+                            setConfirmResetTracker(false);
+                          } finally {
+                            setIsResettingTracker(false);
+                          }
+                        }}
+                        className="px-3 py-1.5 text-[11px] font-bold rounded-full bg-[#F6F7F9] text-[#111214] border border-[#ECEEF2] cursor-pointer hover:bg-[#ECEEF2] disabled:opacity-50"
+                      >
+                        Restore Nov 26 History
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isResettingTracker}
+                      onClick={() => setConfirmResetTracker(false)}
+                      className="px-2.5 py-1.5 text-[11px] font-semibold rounded-full bg-white text-[#7A7F87] border border-[#ECEEF2] cursor-pointer hover:text-[#111214]"
+                    >
+                      Cancel
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmResetTracker(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold rounded-full bg-white text-[#7A7F87] border border-[#ECEEF2] hover:text-[#111214] hover:border-[#111214]/25 cursor-pointer transition-colors"
+                  >
+                    <RotateCcw className="w-3 h-3" />
+                    <span>{effectiveStartDate > todayStr ? `Tracking from ${formatShortDate(effectiveStartDate)}` : 'Reset / Fresh Start'}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Screen 3 Segmented Switcher (My Picks vs Statistics, plus Diagnostics for Admin / Footer link) */}
@@ -878,7 +972,22 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                           <Icon className="w-4 h-4 text-[#111214]" />
                         </span>
                         <div className="min-w-0">
-                          <div className="text-xs font-bold text-[#111214] truncate">{opt.label}</div>
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-xs font-bold text-[#111214] truncate">{opt.label}</span>
+                            {opt.strategyBadge && (
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full shrink-0 uppercase tracking-wide ${
+                                  opt.strategyBadge === 'Priority'
+                                    ? 'bg-[#D6FA3B] text-[#111214]'
+                                    : opt.strategyBadge === 'Anchor'
+                                    ? 'bg-[#ECEEF2] text-[#111214]'
+                                    : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                }`}
+                              >
+                                {opt.strategyBadge}
+                              </span>
+                            )}
+                          </div>
                           <div className="text-[11px] text-[#9CA3AF] font-mono tabular-nums">
                             {mStat?.won ?? 0}W · {mStat?.lost ?? 0}L · {mStat?.total ?? 0} total
                           </div>
@@ -974,7 +1083,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                       All Weeks
                     </button>
                     {availableWeeks.map(wKey => {
-                      const lbl = formatWeekLabel(wKey, currentMondayStr, lastMondayStr);
+                      const lbl = formatWeekLabel(wKey, currentMondayStr, lastMondayStr, effectiveStartDate);
                       const active = selectedWeek === wKey;
                       return (
                         <button
@@ -1266,7 +1375,7 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                   {weeklyPickGroups.slice(0, visibleWeeksCount).map((group, groupIdx) => {
                     const isCollapsed =
                       selectedWeek === 'ALL'
-                        ? collapsedWeeks[group.weekKey] ?? groupIdx >= 2
+                        ? collapsedWeeks[group.weekKey] ?? groupIdx >= 4
                         : Boolean(collapsedWeeks[group.weekKey]);
 
                     return (
@@ -1484,7 +1593,11 @@ export const PlatformTracker: React.FC<PlatformTrackerProps> = ({
                                       </div>
                                     </div>
 
-                                    {pick.result !== 'PENDING' ? (
+                                    {pick.result === 'PUSH' ? (
+                                      <span className="font-mono text-xs font-bold text-[#64748B] shrink-0">
+                                        0u (Push)
+                                      </span>
+                                    ) : pick.result !== 'PENDING' ? (
                                       <span
                                         className={`font-mono text-sm font-extrabold tabular-nums shrink-0 ${
                                           pick.result === 'WON' ? 'text-[#22C55E]' : 'text-[#EF4444]'

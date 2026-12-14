@@ -10,8 +10,18 @@ import {
   settleMarketOnScoreline,
 } from '../correlatedSlip.ts';
 import { buildSlipOptimizationReport } from '../slipOptimizer.ts';
-import { evaluateLegOutcome, evaluateLegResult } from '../predictionEngine.ts';
-import { evaluateSlipSettlement } from '../trackerEngine.ts';
+import {
+  buildLegFromMatch,
+  evaluateLegOutcome,
+  evaluateLegResult,
+  generateBestLockSlip,
+} from '../predictionEngine.ts';
+import {
+  createEmptyLedger,
+  evaluateSlipSettlement,
+  reconcileTrackerLedger,
+  selectValueLockForMatch,
+} from '../trackerEngine.ts';
 import {
   buildFullDiagnosticsOverview,
   computeAllMarketEvaluations,
@@ -476,3 +486,140 @@ test('Part2-7: Multiclass calibration yields near-zero Brier/ECE on confident tr
   const mkts = computeAllMarketEvaluations(rows);
   assert.ok(mkts.some(m => m.market === 'HOME_WIN' && m.settledCount === 40 && m.winRatePct === 100));
 });
+
+// 8. Tracker reconciliation: consensus Value Locks, <=1.50 inclusion, DNB PUSH settlement, and custom startDate
+test('Part2-8: Tracker reconciles <=1.50 picks, settles DNB draws as PUSH, filters coin-flip Value Locks, and respects reset startDate', () => {
+  const strongFavMatch: Match = makeDummyMatch({
+    id: 'm_lock_fav',
+    date: '2026-12-12',
+    homeTeam: 'Arsenal',
+    awayTeam: 'Wolves',
+    homeGoalsPred: 2.15,
+    awayGoalsPred: 0.72,
+    outcomePred: 1,
+    odds: { home: 1.48, draw: 4.4, away: 7.2 },
+    oddsSource: 'Pinnacle',
+    probabilities: { homeWin: 68, draw: 20, awayWin: 12, over25: 59, btts: 44 },
+    status: 'FINISHED',
+    realHomeGoals: 2,
+    realAwayGoals: 0,
+    realScore: '2-0',
+  });
+
+  const balancedDrawMatch: Match = makeDummyMatch({
+    id: 'm_coinflip_draw',
+    date: '2026-12-13',
+    homeTeam: 'Everton',
+    awayTeam: 'Fulham',
+    homeGoalsPred: 1.32,
+    awayGoalsPred: 1.24,
+    outcomePred: 1,
+    odds: { home: 2.45, draw: 3.3, away: 2.95 },
+    oddsSource: 'Pinnacle',
+    probabilities: { homeWin: 41, draw: 28, awayWin: 31, over25: 48, btts: 52 },
+    status: 'FINISHED',
+    realHomeGoals: 1,
+    realAwayGoals: 1,
+    realScore: '1-1',
+  });
+
+  const futureMatch: Match = makeDummyMatch({
+    id: 'm_future_dec15',
+    date: '2026-12-15',
+    homeTeam: 'Liverpool',
+    awayTeam: 'Brighton',
+    homeGoalsPred: 2.05,
+    awayGoalsPred: 0.95,
+    outcomePred: 1,
+    odds: { home: 1.55, draw: 4.3, away: 5.8 },
+    oddsSource: 'ESPN DraftKings',
+    probabilities: { homeWin: 64, draw: 20, awayWin: 16, over25: 62, btts: 54 },
+    status: 'UPCOMING',
+    realHomeGoals: null,
+    realAwayGoals: null,
+    realScore: null,
+  });
+
+  const nonTop5FavMatch: Match = makeDummyMatch({
+    id: 'm_nontop5_fav',
+    date: '2026-12-12',
+    league: 'Championship',
+    homeTeam: 'Leeds',
+    awayTeam: 'Plymouth',
+    homeGoalsPred: 2.25,
+    awayGoalsPred: 0.65,
+    outcomePred: 1,
+    odds: { home: 1.42, draw: 4.5, away: 7.5 },
+    oddsSource: 'Pinnacle',
+    probabilities: { homeWin: 70, draw: 18, awayWin: 12, over25: 60, btts: 45 },
+    status: 'FINISHED',
+    realHomeGoals: 2,
+    realAwayGoals: 0,
+    realScore: '2-0',
+  });
+
+  const lowOddsDcTrapMatch: Match = makeDummyMatch({
+    id: 'm_low_dc_trap',
+    date: '2026-12-12',
+    league: 'Premier League',
+    homeTeam: 'Man City',
+    awayTeam: 'Southampton',
+    homeGoalsPred: 2.75,
+    awayGoalsPred: 0.6,
+    outcomePred: 1,
+    odds: { home: 1.15, draw: 8.0, away: 16.0 },
+    oddsSource: 'Pinnacle',
+    probabilities: { homeWin: 82, draw: 12, awayWin: 6, over25: 68, btts: 38 },
+    status: 'FINISHED',
+    realHomeGoals: 1,
+    realAwayGoals: 1,
+    realScore: '1-1',
+  });
+
+  assert.ok(selectValueLockForMatch(strongFavMatch)?.market === 'HOME_WIN');
+  assert.equal(selectValueLockForMatch(balancedDrawMatch), null);
+  assert.equal(selectValueLockForMatch(nonTop5FavMatch), null);
+  assert.equal(selectValueLockForMatch(lowOddsDcTrapMatch), null);
+
+  const dnbBuilt = buildLegFromMatch(strongFavMatch, 'DNB_1');
+  assert.ok(dnbBuilt.modelProb > 80 && dnbBuilt.odds > 1.03);
+
+  const slipGen = generateBestLockSlip([strongFavMatch], {
+    tier: 'BANKER',
+    legCount: 1,
+    allowedMarkets: ['OVER_15', 'UNDER_35', 'DNB_1'],
+    scope: 'ALL',
+  });
+  assert.equal(slipGen.slipLegs.length, 1);
+  assert.notEqual(slipGen.slipLegs[0].market, 'UNDER_35');
+
+  const ledger = reconcileTrackerLedger(createEmptyLedger('2026-11-26'), [
+    strongFavMatch,
+    balancedDrawMatch,
+    futureMatch,
+  ]);
+  assert.equal(ledger.startDate, '2026-11-26');
+
+  const lockPicks = ledger.picks.filter(p => p.category === 'LOCK_PICK');
+  assert.equal(lockPicks.some(p => p.matchId === 'm_lock_fav' && p.result === 'WON'), true);
+  assert.equal(lockPicks.some(p => p.matchId === 'm_coinflip_draw'), false);
+
+  // <= 1.50 markets such as OVER_15 and DOUBLE_CHANCE must be retained
+  assert.equal(ledger.picks.some(p => p.matchId === 'm_lock_fav' && p.category === 'OVER_15'), true);
+  assert.equal(ledger.picks.some(p => p.matchId === 'm_lock_fav' && p.category === 'DOUBLE_CHANCE'), true);
+
+  // DNB draw settles cleanly as PUSH instead of remaining PENDING
+  const dnbDraw = ledger.picks.find(p => p.matchId === 'm_coinflip_draw' && p.category === 'DNB');
+  assert.equal(dnbDraw?.result, 'PUSH');
+
+  // Resetting to future start date (2026-12-15) keeps startDate intact and drops earlier fixtures
+  const resetLedger = reconcileTrackerLedger(createEmptyLedger('2026-12-15'), [
+    strongFavMatch,
+    balancedDrawMatch,
+    futureMatch,
+  ]);
+  assert.equal(resetLedger.startDate, '2026-12-15');
+  assert.equal(resetLedger.picks.every(p => p.date >= '2026-12-15'), true);
+  assert.equal(resetLedger.picks.some(p => p.matchId === 'm_future_dec15'), true);
+});
+

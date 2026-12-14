@@ -416,6 +416,12 @@ export async function syncSoccerData(options: {
             home: rec.odds.home,
             draw: rec.odds.draw,
             away: rec.odds.away,
+            ...(rec.bookmakerMarkets?.ou25
+              ? {
+                  over25: rec.bookmakerMarkets.ou25.over,
+                  under25: rec.bookmakerMarkets.ou25.under,
+                }
+              : {}),
           },
           probabilities: {
             homeWin: pred.homeWinProb,
@@ -640,13 +646,21 @@ export async function syncSoccerData(options: {
       realScore: isFinished ? `${fix.homeGoals}-${fix.awayGoals}` : null,
       status: isFinished ? 'FINISHED' : 'UPCOMING',
       source: 'soccerdata:ESPN',
-      oddsSource: 'Model Fair + 5% Vig',
+      oddsSource: fix.odds ? fix.odds.source : 'Model Fair',
       venue: fix.venue,
-      odds: {
-        home: Math.round(pred.fairOdds.home * 0.95 * 100) / 100,
-        draw: Math.round(pred.fairOdds.draw * 0.95 * 100) / 100,
-        away: Math.round(pred.fairOdds.away * 0.95 * 100) / 100,
-      },
+      odds: fix.odds
+        ? {
+            home: fix.odds.home,
+            draw: fix.odds.draw,
+            away: fix.odds.away,
+            ...(fix.odds.over25 ? { over25: fix.odds.over25 } : {}),
+            ...(fix.odds.under25 ? { under25: fix.odds.under25 } : {}),
+          }
+        : {
+            home: pred.fairOdds.home,
+            draw: pred.fairOdds.draw,
+            away: pred.fairOdds.away,
+          },
       probabilities: {
         homeWin: pred.homeWinProb,
         draw: pred.drawProb,

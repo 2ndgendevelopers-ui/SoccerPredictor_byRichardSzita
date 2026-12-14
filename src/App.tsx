@@ -139,14 +139,15 @@ export default function App() {
       const raw = localStorage.getItem(TRACKER_LOCAL_KEY);
       if (raw) {
         const parsed = JSON.parse(raw) as TrackerLedger;
+        const startDate =
+          parsed.startDate && parsed.startDate >= TRACKER_MIN_DATE
+            ? parsed.startDate
+            : TRACKER_MIN_DATE;
         return {
           ...parsed,
-          startDate:
-            parsed.startDate && parsed.startDate >= TRACKER_MIN_DATE
-              ? parsed.startDate
-              : TRACKER_MIN_DATE,
+          startDate,
           picks: Array.isArray(parsed.picks)
-            ? parsed.picks.filter(p => Boolean(p.date) && p.date >= TRACKER_MIN_DATE)
+            ? parsed.picks.filter(p => Boolean(p.date) && p.date >= startDate)
             : [],
         };
       }
@@ -158,16 +159,17 @@ export default function App() {
 
   useEffect(() => {
     try {
+      const startDate =
+        trackerLedger.startDate && trackerLedger.startDate >= TRACKER_MIN_DATE
+          ? trackerLedger.startDate
+          : TRACKER_MIN_DATE;
       const compactLedger: TrackerLedger = {
-        startDate:
-          trackerLedger.startDate && trackerLedger.startDate >= TRACKER_MIN_DATE
-            ? trackerLedger.startDate
-            : TRACKER_MIN_DATE,
+        startDate,
         lastUpdated: trackerLedger.lastUpdated,
         slips: trackerLedger.slips,
         picks: trackerLedger.picks
-          .filter(p => Boolean(p.date) && p.date >= TRACKER_MIN_DATE)
-          .slice(0, 800),
+          .filter(p => Boolean(p.date) && p.date >= startDate)
+          .slice(0, 2500),
       };
       localStorage.setItem(TRACKER_LOCAL_KEY, JSON.stringify(compactLedger));
     } catch {
@@ -780,12 +782,16 @@ export default function App() {
     }));
   };
 
-  const handleResetTracker = async () => {
+  const handleResetTracker = async (customStartDate?: string) => {
+    const startDate =
+      customStartDate && customStartDate >= TRACKER_MIN_DATE
+        ? customStartDate
+        : getTodayIsoDate();
     try {
       const res = await fetch('/api/tracker/reset', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ clientDate: getTodayIsoDate() }),
+        body: JSON.stringify({ clientDate: startDate, startDate }),
       });
       if (res.ok) {
         const updated = (await res.json()) as TrackerLedger;
@@ -795,12 +801,16 @@ export default function App() {
     } catch {
       // Fallback locally
     }
-    setTrackerLedger(reconcileTrackerLedger(createEmptyLedger(getTodayIsoDate()), matches));
+    setTrackerLedger(reconcileTrackerLedger(createEmptyLedger(startDate), matches));
   };
 
   const trackerSummary = useMemo(() => {
+    const startDate =
+      trackerLedger.startDate && trackerLedger.startDate >= TRACKER_MIN_DATE
+        ? trackerLedger.startDate
+        : TRACKER_MIN_DATE;
     const lockPicks = trackerLedger.picks.filter(
-      p => p.category === 'LOCK_PICK' && Boolean(p.date) && p.date >= TRACKER_MIN_DATE
+      p => p.category === 'LOCK_PICK' && Boolean(p.date) && p.date >= startDate
     );
     return {
       won: lockPicks.filter(p => p.result === 'WON').length,

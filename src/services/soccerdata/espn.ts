@@ -15,6 +15,14 @@ export interface EspnFixtureRecord {
   homeGoals: number | null;
   awayGoals: number | null;
   venue?: string;
+  odds?: {
+    home: number;
+    draw: number;
+    away: number;
+    over25?: number;
+    under25?: number;
+    source: string;
+  };
 }
 
 interface EspnCompetitor {
@@ -23,6 +31,27 @@ interface EspnCompetitor {
   team?: {
     displayName?: string;
     shortDisplayName?: string;
+  };
+}
+
+interface EspnOddsQuote {
+  odds?: string | number;
+  line?: string;
+}
+
+interface EspnOddsBlock {
+  provider?: {
+    name?: string;
+    displayName?: string;
+  };
+  moneyline?: {
+    home?: { open?: EspnOddsQuote; close?: EspnOddsQuote; current?: EspnOddsQuote };
+    draw?: { open?: EspnOddsQuote; close?: EspnOddsQuote; current?: EspnOddsQuote };
+    away?: { open?: EspnOddsQuote; close?: EspnOddsQuote; current?: EspnOddsQuote };
+  };
+  total?: {
+    over?: { open?: EspnOddsQuote; close?: EspnOddsQuote; current?: EspnOddsQuote };
+    under?: { open?: EspnOddsQuote; close?: EspnOddsQuote; current?: EspnOddsQuote };
   };
 }
 
@@ -39,6 +68,7 @@ interface EspnEvent {
       fullName?: string;
     };
     competitors?: EspnCompetitor[];
+    odds?: EspnOddsBlock[];
   }>;
 }
 
@@ -47,6 +77,64 @@ interface EspnScoreboardResponse {
     calendar?: string[];
   }>;
   events?: EspnEvent[];
+}
+
+function americanToDecimal(raw: string | number | undefined): number | undefined {
+  if (raw === undefined || raw === null) return undefined;
+  const s = String(raw).trim().toUpperCase();
+  if (!s) return undefined;
+  if (s === 'EVEN' || s === 'EV') return 2.0;
+  const n = Number(s.replace(/^\+/, ''));
+  if (!Number.isFinite(n) || n === 0) return undefined;
+  const dec = n > 0 ? 1 + n / 100 : 1 + 100 / Math.abs(n);
+  const rounded = Math.round(dec * 100) / 100;
+  return rounded >= 1.01 && rounded <= 50 ? rounded : undefined;
+}
+
+function pickQuote(
+  side: { open?: EspnOddsQuote; close?: EspnOddsQuote; current?: EspnOddsQuote } | undefined,
+  state: 'pre' | 'in' | 'post'
+): EspnOddsQuote | undefined {
+  if (!side) return undefined;
+  // Use pre-match closing/opening odds when in-play/post so live odds shifts never overwrite pre-match lines
+  if (state === 'pre') {
+    return side.close ?? side.current ?? side.open;
+  }
+  return side.close ?? side.open;
+}
+
+function extractEspnOdds(
+  comp: NonNullable<EspnEvent['competitions']>[number],
+  state: 'pre' | 'in' | 'post'
+): EspnFixtureRecord['odds'] {
+  const oddsBlock = comp.odds?.[0];
+  if (!oddsBlock?.moneyline) return undefined;
+
+  const hDec = americanToDecimal(pickQuote(oddsBlock.moneyline.home, state)?.odds);
+  const dDec = americanToDecimal(pickQuote(oddsBlock.moneyline.draw, state)?.odds);
+  const aDec = americanToDecimal(pickQuote(oddsBlock.moneyline.away, state)?.odds);
+  if (!hDec || !dDec || !aDec) return undefined;
+
+  const overQuote = pickQuote(oddsBlock.total?.over, state);
+  const underQuote = pickQuote(oddsBlock.total?.under, state);
+  const over25 =
+    overQuote?.line && /^o2\.5$/i.test(overQuote.line.trim())
+      ? americanToDecimal(overQuote.odds)
+      : undefined;
+  const under25 =
+    underQuote?.line && /^u2\.5$/i.test(underQuote.line.trim())
+      ? americanToDecimal(underQuote.odds)
+      : undefined;
+
+  const providerName = oddsBlock.provider?.displayName || oddsBlock.provider?.name;
+  return {
+    home: hDec,
+    draw: dDec,
+    away: aDec,
+    ...(over25 ? { over25 } : {}),
+    ...(under25 ? { under25 } : {}),
+    source: providerName ? `ESPN ${providerName}` : 'ESPN Odds',
+  };
 }
 
 function parseEventsFromResponse(
@@ -72,6 +160,7 @@ function parseEventsFromResponse(
     const isFinishedOrLive = state === 'post' || state === 'in';
     const hg = isFinishedOrLive && homeComp.score !== undefined ? parseInt(homeComp.score, 10) : null;
     const ag = isFinishedOrLive && awayComp.score !== undefined ? parseInt(awayComp.score, 10) : null;
+    const parsedOdds = extractEspnOdds(comp, state);
 
     fixtures.push({
       espnId: ev.id,
@@ -87,6 +176,7 @@ function parseEventsFromResponse(
       homeGoals: Number.isFinite(hg) ? hg : null,
       awayGoals: Number.isFinite(ag) ? ag : null,
       venue: comp.venue?.fullName,
+      ...(parsedOdds ? { odds: parsedOdds } : {}),
     });
   }
 
@@ -160,17 +250,22 @@ export async function fetchEspnUpcomingFixtures(
 
   collect(parseEventsFromResponse(initialData, league.displayName, league.key));
 
-  // Query today's date (covering western timezones up to -10h) + up to 1 upcoming matchday date
+  // Query all calendar matchdays from 2026-11-26 through today (finished results) + up to 2 upcoming matchdays
+  const historyStartDate = '2026-11-26';
   const calendar = initialData.leagues?.[0]?.calendar ?? [];
   const todayUtc = new Date().toISOString().slice(0, 10);
   const localBufferDate = new Date(Date.now() - 10 * 60 * 60 * 1000).toISOString().slice(0, 10);
   const dateSet = new Set<string>([localBufferDate, todayUtc]);
+  let futureAdded = 0;
   for (const d of calendar) {
     const day = d.slice(0, 10);
-    if (day >= localBufferDate) {
+    if (!day) continue;
+    if (day >= historyStartDate && day <= todayUtc) {
       dateSet.add(day);
+    } else if (day > todayUtc && futureAdded < 2) {
+      dateSet.add(day);
+      futureAdded += 1;
     }
-    if (dateSet.size >= 3) break;
   }
 
   const dateRequests = Array.from(dateSet).map(async d => {
@@ -188,10 +283,10 @@ export async function fetchEspnUpcomingFixtures(
     collect(page);
   }
 
-  const fromTodayOnward = allFixtures
-    .filter(f => f.date >= localBufferDate || f.state === 'pre')
+  const fixturesInWindow = allFixtures
+    .filter(f => f.date >= historyStartDate || f.state === 'pre')
     .sort((a, b) => a.kickoffIso.localeCompare(b.kickoffIso));
 
-  soccerDataCache.set(cacheKey, `soccerdata:ESPN (${baseUrl})`, fromTodayOnward, 5 * 60 * 1000);
-  return fromTodayOnward;
+  soccerDataCache.set(cacheKey, `soccerdata:ESPN (${baseUrl})`, fixturesInWindow, 5 * 60 * 1000);
+  return fixturesInWindow;
 }

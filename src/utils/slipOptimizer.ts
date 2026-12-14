@@ -436,7 +436,7 @@ function buildCandidatesForMatchOrTeams(
       teamsMap
     );
     const derivedOdds = (prob: number) =>
-      Math.max(1.04, Math.round((0.955 / Math.max(0.05, prob / 100)) * 100) / 100);
+      Math.max(1.04, Math.round((1 / Math.max(0.05, prob / 100)) * 100) / 100);
     const dc1X = Math.round((sim.homeWinProb + sim.drawProb) * 10) / 10;
     const dcX2 = Math.round((sim.awayWinProb + sim.drawProb) * 10) / 10;
     const dc12 = Math.round((sim.homeWinProb + sim.awayWinProb) * 10) / 10;
@@ -684,23 +684,30 @@ export function buildSlipOptimizationReport(
         .filter(
           c =>
             c.market !== mappedMarket &&
+            c.market !== 'UNDER_35' &&
+            c.market !== 'UNDER_25' &&
             c.prob >= 66
         )
         .sort((a, b) => b.prob - a.prob);
 
       const bestGoalOrDcSwap =
         safePool.find(c => {
-          if (mappedMarket === 'HOME_WIN') return c.market === 'DC_1X' || c.market === 'OVER_15';
-          if (mappedMarket === 'AWAY_WIN') return c.market === 'DC_X2' || c.market === 'OVER_15';
+          if (mappedMarket === 'HOME_WIN') return c.market === 'DC_1X' || c.market === 'DNB_1' || c.market === 'OVER_15';
+          if (mappedMarket === 'AWAY_WIN') return c.market === 'DC_X2' || c.market === 'DNB_2' || c.market === 'OVER_15';
           if (mappedMarket === 'DRAW') {
-            return c.market === 'UNDER_35' || c.market === 'DC_1X' || c.market === 'DC_X2';
+            return c.market === 'DC_1X' || c.market === 'DC_X2' || c.market === 'OVER_15';
           }
-          if (mappedMarket === 'OVER_25') return c.market === 'OVER_15' || c.market === 'UNDER_35';
-          if (mappedMarket === 'UNDER_25') return c.market === 'UNDER_35';
+          if (mappedMarket === 'OVER_25') return c.market === 'OVER_15' || c.market === 'BTTS';
+          if (mappedMarket === 'UNDER_25' || mappedMarket === 'UNDER_35') {
+            return c.market === 'DC_1X' || c.market === 'DC_X2' || c.market === 'OVER_15';
+          }
           if (mappedMarket === 'BTTS') return c.market === 'OVER_15';
           return true;
         }) ||
         safePool[0] ||
+        candidates
+          .filter(c => c.market !== mappedMarket && c.market !== 'UNDER_35' && c.market !== 'UNDER_25')
+          .sort((a, b) => b.prob - a.prob)[0] ||
         candidates.filter(c => c.market !== mappedMarket).sort((a, b) => b.prob - a.prob)[0] ||
         null;
 
@@ -734,13 +741,18 @@ export function buildSlipOptimizationReport(
       }
 
       const isLowProb = modelProb !== null && modelProb < 60;
+      const isUnderBiasRisk =
+        (mappedMarket === 'UNDER_25' || mappedMarket === 'UNDER_35') &&
+        modelProb !== null &&
+        modelProb < 75;
       const groundedAvoid = Boolean(grounding?.hasLiveInfo && grounding.verdict === 'avoid');
       const groundedRisky = Boolean(
         grounding?.hasLiveInfo &&
           grounding.verdict === 'risky' &&
           (isLowProb || (mlBaseProb !== null && grounding.adjusted_probability <= mlBaseProb - 4))
       );
-      const isWeakLeg = contradictsTopModel || isLowProb || groundedAvoid || groundedRisky;
+      const isWeakLeg =
+        contradictsTopModel || isLowProb || isUnderBiasRisk || groundedAvoid || groundedRisky;
 
       let weakReason: string | null = null;
       if (groundedAvoid && grounding) {
@@ -749,6 +761,8 @@ export function buildSlipOptimizationReport(
         weakReason = `Predictor ML disagrees: favors ${modelTop1X2.label} (${modelTop1X2.prob}%) over your pick.`;
       } else if (groundedRisky && grounding) {
         weakReason = `Live context downgrades pick (${mlBaseProb}% → ${modelProb}%): ${grounding.reason}`;
+      } else if (isUnderBiasRisk && modelProb !== null) {
+        weakReason = `Under 2.5/3.5 lines historically over-predict vs closing odds (${modelProb}%); consider Over 1.5 or Double Chance instead.`;
       } else if (isLowProb && modelProb !== null) {
         weakReason = `Predictor ML flags elevated risk (${modelProb}% win probability).`;
       }

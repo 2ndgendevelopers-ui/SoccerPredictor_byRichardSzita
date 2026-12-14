@@ -39,6 +39,8 @@ const VALID_MARKETS_SET = new Set<string>([
   'DC_1X',
   'DC_X2',
   'DC_12',
+  'DNB_1',
+  'DNB_2',
   'OVER_05',
   'UNDER_05',
   'OVER_15',
@@ -48,6 +50,14 @@ const VALID_MARKETS_SET = new Set<string>([
   'OVER_35',
   'UNDER_35',
   'BTTS',
+]);
+
+const TOP_5_ADVISOR_LEAGUES = new Set([
+  'Premier League',
+  'La Liga',
+  'Serie A',
+  'Bundesliga',
+  'Ligue 1',
 ]);
 const VALID_ROLES = new Set<SlipAdvisorSuggestion['role']>([
   'Anchor Lock',
@@ -82,11 +92,10 @@ function selectCandidatePool(
       (aKey.length >= 4 && goalLower.includes(aKey));
 
     const maxSafety = Math.max(
-      mkts.over05,
       mkts.over15,
-      mkts.under35,
       mkts.dc1X,
       mkts.dcX2,
+      mkts.btts >= 58 ? mkts.btts + 12 : mkts.btts,
       mkts.homeWin,
       mkts.awayWin
     );
@@ -94,6 +103,7 @@ function selectCandidatePool(
     const priority =
       (matchesPreferred ? 1000 : 0) +
       (currentLegMatchIds.has(m.id) ? 150 : 0) +
+      (TOP_5_ADVISOR_LEAGUES.has(m.league) ? 8 : 0) +
       maxSafety;
 
     return { match: m, priority };
@@ -133,11 +143,14 @@ export async function generateSlipSuggestionsWithGemini(
 
   const serializedCandidates = candidates.map(m => {
     const mkts = computeMatchMarkets(m);
+    const dnb1Leg = buildLegFromMatch(m, 'DNB_1');
+    const dnb2Leg = buildLegFromMatch(m, 'DNB_2');
     const lastH2H = h2hByMatchId[m.id]?.[0] || m.previousMeetings?.[0] || null;
     return {
       matchId: m.id,
       date: m.date,
       league: m.league,
+      isTop5League: TOP_5_ADVISOR_LEAGUES.has(m.league),
       homeTeam: m.homeTeam,
       awayTeam: m.awayTeam,
       status: m.status,
@@ -153,11 +166,13 @@ export async function generateSlipSuggestionsWithGemini(
         DC_1X: { prob: mkts.dc1X, odds: mkts.odds.DC_1X },
         DC_X2: { prob: mkts.dcX2, odds: mkts.odds.DC_X2 },
         DC_12: { prob: mkts.dc12, odds: mkts.odds.DC_12 },
+        DNB_1: { prob: dnb1Leg.modelProb, odds: dnb1Leg.odds },
+        DNB_2: { prob: dnb2Leg.modelProb, odds: dnb2Leg.odds },
         OVER_05: { prob: mkts.over05, odds: mkts.odds.OVER_05 },
         OVER_15: { prob: mkts.over15, odds: mkts.odds.OVER_15 },
-        UNDER_35: { prob: mkts.under35, odds: mkts.odds.UNDER_35 },
         OVER_25: { prob: mkts.over25, odds: mkts.odds.OVER_25 },
         UNDER_25: { prob: mkts.under25, odds: mkts.odds.UNDER_25 },
+        UNDER_35: { prob: mkts.under35, odds: mkts.odds.UNDER_35 },
         BTTS: { prob: mkts.btts, odds: mkts.odds.BTTS },
       },
     };
@@ -170,10 +185,10 @@ export async function generateSlipSuggestionsWithGemini(
 
   const riskInstruction =
     riskStyle === 'SAFE'
-      ? 'Prioritize high-floor safety legs (Over 1.5, Under 3.5, Double Chance 1X/X2, strong Home Favorites >=72%).'
+      ? 'Prioritize verified high-floor anchors: Over 1.5 Goals (>=78% prob), Elite Double Chance 1X/X2 (>=86% prob as parlay anchors), and Top-5 League Draw No Bet (DNB_1/DNB_2). Avoid Under 2.5/3.5 lines and sub-1.30 1X2 traps.'
       : riskStyle === 'BALANCED'
-      ? 'Balance high-probability anchors (DC 1X, Over 1.5) with 1-2 medium-odds edges (Home Win, Over 2.5, BTTS).'
-      : 'Focus on strong Expected Value (+EV) picks where model probability outpaces the implied odds.';
+      ? 'Pair high-floor anchors (Over 1.5 >=78%, Double Chance 1X/X2 >=86%) with strong BTTS (GG >=58%) or Top-5 League 1X2 value favorites (62%+ prob in 1.32–1.75 odds) / DNB edges.'
+      : 'Focus on +EV edges in Top-5 League 1X2 favorites (1.32–1.75 odds, >=62%), strong BTTS (GG >=55%), and Draw No Bet (DNB_1/DNB_2). Avoid blind Under 2.5/3.5 picks.';
 
   const prompt = `You are an expert quantitative football analyst and betting slip advisor helping a user build a high-probability single bet slip.
 
@@ -188,11 +203,12 @@ ${JSON.stringify(serializedCandidates)}
 
 Instructions:
 1. Provide a comprehensive, detailed tactical analysis explaining why these teams and specific markets fit together harmoniously on one slip (covering xG trends, defensive solidity, head-to-head score history, and correlation/risk mitigation).
-2. Recommend ${desiredCount} specific legs strictly chosen from the "matchId" entries above.
-   - Use ONLY these exact market codes: HOME_WIN, DRAW, AWAY_WIN, DC_1X, DC_X2, DC_12, OVER_05, UNDER_05, OVER_15, UNDER_15, OVER_25, UNDER_25, OVER_35, UNDER_35, BTTS.
+2. Prefer verified profitable markets: Top-5 League 1X2 favorites (62%+ prob in 1.32–1.75 odds), BTTS (GG >= 58%), Over 1.5 Goals (>= 78%), Draw No Bet (DNB_1 / DNB_2), and Double Chance (DC_1X / DC_X2 >= 86%) as slip anchors. Avoid Under 2.5 / Under 3.5 unless explicitly requested.
+3. Recommend ${desiredCount} specific legs strictly chosen from the "matchId" entries above.
+   - Use ONLY these exact market codes: HOME_WIN, DRAW, AWAY_WIN, DC_1X, DC_X2, DC_12, DNB_1, DNB_2, OVER_05, UNDER_05, OVER_15, UNDER_15, OVER_25, UNDER_25, OVER_35, UNDER_35, BTTS.
    - Do not repeat the same matchId twice.
    - Provide deep, data-rich reasoning in "why" citing exact model probabilities %, expected goals (xG), odds, and H2H score records.
-3. Provide 3-4 professional advisor bullet points in "advisorNotes".`;
+4. Provide 3-4 professional advisor bullet points in "advisorNotes".`;
 
   const parsed = await runWithGeminiFallback(
     async (ai, model) => {
@@ -313,7 +329,7 @@ Instructions:
     teamTypesTip:
       typeof parsed.teamTypesTip === 'string' && parsed.teamTypesTip.trim()
         ? parsed.teamTypesTip.trim()
-        : 'Combine high-certainty home favorites on Double Chance (1X) or Over 1.5 Goals with steady defensive matchups rather than stacking volatile away wins.',
+        : 'Combine Over 1.5 Goals (78%+), Double Chance (1X/X2), and Draw No Bet anchors with Top-5 league value favorites or strong BTTS matchups.',
     advisorNotes: Array.isArray(parsed.advisorNotes)
       ? parsed.advisorNotes
           .filter((n): n is string => typeof n === 'string' && n.trim().length > 0)

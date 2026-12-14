@@ -37,6 +37,8 @@ export interface Match {
     home: number;
     draw: number;
     away: number;
+    over25?: number;
+    under25?: number;
   };
   probabilities: {
     homeWin: number;
@@ -451,7 +453,7 @@ export interface TrackedPick {
   modelProb: number;
   reason?: string;
   safetyTier?: 'ULTRA_LOCK' | 'BANKER' | 'SOLID';
-  result: 'WON' | 'LOST' | 'PENDING';
+  result: 'WON' | 'LOST' | 'PUSH' | 'PENDING';
   realHomeGoals: number | null;
   realAwayGoals: number | null;
   realScore: string | null;

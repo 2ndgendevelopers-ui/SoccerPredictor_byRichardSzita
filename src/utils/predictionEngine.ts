@@ -224,7 +224,7 @@ function round1(val: number): number {
 
 function derivedOddsFromProb(probPct: number): number {
   const p = Math.max(0.04, Math.min(0.97, probPct / 100));
-  return Math.max(1.03, Math.min(25, Math.round((0.955 / p) * 100) / 100));
+  return Math.max(1.03, Math.min(25, Math.round((1 / p) * 100) / 100));
 }
 
 export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
@@ -297,6 +297,44 @@ export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
       : pBothScore
   );
 
+  const hasRealBookie1x2 =
+    typeof m.odds?.home === 'number' &&
+    typeof m.odds?.draw === 'number' &&
+    typeof m.odds?.away === 'number' &&
+    m.odds.home > 1.01 &&
+    m.odds.draw > 1.01 &&
+    m.odds.away > 1.01 &&
+    Boolean(m.oddsSource) &&
+    !m.oddsSource!.startsWith('Model') &&
+    !m.oddsSource!.startsWith('Estimated');
+
+  let dc1XOdds = derivedOddsFromProb(dc1X);
+  let dcX2Odds = derivedOddsFromProb(dcX2);
+  let dc12Odds = derivedOddsFromProb(dc12);
+  if (hasRealBookie1x2) {
+    const invH = 1 / m.odds.home;
+    const invD = 1 / m.odds.draw;
+    const invA = 1 / m.odds.away;
+    const invSum = invH + invD + invA;
+    if (invSum > 0) {
+      const pBk1X = Math.max(0.05, Math.min(0.97, (invH + invD) / invSum));
+      const pBkX2 = Math.max(0.05, Math.min(0.97, (invD + invA) / invSum));
+      const pBk12 = Math.max(0.05, Math.min(0.97, (invH + invA) / invSum));
+      dc1XOdds = Math.max(1.03, Math.round((0.97 / pBk1X) * 100) / 100);
+      dcX2Odds = Math.max(1.03, Math.round((0.97 / pBkX2) * 100) / 100);
+      dc12Odds = Math.max(1.03, Math.round((0.97 / pBk12) * 100) / 100);
+    }
+  }
+
+  const over25Odds =
+    typeof m.odds?.over25 === 'number' && Number.isFinite(m.odds.over25) && m.odds.over25 > 1.01
+      ? Math.round(m.odds.over25 * 100) / 100
+      : derivedOddsFromProb(over25);
+  const under25Odds =
+    typeof m.odds?.under25 === 'number' && Number.isFinite(m.odds.under25) && m.odds.under25 > 1.01
+      ? Math.round(m.odds.under25 * 100) / 100
+      : derivedOddsFromProb(under25);
+
   return {
     totalLambda,
     over05,
@@ -319,13 +357,13 @@ export function computeMatchMarkets(m: Match): ComputedMatchMarkets {
       UNDER_05: derivedOddsFromProb(under05),
       OVER_15: derivedOddsFromProb(over15),
       UNDER_15: derivedOddsFromProb(under15),
-      OVER_25: derivedOddsFromProb(over25),
-      UNDER_25: derivedOddsFromProb(under25),
+      OVER_25: over25Odds,
+      UNDER_25: under25Odds,
       OVER_35: derivedOddsFromProb(over35),
       UNDER_35: derivedOddsFromProb(under35),
-      DC_1X: derivedOddsFromProb(dc1X),
-      DC_X2: derivedOddsFromProb(dcX2),
-      DC_12: derivedOddsFromProb(dc12),
+      DC_1X: dc1XOdds,
+      DC_X2: dcX2Odds,
+      DC_12: dc12Odds,
       HOME_WIN: m.odds.home,
       DRAW: m.odds.draw,
       AWAY_WIN: m.odds.away,
@@ -1114,6 +1152,50 @@ export function buildLegFromMatch(m: Match, market: SlipMarket, reason?: string)
       modelProb = mkts.btts;
       odds = mkts.odds.BTTS;
       break;
+    case 'DNB_1': {
+      const denom = Math.max(1, mkts.homeWin + mkts.awayWin);
+      modelProb = round1((mkts.homeWin / denom) * 100);
+      label = `${m.homeTeam} Draw No Bet`;
+      odds = derivedOddsFromProb(modelProb);
+      if (
+        typeof m.odds?.home === 'number' &&
+        typeof m.odds?.away === 'number' &&
+        m.odds.home > 1.01 &&
+        m.odds.away > 1.01 &&
+        Boolean(m.oddsSource) &&
+        !m.oddsSource!.startsWith('Model') &&
+        !m.oddsSource!.startsWith('Estimated')
+      ) {
+        const invH = 1 / m.odds.home;
+        const invA = 1 / m.odds.away;
+        if (invH + invA > 0) {
+          odds = Math.max(1.03, Math.round((0.97 / (invH / (invH + invA))) * 100) / 100);
+        }
+      }
+      break;
+    }
+    case 'DNB_2': {
+      const denom = Math.max(1, mkts.homeWin + mkts.awayWin);
+      modelProb = round1((mkts.awayWin / denom) * 100);
+      label = `${m.awayTeam} Draw No Bet`;
+      odds = derivedOddsFromProb(modelProb);
+      if (
+        typeof m.odds?.home === 'number' &&
+        typeof m.odds?.away === 'number' &&
+        m.odds.home > 1.01 &&
+        m.odds.away > 1.01 &&
+        Boolean(m.oddsSource) &&
+        !m.oddsSource!.startsWith('Model') &&
+        !m.oddsSource!.startsWith('Estimated')
+      ) {
+        const invH = 1 / m.odds.home;
+        const invA = 1 / m.odds.away;
+        if (invH + invA > 0) {
+          odds = Math.max(1.03, Math.round((0.97 / (invA / (invH + invA))) * 100) / 100);
+        }
+      }
+      break;
+    }
     default: {
       const fullGroups = computeFullMatchMarkets(m);
       const found = fullGroups.flatMap(g => g.selections).find(s => s.code === market);
@@ -1209,17 +1291,49 @@ export function generateBestLockSlip(
   const marketsToScan: SlipMarket[] =
     allowedMarkets.length > 0
       ? allowedMarkets
-      : ['OVER_15', 'UNDER_35', 'DC_1X', 'DC_X2'];
+      : ['OVER_15', 'DC_1X', 'DC_X2', 'BTTS', 'DNB_1', 'DNB_2'];
+
+  const TOP_5_LEAGUES = new Set([
+    'Premier League',
+    'La Liga',
+    'Serie A',
+    'Bundesliga',
+    'Ligue 1',
+  ]);
 
   const candidatesPerMatch: { leg: SlipLeg; score: number }[] = [];
 
   for (const m of pool.slice(0, 400)) {
     const mkts = computeMatchMarkets(m);
+    const isTop5 = TOP_5_LEAGUES.has(m.league);
+    const hasBookie1x2 =
+      typeof m.odds?.home === 'number' &&
+      typeof m.odds?.away === 'number' &&
+      m.odds.home > 1.01 &&
+      m.odds.away > 1.01 &&
+      Boolean(m.oddsSource) &&
+      !m.oddsSource!.startsWith('Model') &&
+      !m.oddsSource!.startsWith('Estimated');
+    const dnbDenom = Math.max(1, mkts.homeWin + mkts.awayWin);
+    const dnb1Prob = round1((mkts.homeWin / dnbDenom) * 100);
+    const dnb2Prob = round1((mkts.awayWin / dnbDenom) * 100);
+    let dnb1Odds = derivedOddsFromProb(dnb1Prob);
+    let dnb2Odds = derivedOddsFromProb(dnb2Prob);
+    if (hasBookie1x2) {
+      const invH = 1 / m.odds.home;
+      const invA = 1 / m.odds.away;
+      if (invH + invA > 0) {
+        dnb1Odds = Math.max(1.03, Math.round((0.97 / (invH / (invH + invA))) * 100) / 100);
+        dnb2Odds = Math.max(1.03, Math.round((0.97 / (invA / (invH + invA))) * 100) / 100);
+      }
+    }
+
     let bestForMatch: { leg: SlipLeg; score: number } | null = null;
 
     for (const market of marketsToScan) {
       let prob = 0;
       let reason = '';
+      let marketOdds = mkts.odds[market as CoreSlipMarket] ?? 1.5;
 
       switch (market) {
         case 'OVER_05':
@@ -1282,14 +1396,42 @@ export function generateBestLockSlip(
           prob = mkts.btts;
           reason = `Both sides project ≥1 threat (${m.homeGoalsPred} & ${m.awayGoalsPred} xG) → ${prob}% BTTS.`;
           break;
+        case 'DNB_1':
+          prob = dnb1Prob;
+          marketOdds = dnb1Odds;
+          reason = `${m.homeTeam} Draw No Bet (${prob}% non-draw win rate, draw refunds stake).`;
+          break;
+        case 'DNB_2':
+          prob = dnb2Prob;
+          marketOdds = dnb2Odds;
+          reason = `${m.awayTeam} Draw No Bet (${prob}% non-draw win rate, draw refunds stake).`;
+          break;
       }
 
-      // Score favors ultra-high probability + upcoming priority + mild EV boost
-      const odds = mkts.odds[market as CoreSlipMarket] ?? 1.5;
-      const ev = (prob / 100) * odds - 1;
+      // Score favors ultra-high probability + verified winning markets/leagues + mild EV boost
+      const ev = (prob / 100) * marketOdds - 1;
       const upcomingBonus = m.status === 'UPCOMING' ? 4 : 0;
       const thresholdBonus = prob >= minProb ? 10 : 0;
-      const score = prob + upcomingBonus + thresholdBonus + Math.max(-2, ev * 10);
+      const leagueBonus = isTop5 ? 2.5 : 0;
+      let strategyBonus = 0;
+      if (market === 'OVER_15' && prob >= 75) strategyBonus = 2.5;
+      else if (market === 'BTTS' && prob >= 58) strategyBonus = 2.5;
+      else if (market === 'DC_1X' || market === 'DC_X2') strategyBonus = 2.0;
+      else if ((market === 'DNB_1' || market === 'DNB_2') && prob >= 66) strategyBonus = 2.0;
+      else if (
+        (market === 'HOME_WIN' || market === 'AWAY_WIN') &&
+        isTop5 &&
+        prob >= 62 &&
+        marketOdds >= 1.32 &&
+        marketOdds <= 1.75
+      ) {
+        strategyBonus = 2.5;
+      } else if (market === 'UNDER_25' || market === 'UNDER_35') {
+        strategyBonus = -6;
+      }
+
+      const score =
+        prob + upcomingBonus + thresholdBonus + leagueBonus + strategyBonus + Math.max(-2, ev * 10);
 
       if (!bestForMatch || score > bestForMatch.score) {
         bestForMatch = {

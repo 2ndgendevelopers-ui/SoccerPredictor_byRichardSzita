@@ -1011,16 +1011,37 @@ async function executeCoalescedSync(options: {
     if (options.mergeWithArchive) {
       if (!includeHistory) {
         // Fast live-only sync: merge fresh ESPN fixtures while keeping archive historical matches intact
-        const liveIds = new Set(syncResult.matches.map(m => m.id));
-        const liveMatchKeys = new Set(
-          syncResult.matches.map(m => `${m.date}|${m.homeTeam}|${m.awayTeam}`)
+        const addOneDayOffset = (iso: string, delta: number) => {
+          const ms = Date.parse(iso.slice(0, 10) + 'T00:00:00Z');
+          return Number.isFinite(ms) ? new Date(ms + delta * 86400000).toISOString().slice(0, 10) : iso;
+        };
+
+        const finishedHistoryKeys = new Set<string>();
+        for (const m of activeMatches) {
+          if (m.source === 'soccerdata:MatchHistory' && m.status === 'FINISHED') {
+            finishedHistoryKeys.add(`${m.date}|${m.homeTeam}|${m.awayTeam}`);
+            finishedHistoryKeys.add(`${addOneDayOffset(m.date, -1)}|${m.homeTeam}|${m.awayTeam}`);
+            finishedHistoryKeys.add(`${addOneDayOffset(m.date, 1)}|${m.homeTeam}|${m.awayTeam}`);
+          }
+        }
+
+        const freshLiveMatches = syncResult.matches.filter(
+          m => !(m.status === 'FINISHED' && finishedHistoryKeys.has(`${m.date}|${m.homeTeam}|${m.awayTeam}`))
         );
+
+        const liveIds = new Set(freshLiveMatches.map(m => m.id));
+        const liveMatchKeys = new Set<string>();
+        for (const m of freshLiveMatches) {
+          liveMatchKeys.add(`${m.date}|${m.homeTeam}|${m.awayTeam}`);
+          liveMatchKeys.add(`${addOneDayOffset(m.date, -1)}|${m.homeTeam}|${m.awayTeam}`);
+          liveMatchKeys.add(`${addOneDayOffset(m.date, 1)}|${m.homeTeam}|${m.awayTeam}`);
+        }
         const existingRemainder = activeMatches.filter(
           m =>
             !liveIds.has(m.id) &&
             !liveMatchKeys.has(`${m.date}|${m.homeTeam}|${m.awayTeam}`)
         );
-        activeMatches = [...syncResult.matches, ...existingRemainder];
+        activeMatches = [...freshLiveMatches, ...existingRemainder];
 
         const baseTeamsMap = new Map<string, Team>();
         for (const t of archiveTeams) baseTeamsMap.set(t.name, t);
@@ -1118,7 +1139,7 @@ app.post('/api/soccerdata/sync', async (req, res) => {
 
 // Prediction History (Won & Lost settled games + pending upcoming predictions)
 app.get('/api/tracker', (_req, res) => {
-  if (trackerLedger.slips.length === 0 && trackerLedger.picks.length === 0) {
+  if (!trackerLedger.startDate || trackerLedger.startDate < TRACKER_MIN_DATE) {
     trackerLedger = createEmptyLedger(TRACKER_MIN_DATE);
   }
   trackerLedger = reconcileTrackerLedger(trackerLedger, activeMatches);
@@ -1196,12 +1217,15 @@ app.delete('/api/tracker/slip/:id', (req, res) => {
 });
 
 app.post('/api/tracker/reset', (req, res) => {
-  const body = (req.body || {}) as { clientDate?: unknown };
-  const clientDate =
-    typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
+  const body = (req.body || {}) as { clientDate?: unknown; startDate?: unknown };
+  const candidate =
+    typeof body.startDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.startDate)
+      ? body.startDate
+      : typeof body.clientDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.clientDate)
       ? body.clientDate
-      : undefined;
-  trackerLedger = reconcileTrackerLedger(createEmptyLedger(clientDate), activeMatches);
+      : TRACKER_MIN_DATE;
+  const effectiveDate = candidate >= TRACKER_MIN_DATE ? candidate : TRACKER_MIN_DATE;
+  trackerLedger = reconcileTrackerLedger(createEmptyLedger(effectiveDate), activeMatches);
   saveTrackerLedger(trackerLedger);
   res.json(trackerLedger);
 });
@@ -1263,9 +1287,23 @@ async function startServer() {
     const vitePkg = 'vite';
     const { createServer: createViteServer } = (await import(vitePkg)) as typeof import('vite');
     const vite = await createViteServer({
+      plugins: [
+        {
+          name: 'disable-hmr-client-ws',
+          transform(code, id) {
+            if (id.replace(/\\/g, '/').endsWith('/vite/dist/client/client.mjs')) {
+              return code.replace(
+                'const createWebSocketModuleRunnerTransport = (options) => {',
+                'const createWebSocketModuleRunnerTransport = () => ({ connect: async () => {}, disconnect: async () => {}, send: () => {} }); const _unusedCreateWsTransport = (options) => {'
+              );
+            }
+          },
+        },
+      ],
       server: {
         middlewareMode: true,
         hmr: false,
+        ws: false,
       },
       appType: 'spa',
     });
